@@ -106,19 +106,75 @@ for(const t of boosts){const f=frames[Math.floor(t*N)],g=new THREE.Group();g.pos
 // start line
 const startLine=new THREE.Mesh(new THREE.BoxGeometry(9,.08,.65),white);const sf=frames[0];startLine.position.copy(sf.p).setY(.1);startLine.rotation.y=Math.atan2(sf.tan.x,sf.tan.z);scene.add(startLine);
 // cute kart builder
-function makeKart(color,accent,driverColor){const group=new THREE.Group();const bodyMat=mat(color,.3,.12);bodyMat.clearcoat=.8;bodyMat.clearcoatRoughness=.22;
- const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.65,2.55),bodyMat);body.position.y=.8;body.castShadow=true;group.add(body);
- const sideStripe=new THREE.Mesh(new THREE.BoxGeometry(1.84,.12,1.9),mat(accent,.28,.1));sideStripe.position.set(0,.91,-.02);group.add(sideStripe);
- const hood=new THREE.Mesh(new THREE.BoxGeometry(1.18,.075,.82),mat(accent,.25,.12));hood.position.set(0,1.135,-.86);group.add(hood);
- const grille=new THREE.Mesh(new THREE.BoxGeometry(.78,.12,.045),dark);grille.position.set(0,.68,-1.29);group.add(grille);
- for(const x of [-.62,.62]){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),mat(0xfff5bd,.2,.1));lamp.scale.set(1,.55,.45);lamp.position.set(x,.96,-1.29);group.add(lamp);}
- const windshield=new THREE.Mesh(new THREE.BoxGeometry(1.18,.52,.09),glass);windshield.position.set(0,1.42,.02);windshield.rotation.x=-.22;group.add(windshield);
- const bumper=new THREE.Mesh(new THREE.BoxGeometry(1.95,.16,.18),mat(0xeaf5ff,.35,.3));bumper.position.set(0,.48,-1.31);group.add(bumper);
- const number=new THREE.Mesh(new THREE.CircleGeometry(.25,24),white);number.position.set(0,1.148,-.48);number.rotation.x=-Math.PI/2;group.add(number);
- const numberDot=new THREE.Mesh(new THREE.CircleGeometry(.13,20),mat(color));numberDot.position.set(0,1.153,-.48);numberDot.rotation.x=-Math.PI/2;group.add(numberDot);const nose=new THREE.Mesh(new THREE.BoxGeometry(1.45,.38,.65),mat(accent,.3));nose.position.set(0,1.05,-1.05);group.add(nose);const seat=new THREE.Mesh(new THREE.BoxGeometry(1.05,.48,.85),dark);seat.position.set(0,1.22,.25);group.add(seat);const head=new THREE.Mesh(new THREE.SphereGeometry(.53,20,16),mat(driverColor,.55));head.position.set(0,1.72,-.05);head.scale.set(1,1.05,.9);head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.55,16,10,0,Math.PI*2,0,Math.PI/2),mat(0x704b39));hair.position.set(0,1.9,-.08);group.add(hair);const eyeMat=mat(0x24304d);for(const x of [-.2,.2]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,1.77,-.51);group.add(eye);}const cheeks=mat(0xff9bb5);for(const x of [-.34,.34]){const c=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),cheeks);c.position.set(x,1.62,-.48);group.add(c);}const wheels=[];for(const x of [-.96,.96])for(const z of [-.78,.82]){const tireMat=mat(0x252c3b,.92);tireMat.map=rubberTex;const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.27,20),tireMat);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;group.add(w);wheels.push(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.29,12),gold);hub.rotation.z=Math.PI/2;hub.position.copy(w.position);group.add(hub);}const spoilerStand=new THREE.Mesh(new THREE.BoxGeometry(.12,.34,.18),dark);spoilerStand.position.set(0,1.28,1.02);group.add(spoilerStand);
- const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.7,.16,.42),mat(accent,.25,.18));spoiler.position.set(0,1.48,1.16);group.add(spoiler);
- for(const x of [-.72,.72]){const end=new THREE.Mesh(new THREE.BoxGeometry(.12,.25,.48),mat(accent));end.position.set(x,1.48,1.16);group.add(end);}
- const tail=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.06),mat(0xff3f5d));tail.position.set(0,.93,1.29);group.add(tail);const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.3,10),mat(0x9ba9bd));exhaust.rotation.x=Math.PI/2;exhaust.position.set(0,.63,1.35);group.add(exhaust);const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,.75,12),mat(0x56e5ff,.3));flame.rotation.x=-Math.PI/2;flame.position.set(0,.63,1.9);flame.visible=false;group.add(flame);group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});group.userData={wheels,flame};scene.add(group);return group;}
+function makeKart(color,accent,driverColor){
+ const group=new THREE.Group();
+ const paint=mat(color,.26,.18), trim=mat(accent,.24,.22), carbon=mat(0x18263b,.48,.18), tire=mat(0x171d29,.9), chrome=mat(0xb9c9d8,.22,.72), lampMat=new THREE.MeshStandardMaterial({color:0xfff4c7,emissive:0xffd66b,emissiveIntensity:1.15,roughness:.22}), redLamp=new THREE.MeshStandardMaterial({color:0xff405d,emissive:0xff1738,emissiveIntensity:.75});
+ const add=(geo,material,pos,rot,scale)=>{const m=new THREE.Mesh(geo,material);if(pos)m.position.set(...pos);if(rot)m.rotation.set(...rot);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;};
+ const box=(size,material,pos,rot)=>add(new THREE.BoxGeometry(...size),material,pos,rot);
+ // Low, sculpted chassis and broad side pods.
+ box([1.62,.34,2.52],carbon,[0,.56,.05]);
+ box([1.94,.34,1.72],paint,[0,.76,.28]);
+ box([1.58,.22,1.15],trim,[0,.91,.35]);
+ box([.98,.2,1.05],paint,[0,.88,-.83],[.04,0,0]);
+ // Long tapered nose, with layered front splitter.
+ const nose=add(new THREE.ConeGeometry(.83,1.42,4),paint,[0,.77,-1.47],[Math.PI/2,Math.PI/4,0],[1,.55,1]);
+ box([2.12,.13,.36],carbon,[0,.43,-1.58]);
+ box([1.82,.12,.23],trim,[0,.49,-1.68]);
+ // Cockpit tub, bucket seat and roll hoop.
+ box([1.02,.46,.88],carbon,[0,1.05,.16]);
+ box([.72,.56,.18],trim,[0,1.26,.51],[-.12,0,0]);
+ const seatBack=add(new THREE.CapsuleGeometry(.3,.52,5,10),carbon,[0,1.35,.42],[.12,0,0],[1,.82,.62]);
+ // Driver torso, neck and oversized racing helmet.
+ add(new THREE.CapsuleGeometry(.28,.48,5,10),mat(0x263e62),[0,1.35,-.02],[.18,0,0],[1,.92,.78]);
+ add(new THREE.SphereGeometry(.43,24,18),mat(driverColor,.38),[0,1.88,-.16],[0,0,0],[1,1.04,.94]);
+ add(new THREE.SphereGeometry(.445,20,12,0,Math.PI*2,0,Math.PI/2),mat(0x27334c,.3),[0,2.02,-.16]);
+ // Wide dark visor, eye glints and helmet stripe.
+ box([.61,.2,.08],glass,[0,1.91,-.548],[-.12,0,0]);
+ box([.12,.48,.035],trim,[0,2.02,-.565],[0,0,0]);
+ for(const x of [-.16,.16])add(new THREE.SphereGeometry(.035,8,8),white,[x,1.88,-.595]);
+ // Steering wheel visible in front of driver.
+ const wheel=add(new THREE.TorusGeometry(.24,.045,8,24),carbon,[0,1.25,-.53],[.34,0,0]);
+ box([.12,.12,.12],chrome,[0,1.25,-.53]);
+ // Front and rear wheel assemblies, gold hubs and colored brake rings.
+ const wheels=[];
+ for(const x of [-1.02,1.02])for(const z of [-.82,.91]){
+  const w=add(new THREE.CylinderGeometry(.405,.405,.3,24),tire,[x,.48,z],[0,0,Math.PI/2]);wheels.push(w);
+  add(new THREE.CylinderGeometry(.245,.245,.315,20),chrome,[x,.48,z],[0,0,Math.PI/2]);
+  add(new THREE.CylinderGeometry(.145,.145,.33,16),trim,[x,.48,z],[0,0,Math.PI/2]);
+  add(new THREE.CylinderGeometry(.065,.065,.34,12),carbon,[x,.48,z],[0,0,Math.PI/2]);
+  // Raised fender lips frame each tire.
+  add(new THREE.TorusGeometry(.43,.075,8,24,Math.PI),paint,[x,.49,z],[0,Math.PI/2,0]);
+ }
+ // Side pods, intake vents and sill stripes.
+ for(const s of [-1,1]){
+  box([.22,.3,1.72],trim,[s*.91,.69,.08]);
+  box([.08,.12,.9],carbon,[s*1.035,.76,.02]);
+  for(let j=0;j<3;j++)box([.025,.055,.18],chrome,[s*1.08,.77,-.35+j*.22]);
+  add(new THREE.SphereGeometry(.11,12,8),lampMat,[s*.66,.88,-1.73],[0,0,0],[1,.7,.5]);
+  add(new THREE.SphereGeometry(.12,12,8),redLamp,[s*.73,.75,1.22],[0,0,0],[1,.65,.45]);
+ }
+ // Front winglets, rear diffuser, twin exhausts and raised spoiler.
+ box([.72,.12,.26],carbon,[0,.52,-1.72]);
+ for(const s of [-1,1])box([.46,.12,.32],trim,[s*.77,.52,-1.66],[0,0,s*.08]);
+ box([1.56,.16,.42],carbon,[0,.52,1.24]);
+ for(const s of [-1,1]){
+  box([.09,.38,.12],carbon,[s*.68,1.14,1.18]);
+  box([.18,.2,.48],trim,[s*.76,1.36,1.2],[0,0,s*.08]);
+  add(new THREE.CylinderGeometry(.105,.13,.28,12),chrome,[s*.34,.68,1.38],[Math.PI/2,0,0]);
+ }
+ box([1.86,.16,.38],paint,[0,1.48,1.18],[.04,0,0]);
+ box([1.72,.06,.12],trim,[0,1.57,1.17]);
+ // Racing number plate and small dashboard details.
+ add(new THREE.CircleGeometry(.23,24),white,[0,1.025,-.91],[-Math.PI/2,0,0]);
+ add(new THREE.CircleGeometry(.16,24),paint,[0,1.03,-.91],[-Math.PI/2,0,0]);
+ box([.46,.09,.16],chrome,[0,1.02,-.65]);
+ // Underbody glow and boost exhaust flame (hidden until boost).
+ const glow=new THREE.Mesh(new THREE.BoxGeometry(1.7,.035,1.9),new THREE.MeshBasicMaterial({color:accent,transparent:true,opacity:.32}));glow.position.set(0,.39,.05);group.add(glow);
+ const flame=add(new THREE.ConeGeometry(.24,.88,14),new THREE.MeshBasicMaterial({color:0x55eaff,transparent:true,opacity:.88}),[0,.66,1.86],[-Math.PI/2,0,0]);flame.visible=false;
+ group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ group.userData={wheels,flame};
+ scene.add(group);return group;
+}
 const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c9e8,0xffffff,0x9b6b47),makeKart(0xffc94f,0x60d6a5,0x8c5aab),makeKart(0x9a83f5,0xff8bba,0xffc7a2)];
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
 /* Load the previously-created detailed OBJ kart and use it for every racer.
