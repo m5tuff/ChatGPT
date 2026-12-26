@@ -40,6 +40,11 @@ button{border:0;font:700 19px Fredoka;cursor:pointer;color:#fff;background:linea
 @keyframes orbit{to{transform:rotate(360deg)}}
 @keyframes sparkle{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){.panel,.logo,.logo span,#start,#overlay:before,#overlay:after,.panel:before{animation:none}}
+
+/* Soft sun glare and warm atmospheric bloom, kept subtle for visibility. */
+#game:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 82% 13%,rgba(255,244,198,.22),transparent 25%),radial-gradient(ellipse at 50% 48%,transparent 48%,rgba(255,225,184,.07) 100%);mix-blend-mode:screen;opacity:.82;animation:glareDrift 18s ease-in-out infinite alternate}
+@keyframes glareDrift{from{transform:translate3d(-.5%,0,0);opacity:.65}to{transform:translate3d(.7%,.4%,0);opacity:.95}}
+@media(prefers-reduced-motion:reduce){#game:after{animation:none}}
 </style>
 </head>
 <body><div id="game"></div>
@@ -113,6 +118,39 @@ function makeKart(color,accent,driverColor){const group=new THREE.Group();const 
  const tail=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.06),mat(0xff3f5d));tail.position.set(0,.93,1.29);group.add(tail);const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.3,10),mat(0x9ba9bd));exhaust.rotation.x=Math.PI/2;exhaust.position.set(0,.63,1.35);group.add(exhaust);const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,.75,12),mat(0x56e5ff,.3));flame.rotation.x=-Math.PI/2;flame.position.set(0,.63,1.9);flame.visible=false;group.add(flame);group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});group.userData={wheels,flame};scene.add(group);return group;}
 const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c9e8,0xffffff,0x9b6b47),makeKart(0xffc94f,0x60d6a5,0x8c5aab),makeKart(0x9a83f5,0xff8bba,0xffc7a2)];
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
+
+/* Real alpha-cutout leaf texture: transparent canvas outside the leaf silhouette. */
+function makeLeafTexture(){
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=96;
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,128,96);
+ ctx.save();ctx.translate(64,48);ctx.rotate(-.08);
+ const leafGrad=ctx.createLinearGradient(-54,-8,52,10);
+ leafGrad.addColorStop(0,'#2d8d45');leafGrad.addColorStop(.48,'#70c85a');leafGrad.addColorStop(1,'#b3df69');
+ ctx.beginPath();ctx.moveTo(-55,0);ctx.bezierCurveTo(-31,-28,20,-38,55,-2);ctx.bezierCurveTo(28,27,-24,36,-55,0);ctx.closePath();
+ ctx.fillStyle=leafGrad;ctx.fill();ctx.strokeStyle='#397e3e';ctx.lineWidth=2;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-54,0);ctx.quadraticCurveTo(0,1,54,-2);ctx.strokeStyle='rgba(235,255,190,.9)';ctx.lineWidth=2.2;ctx.stroke();
+ for(let i=0;i<7;i++){const x=-37+i*12;const y=-.2+(x/54)*-2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+7,y-10,x+17,y-14);ctx.moveTo(x,y);ctx.quadraticCurveTo(x+6,y+9,x+15,y+14);ctx.strokeStyle='rgba(235,255,190,.58)';ctx.lineWidth=1.15;ctx.stroke();}
+ ctx.restore();
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.needsUpdate=true;return tex;
+}
+const leafTexture=makeLeafTexture(),leafParticles=[];
+const leafGeo=new THREE.PlaneGeometry(1.05,.78);
+const leafMats=[0xffffff,0xf1ffdf,0xe5f5c7].map(tint=>new THREE.MeshBasicMaterial({map:leafTexture,color:tint,transparent:true,alphaTest:.32,side:THREE.DoubleSide,depthWrite:false}));
+for(let i=0;i<28;i++){
+ const mesh=new THREE.Mesh(leafGeo,leafMats[i%leafMats.length]);mesh.position.set((Math.random()-.5)*46,1.5+Math.random()*10,(Math.random()-.5)*46);mesh.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);mesh.renderOrder=2;scene.add(mesh);
+ leafParticles.push({mesh,phase:Math.random()*Math.PI*2,fall:.18+Math.random()*.32,sway:.5+Math.random()*.9,spin:(Math.random()-.5)*1.5});
+}
+function updateLeaves(dt){
+ const center=started?player.position:camera.position;
+ for(const p of leafParticles){
+  const m=p.mesh;m.position.x+= (1.05+Math.sin(elapsed*.55+p.phase)*.42)*dt*p.sway;
+  m.position.z+=Math.cos(elapsed*.38+p.phase)*dt*.34;m.position.y-=p.fall*dt;
+  m.rotation.x+=dt*(.65+Math.sin(elapsed+p.phase)*.35);m.rotation.y+=dt*p.spin;m.rotation.z+=dt*(.35+p.sway*.3);
+  const dx=m.position.x-center.x,dz=m.position.z-center.z;
+  if(m.position.y<.35||dx>30||dx< -30||dz>30||dz< -30){m.position.set(center.x-24+Math.random()*48,4+Math.random()*9,center.z-24+Math.random()*48);m.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI);}
+ }
+}
+
 const particles=[];const particleGeo=new THREE.SphereGeometry(.12,7,6);function burst(pos,color,count=14,power=5){for(let i=0;i<count;i++){const m=new THREE.Mesh(particleGeo,mat(color,.4));m.position.copy(pos);scene.add(m);particles.push({m,v:new THREE.Vector3((Math.random()-.5)*power,Math.random()*power*.8,(Math.random()-.5)*power),life:.55+Math.random()*.5});}}
 const clouds=[];for(let i=0;i<12;i++){const g=new THREE.Group();for(let j=0;j<5;j++){const c=new THREE.Mesh(new THREE.SphereGeometry(1.5+Math.random(),12,10),white);c.position.set(j*1.7,Math.random()*.5,Math.random()*.5);g.add(c);}g.position.set((Math.random()-.5)*110,20+Math.random()*16,(Math.random()-.5)*100);scene.add(g);clouds.push(g);}
 let audio=null,musicAudio=null,musicOn=true,musicTimer=null,musicFallbackTimer=null,musicNoteIndex=0,started=false,finished=false,elapsed=0,last=0,boost=0,boosting=false,shake=0,toastTimer=0,drift=0,steerVel=0,speed=0,playerYaw=0,completedLaps=0,lapStartTime=0,bestLap=null,prevPlayerPosition=null;
@@ -169,7 +207,7 @@ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0){$('#toast').style.opacity=0;$(
 for(let i=particles.length-1;i>=0;i--){const q=particles[i];q.life-=dt;q.v.y-=dt*8;q.m.position.addScaledVector(q.v,dt);q.m.scale.setScalar(Math.max(.01,q.life));if(q.life<=0){scene.remove(q.m);q.m.material.dispose();particles.splice(i,1);}}
 boostMeshes.forEach((g,i)=>g.children.forEach(c=>{if(c.geometry.type==='BoxGeometry'&&c.position.y>.2)c.material.emissive=new THREE.Color(0x1aaacc).multiplyScalar(.2+.2*Math.sin(elapsed*7+i));}));
 }
-let introT=0;function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-last)/1000||0);last=now;if(started)update(dt);else{introT+=dt;racers.forEach((k,i)=>{if(i===0){k.position.copy(trackPoint(.02+Math.sin(introT*.3)*.002,0));k.position.y=.08+Math.sin(introT*2)*.08;k.rotation.y=.3+Math.PI;}else{k.position.copy(trackPoint(.02,[-3.4,3.4,5.1][i-1]));}});camera.position.lerp(new THREE.Vector3(0,29,43),.01);camera.lookAt(0,0,0);clouds.forEach((c,i)=>c.position.x+=Math.sin(now*.00008+i)*.002);}renderer.render(scene,camera);}
+let introT=0;function animate(now){requestAnimationFrame(animate);const dt=Math.min(.04,(now-last)/1000||0);last=now;if(started)update(dt);else{introT+=dt;racers.forEach((k,i)=>{if(i===0){k.position.copy(trackPoint(.02+Math.sin(introT*.3)*.002,0));k.position.y=.08+Math.sin(introT*2)*.08;k.rotation.y=.3+Math.PI;}else{k.position.copy(trackPoint(.02,[-3.4,3.4,5.1][i-1]));}});camera.position.lerp(new THREE.Vector3(0,29,43),.01);camera.lookAt(0,0,0);clouds.forEach((c,i)=>c.position.x+=Math.sin(now*.00008+i)*.002);}updateLeaves(dt);renderer.render(scene,camera);}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));});
 </script></body></html>
