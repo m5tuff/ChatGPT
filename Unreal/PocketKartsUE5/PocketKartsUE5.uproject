@@ -1,0 +1,7 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.4",
+  "Category": "Games",
+  "Description": "Pocket Karts arcade racing prototype",
+  "Modules": [{ "Name": "PocketKartsUE5", "Type": "Runtime", "LoadingPhase": "Default" }]
+}
