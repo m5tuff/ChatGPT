@@ -1,1 +1,42 @@
-newmtl body_pink\nKd 1.0 0.24 0.48\nKs .35 .35 .35\nNs 90\n\nnewmtl accent\nKd 1.0 .78 .22\nKs .3 .3 .3\nNs 70\n\nnewmtl gold_trim\nKd 1.0 .72 .18\nKs .4 .4 .4\nNs 100\n\nnewmtl glass\nKd .36 .8 .96\nd .72\nNs 120\n\nnewmtl dark_carbon\nKd .09 .13 .2\nKs .25 .25 .25\nNs 50\n\nnewmtl tire_rubber\nKd .045 .055 .075\n\nnewmtl metal_hub\nKd .75 .82 .9\nKs .85 .85 .85\nNs 180\n\nnewmtl driver_skin\nKd 1 .69 .51\n\nnewmtl driver_hair\nKd .25 .12 .07\n\nnewmtl lamp_glow\nKd 1 .16 .2\nKe .35 .05 .05\n
+newmtl body_pink
+Kd 1.0 0.24 0.48
+Ks .35 .35 .35
+Ns 90
+
+newmtl accent
+Kd 1.0 .78 .22
+Ks .3 .3 .3
+Ns 70
+
+newmtl gold_trim
+Kd 1.0 .72 .18
+Ks .4 .4 .4
+Ns 100
+
+newmtl glass
+Kd .36 .8 .96
+d .72
+Ns 120
+
+newmtl dark_carbon
+Kd .09 .13 .2
+Ks .25 .25 .25
+Ns 50
+
+newmtl tire_rubber
+Kd .045 .055 .075
+
+newmtl metal_hub
+Kd .75 .82 .9
+Ks .85 .85 .85
+Ns 180
+
+newmtl driver_skin
+Kd 1 .69 .51
+
+newmtl driver_hair
+Kd .25 .12 .07
+
+newmtl lamp_glow
+Kd 1 .16 .2
+Ke .35 .05 .05
