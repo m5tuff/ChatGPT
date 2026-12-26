@@ -16,7 +16,6 @@ APocketKartsTrack::APocketKartsTrack()
         Piece->SetRelativeLocation(Pos);
         Piece->SetRelativeScale3D(Scale);
         Piece->SetCollisionProfileName(TEXT("BlockAll"));
-        TrackPieces.Add(Piece);
     };
     AddBlock(TEXT("TrackNorth"), FVector(0,1550,-35), FVector(36,5,1));
     AddBlock(TEXT("TrackSouth"), FVector(0,-1550,-35), FVector(36,5,1));
