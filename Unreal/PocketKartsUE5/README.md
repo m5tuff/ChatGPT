@@ -1,28 +1,25 @@
-# Pocket Karts — Unreal Engine 5
+# Pocket Karts — Unreal Engine Blueprint Edition
 
-A native Unreal Engine C++ project, kept separate from the browser game.
+This is the no-C++ version of Pocket Karts. It uses Unreal Engine's built-in Blueprint visual scripting and engine primitives. **Visual Studio 2022 and a C++ compiler are not required.**
 
-## Open
-1. Install Unreal Engine 5.4 (or change EngineAssociation in the project descriptor to your installed UE5 version).
-2. Open PocketKartsUE5.uproject.
-3. Allow Unreal to generate project files and compile the C++ module.
-4. Press Play.
+## Open the project
+1. Install Unreal Engine 5.4 (or a compatible UE5 release) from the Epic Games Launcher.
+2. Open `PocketKartsUE5.uproject`.
+3. If Unreal asks to rebuild missing modules, cancel that prompt: this project intentionally has no C++ modules.
+4. Open a blank level or create a new level, then follow `Content/Blueprint-Setup.md` to create the Blueprint gameplay assets.
+5. Press Play.
+
+## Current state
+The repository contains a Blueprint-only Unreal project shell, input mappings, rendering defaults and a detailed in-editor Blueprint build recipe. Unreal's Blueprint assets (`.uasset`) are binary editor-generated files and are not fabricated here. You create them in the editor by following the setup guide.
 
 ## Controls
-- W: accelerate
-- S: reverse
-- A / D: steer
+- W / Up: accelerate
+- S / Down: reverse
+- A / Left: steer
+- D / Right: steer
 - Space: handbrake
 
-## Prototype scope
-- Physics-driven arcade kart pawn with spring-arm chase camera.
-- Runtime-generated oval practice circuit and barriers.
-- Basic wheel visuals and speed-sensitive steering.
-- No external marketplace assets or plugins required.
+## Project separation
+The browser game remains in the repository root. This Unreal project lives in `Unreal/PocketKartsUE5/`.
 
-## Next production passes
-- Import the exported Pocket Karts GLB and create proper Unreal materials.
-- Build a spline-based track with banking, checkpoints, lap timing and boost pads.
-- Add AI racers, race HUD, audio, particles, menus, save data and packaged builds.
-
-Only source and configuration files are committed. Unreal-generated Binaries, Intermediate and Saved folders are local build outputs.
+No C++ source, target files, build.cs files, or external plugins are required.
