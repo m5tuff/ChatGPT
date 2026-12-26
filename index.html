@@ -123,32 +123,16 @@ const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
 /* Load the previously-created detailed OBJ kart and use it for every racer.
    Procedural karts remain as an immediate fallback if either asset fails. */
+/* Keep the fully procedural, browser-native karts as the visible models.
+   The imported OBJ was replacing these meshes asynchronously and could leave
+   the racers invisible when its geometry/materials were not interpreted as
+   expected. The procedural models below are self-contained and render
+   immediately; the OBJ/MTL files remain in the repository as source assets. */
 function installDetailedKarts(){
- const mtlLoader=new MTLLoader();mtlLoader.setPath('./');
- mtlLoader.load('sunshine-kart.mtl',materials=>{
-  materials.preload();
-  const objLoader=new OBJLoader();objLoader.setMaterials(materials);objLoader.setPath('./');
-  objLoader.load('sunshine-kart.obj',source=>{
-   const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-   const scale=Math.min(2.15/Math.max(size.x,.001),2.95/Math.max(size.z,.001),1.95/Math.max(size.y,.001));
-   source.scale.setScalar(scale);
-   source.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-   source.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!m)return m;if(m.isMeshPhongMaterial)return new THREE.MeshStandardMaterial({color:m.color,map:m.map,transparent:m.transparent,opacity:m.opacity,roughness:.42,metalness:.12,side:THREE.DoubleSide});m.side=THREE.DoubleSide;return m;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});
-   racers.forEach((kart,index)=>{
-    const detailed=source.clone(true);
-    detailed.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-    const flame=kart.userData.flame;
-    while(kart.children.length)kart.remove(kart.children[0]);
-    kart.add(detailed);
-    if(flame)kart.add(flame);
-    kart.userData.wheels=[];
-    kart.userData.detailedModel=true;
-   });
-   console.info('Detailed Sunshine Rally kart model loaded.');
-  },undefined,error=>console.warn('Detailed kart OBJ unavailable; keeping procedural karts.',error));
- },undefined,error=>console.warn('Kart materials unavailable; keeping procedural karts.',error));
+ racers.forEach(kart=>{
+  kart.traverse(o=>{if(o.isMesh){o.visible=true;o.castShadow=true;o.receiveShadow=true;}});
+ });
 }
-installDetailedKarts();
 
 /* Real alpha-cutout leaf texture: transparent canvas outside the leaf silhouette. */
 function makeLeafTexture(){
