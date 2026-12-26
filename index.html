@@ -53,6 +53,8 @@ button{border:0;font:700 19px Fredoka;cursor:pointer;color:#fff;background:linea
 <div id="overlay"><div class="panel"><div class="kicker">SUNSHINE ISLAND GRAND PRIX</div><div class="logo">POCKET<span>KARTS!</span></div><div class="sub" id="intro">Tiny karts. Big island. Your route, your rules.<br>Drive through the start/finish gate for 3 laps — no auto-steering!</div><button id="start">START YOUR ENGINES ✨</button><div class="controls"><span class="key">WASD / ARROWS DRIVE</span><span class="key">SPACE DRIFT</span><span class="key">SHIFT BOOST</span></div><div class="kicker" style="margin-top:22px">3 LAPS · FREE-ROAM DRIVING · NO AUTO-STEERING</div></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { MTLLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
+import { OBJLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
 const $=s=>document.querySelector(s), root=$('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8be4f7);scene.fog=new THREE.Fog(0x8be4f7,65,155);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,260);camera.position.set(0,8,15);
@@ -118,6 +120,34 @@ function makeKart(color,accent,driverColor){const group=new THREE.Group();const 
  const tail=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.06),mat(0xff3f5d));tail.position.set(0,.93,1.29);group.add(tail);const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.3,10),mat(0x9ba9bd));exhaust.rotation.x=Math.PI/2;exhaust.position.set(0,.63,1.35);group.add(exhaust);const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,.75,12),mat(0x56e5ff,.3));flame.rotation.x=-Math.PI/2;flame.position.set(0,.63,1.9);flame.visible=false;group.add(flame);group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});group.userData={wheels,flame};scene.add(group);return group;}
 const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c9e8,0xffffff,0x9b6b47),makeKart(0xffc94f,0x60d6a5,0x8c5aab),makeKart(0x9a83f5,0xff8bba,0xffc7a2)];
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
+/* Load the previously-created detailed OBJ kart and use it for every racer.
+   Procedural karts remain as an immediate fallback if either asset fails. */
+function installDetailedKarts(){
+ const mtlLoader=new MTLLoader();mtlLoader.setPath('./');
+ mtlLoader.load('sunshine-kart.mtl',materials=>{
+  materials.preload();
+  const objLoader=new OBJLoader();objLoader.setMaterials(materials);objLoader.setPath('./');
+  objLoader.load('sunshine-kart.obj',source=>{
+   const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   const scale=Math.min(2.15/Math.max(size.x,.001),2.95/Math.max(size.z,.001),1.95/Math.max(size.y,.001));
+   source.scale.setScalar(scale);
+   source.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+   source.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m){m.side=THREE.DoubleSide;if(m.isMeshPhongMaterial){const upgraded=new THREE.MeshStandardMaterial({color:m.color,map:m.map,transparent:m.transparent,opacity:m.opacity,roughness:.42,metalness:.12,side:THREE.DoubleSide});o.material=upgraded;}}});}}});
+   racers.forEach((kart,index)=>{
+    const detailed=source.clone(true);
+    detailed.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    const flame=kart.userData.flame;
+    while(kart.children.length)kart.remove(kart.children[0]);
+    kart.add(detailed);
+    if(flame)kart.add(flame);
+    kart.userData.wheels=[];
+    kart.userData.detailedModel=true;
+   });
+   console.info('Detailed Sunshine Rally kart model loaded.');
+  },undefined,error=>console.warn('Detailed kart OBJ unavailable; keeping procedural karts.',error));
+ },undefined,error=>console.warn('Kart materials unavailable; keeping procedural karts.',error));
+}
+installDetailedKarts();
 
 /* Real alpha-cutout leaf texture: transparent canvas outside the leaf silhouette. */
 function makeLeafTexture(){
