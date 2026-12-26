@@ -51,8 +51,10 @@ button{border:0;font:700 19px Fredoka;cursor:pointer;color:#fff;background:linea
 <button id="sound" aria-label="Toggle sound">♫ SOUND ON</button>
 <div id="hud"><div id="topbar"><div class="pill"><div id="brand">🌈 POCKET KARTS</div><div id="lap">LAP 1 / 3</div></div><div class="pill" id="position">🏁 1ST</div></div><div class="pill" id="speedbox"><div id="speed">0</div><small>KM/H</small><div id="boostbar"><div id="boostfill"></div></div><small>⚡ BOOST</small></div><div id="hint">WASD / ARROWS · SPACE DRIFT · SHIFT BOOST</div><div id="toast"></div><div id="mobile"><button data-key="left">◀</button><button data-key="up">▲</button><button data-key="down">▼</button><button data-key="right">▶</button></div></div>
 <div id="overlay"><div class="panel"><div class="kicker">SUNSHINE ISLAND GRAND PRIX</div><div class="logo">POCKET<span>KARTS!</span></div><div class="sub" id="intro">Tiny karts. Big island. Your route, your rules.<br>Drive through the start/finish gate for 3 laps — no auto-steering!</div><button id="start">START YOUR ENGINES ✨</button><div class="controls"><span class="key">WASD / ARROWS DRIVE</span><span class="key">SPACE DRIFT</span><span class="key">SHIFT BOOST</span></div><div class="kicker" style="margin-top:22px">3 LAPS · FREE-ROAM DRIVING · NO AUTO-STEERING</div></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=s=>document.querySelector(s), root=$('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8be4f7);scene.fog=new THREE.Fog(0x8be4f7,65,155);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,260);camera.position.set(0,8,15);
@@ -174,16 +176,36 @@ function makeKart(color,accent,driverColor){
 }
 const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c9e8,0xffffff,0x9b6b47),makeKart(0xffc94f,0x60d6a5,0x8c5aab),makeKart(0x9a83f5,0xff8bba,0xffc7a2)];
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
-/* Load the previously-created detailed OBJ kart and use it for every racer.
-   Procedural karts remain as an immediate fallback if either asset fails. */
-/* Keep the fully procedural, browser-native karts as the visible models.
-   The imported OBJ was replacing these meshes asynchronously and could leave
-   the racers invisible when its geometry/materials were not interpreted as
-   expected. The procedural models below are self-contained and render
-   immediately; the OBJ/MTL files remain in the repository as source assets. */
+/* Replace the temporary procedural karts with the exported GLB model.
+   Procedural meshes stay visible until the GLB has loaded successfully. */
 function installDetailedKarts(){
- racers.forEach(kart=>{
-  kart.traverse(o=>{if(o.isMesh){o.visible=true;o.castShadow=true;o.receiveShadow=true;}});
+ const loader=new GLTFLoader();
+ loader.load('./pocket-karts-racer.glb',gltf=>{
+  const source=gltf.scene;
+  source.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(source);
+  const center=bounds.getCenter(new THREE.Vector3());
+  source.position.sub(center);
+  source.position.y+=.96; // align the model's wheels with the ground plane
+  source.updateMatrixWorld(true);
+  racers.forEach((kart,index)=>{
+   const model=source.clone(true);
+   model.traverse(o=>{
+    if(o.isMesh){
+     o.castShadow=true;o.receiveShadow=true;
+     if(o.material){o.material=o.material.clone();if('envMapIntensity' in o.material)o.material.envMapIntensity=.72;}
+    }
+   });
+   // Hide the procedural placeholder only after a working GLB clone exists.
+   for(const child of [...kart.children])child.visible=false;
+   kart.add(model);
+   const wheelMeshes=[];
+   model.traverse(o=>{if(o.isMesh&&/tire/i.test(o.name))wheelMeshes.push(o);});
+   kart.userData.wheels=wheelMeshes;
+   kart.userData.glbModel=model;
+  });
+ },undefined,error=>{
+  console.warn('Pocket Karts GLB could not be loaded; keeping procedural karts.',error);
  });
 }
 
