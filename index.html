@@ -48,8 +48,6 @@ button{border:0;font:700 19px Fredoka;cursor:pointer;color:#fff;background:linea
 <div id="overlay"><div class="panel"><div class="kicker">SUNSHINE ISLAND GRAND PRIX</div><div class="logo">POCKET<span>KARTS!</span></div><div class="sub" id="intro">Tiny karts. Big island. Your route, your rules.<br>Drive through the start/finish gate for 3 laps — no auto-steering!</div><button id="start">START YOUR ENGINES ✨</button><div class="controls"><span class="key">WASD / ARROWS DRIVE</span><span class="key">SPACE DRIFT</span><span class="key">SHIFT BOOST</span></div><div class="kicker" style="margin-top:22px">3 LAPS · FREE-ROAM DRIVING · NO AUTO-STEERING</div></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {MTLLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/MTLLoader.js';
-import {OBJLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/OBJLoader.js';
 const $=s=>document.querySelector(s), root=$('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8be4f7);scene.fog=new THREE.Fog(0x8be4f7,65,155);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,260);camera.position.set(0,8,15);
@@ -61,20 +59,13 @@ const grass=mat(0x79d66f),road=mat(0x343b46,1),white=mat(0xffffff),curbA=mat(0xf
 function makePattern(kind){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const x=canvas.getContext('2d');
  if(kind==='grass'){x.fillStyle='#78d46c';x.fillRect(0,0,256,256);for(let i=0;i<950;i++){const px=Math.random()*256,py=Math.random()*256;x.strokeStyle=Math.random()>.5?'#a0e783':'#4caf60';x.globalAlpha=.22+Math.random()*.25;x.lineWidth=1+Math.random()*2;x.beginPath();x.moveTo(px,py);x.lineTo(px-2,py-5-Math.random()*5);x.stroke();}}
- if(kind==='road'){x.fillStyle='#343b46';x.fillRect(0,0,256,256);
- for(let i=0;i<2600;i++){const v=65+Math.random()*65;x.fillStyle='rgba('+v+','+v+','+(v+8)+','+(.12+Math.random()*.2)+')';x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2.5,1+Math.random()*2);}
- for(let y=0;y<256;y+=32){x.fillStyle='rgba(210,220,232,.055)';x.fillRect(0,y,256,1);}
- for(let i=0;i<18;i++){x.strokeStyle='rgba(18,23,30,.12)';x.lineWidth=1+Math.random()*2;x.beginPath();const px=Math.random()*256;x.moveTo(px,0);x.lineTo(px+(Math.random()-.5)*8,256);x.stroke();}
- }
+ if(kind==='road'){x.fillStyle='#343b46';x.fillRect(0,0,256,256);for(let i=0;i<2600;i++){const v=65+Math.random()*65;x.fillStyle='rgba('+v+','+v+','+(v+8)+','+(.12+Math.random()*.2)+')';x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2.5,1+Math.random()*2);}for(let y=0;y<256;y+=32){x.fillStyle='rgba(210,220,232,.055)';x.fillRect(0,y,256,1);}for(let i=0;i<18;i++){x.strokeStyle='rgba(18,23,30,.12)';x.lineWidth=1+Math.random()*2;x.beginPath();const px=Math.random()*256;x.moveTo(px,0);x.lineTo(px+(Math.random()-.5)*8,256);x.stroke();}}
  if(kind==='rubber'){x.fillStyle='#252c3b';x.fillRect(0,0,256,256);x.strokeStyle='#414b5d';x.lineWidth=5;for(let i=-256;i<512;i+=28){x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke();}}
  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 const grassTex=makePattern('grass'),roadTex=makePattern('road'),rubberTex=makePattern('rubber');
 grass.map=grassTex;grassTex.repeat.set(28,28);grass.needsUpdate=true;
-// Force the asphalt to render from either winding direction. The ribbon's
-// triangle winding can otherwise make its upper face disappear on some GPUs.
-road.map=roadTex;roadTex.repeat.set(2,7);road.side=THREE.DoubleSide;road.depthWrite=true;road.needsUpdate=true;
-roadTex.colorSpace=THREE.SRGBColorSpace;
+road.map=roadTex;roadTex.repeat.set(2,7);road.side=THREE.DoubleSide;road.depthWrite=true;road.needsUpdate=true;roadTex.colorSpace=THREE.SRGBColorSpace;
 
 const plane=new THREE.Mesh(new THREE.PlaneGeometry(260,260),grass);plane.rotation.x=-Math.PI/2;plane.position.y=-.12;plane.receiveShadow=true;scene.add(plane);
 // A hand-shaped, sweeping island circuit.
@@ -113,64 +104,22 @@ function makeKart(color,accent,driverColor){const group=new THREE.Group();const 
  const numberDot=new THREE.Mesh(new THREE.CircleGeometry(.13,20),mat(color));numberDot.position.set(0,1.153,-.48);numberDot.rotation.x=-Math.PI/2;group.add(numberDot);const nose=new THREE.Mesh(new THREE.BoxGeometry(1.45,.38,.65),mat(accent,.3));nose.position.set(0,1.05,-1.05);group.add(nose);const seat=new THREE.Mesh(new THREE.BoxGeometry(1.05,.48,.85),dark);seat.position.set(0,1.22,.25);group.add(seat);const head=new THREE.Mesh(new THREE.SphereGeometry(.53,20,16),mat(driverColor,.55));head.position.set(0,1.72,-.05);head.scale.set(1,1.05,.9);head.castShadow=true;group.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.55,16,10,0,Math.PI*2,0,Math.PI/2),mat(0x704b39));hair.position.set(0,1.9,-.08);group.add(hair);const eyeMat=mat(0x24304d);for(const x of [-.2,.2]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,1.77,-.51);group.add(eye);}const cheeks=mat(0xff9bb5);for(const x of [-.34,.34]){const c=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),cheeks);c.position.set(x,1.62,-.48);group.add(c);}const wheels=[];for(const x of [-.96,.96])for(const z of [-.78,.82]){const tireMat=mat(0x252c3b,.92);tireMat.map=rubberTex;const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.27,20),tireMat);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;group.add(w);wheels.push(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.29,12),gold);hub.rotation.z=Math.PI/2;hub.position.copy(w.position);group.add(hub);}const spoilerStand=new THREE.Mesh(new THREE.BoxGeometry(.12,.34,.18),dark);spoilerStand.position.set(0,1.28,1.02);group.add(spoilerStand);
  const spoiler=new THREE.Mesh(new THREE.BoxGeometry(1.7,.16,.42),mat(accent,.25,.18));spoiler.position.set(0,1.48,1.16);group.add(spoiler);
  for(const x of [-.72,.72]){const end=new THREE.Mesh(new THREE.BoxGeometry(.12,.25,.48),mat(accent));end.position.set(x,1.48,1.16);group.add(end);}
- // Detailed fenders, cockpit, roll hoop, mirrors, diffuser and lighting.
- const trim=mat(accent,.3,.2),carbon=mat(0x26344b,.45,.2),chrome=mat(0xc8d8e8,.2,.7);
- for(const x of [-.88,.88]){
-  const pod=new THREE.Mesh(new THREE.BoxGeometry(.22,.38,1.72),trim);pod.position.set(x,.77,.02);pod.castShadow=true;group.add(pod);
-  const flare=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,1.02),bodyMat);flare.position.set(x*1.08,.67,-.02);group.add(flare);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.28,8),chrome);stem.position.set(x*.78,1.35,-.28);group.add(stem);
-  const mirror=new THREE.Mesh(new THREE.BoxGeometry(.2,.13,.16),dark);mirror.position.set(x*.9,1.48,-.3);group.add(mirror);
- }
- const hoop=new THREE.Mesh(new THREE.TorusGeometry(.57,.055,8,24,Math.PI),chrome);hoop.position.set(0,1.48,.42);hoop.rotation.z=Math.PI;group.add(hoop);
- const dash=new THREE.Mesh(new THREE.BoxGeometry(.92,.16,.22),carbon);dash.position.set(0,1.43,-.32);group.add(dash);
- const wheelBase=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.09,16),dark);wheelBase.position.set(0,1.56,-.35);group.add(wheelBase);
- const steering=new THREE.Mesh(new THREE.TorusGeometry(.2,.035,8,20),rubber);steering.position.set(0,1.68,-.42);steering.rotation.x=.45;group.add(steering);
- for(let i=0;i<3;i++){const gauge=new THREE.Mesh(new THREE.CircleGeometry(.045,12),mat([0x61e5ff,0xffd45e,0xff6d9d][i],.25));gauge.position.set((i-1)*.19,1.47,-.202);group.add(gauge);}
- const lip=new THREE.Mesh(new THREE.BoxGeometry(2.05,.12,.32),carbon);lip.position.set(0,.43,-1.42);group.add(lip);
- const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.48,.18,.3),carbon);diffuser.position.set(0,.42,1.38);group.add(diffuser);
- for(const x of [-.48,-.16,.16,.48]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.055,.18,.34),chrome);fin.position.set(x,.48,1.42);group.add(fin);}
- for(const x of [-.62,.62]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.28,.11,.07),mat(0xff294e,.25));lamp.position.set(x,.98,1.32);group.add(lamp);}
- for(const x of [-.96,.96])for(const z of [-.78,.82]){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.025,10),chrome);bolt.rotation.z=Math.PI/2;bolt.position.set(x*1.01,.43,z);group.add(bolt);}
  const tail=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.06),mat(0xff3f5d));tail.position.set(0,.93,1.29);group.add(tail);const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.3,10),mat(0x9ba9bd));exhaust.rotation.x=Math.PI/2;exhaust.position.set(0,.63,1.35);group.add(exhaust);const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,.75,12),mat(0x56e5ff,.3));flame.rotation.x=-Math.PI/2;flame.position.set(0,.63,1.9);flame.visible=false;group.add(flame);group.userData={wheels,flame};scene.add(group);return group;}
 const player=makeKart(0xff5d9c,0xffd45e,0xffd1a6), racers=[player,makeKart(0x55c9e8,0xffffff,0x9b6b47),makeKart(0xffc94f,0x60d6a5,0x8c5aab),makeKart(0x9a83f5,0xff8bba,0xffc7a2)];
- // Load the repository's OBJ/MTL model as the visible kart body for every racer.
- // Existing procedural meshes remain as a fallback if the model fails to load.
- const kartModelMaterials=new MTLLoader();
- kartModelMaterials.setPath('./');
- kartModelMaterials.load('sunshine-kart.mtl',materials=>{
-  materials.preload();
-  const loader=new OBJLoader();loader.setMaterials(materials);loader.setPath('./');
-  loader.load('sunshine-kart.obj',source=>{
-   source.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true;}});
-   racers.forEach(k=>{
-    const model=source.clone(true);
-    model.position.set(0,0,0);model.scale.setScalar(1);
-    // Keep only the boost flame from the fallback build; replace the kart shell.
-    k.children.forEach(child=>{child.visible=child.userData?.isBoostFlame===true;});
-    const flame=k.userData.flame;if(flame)flame.visible=false;
-    k.add(model);k.userData.loadedModel=model;
-   });
-  },undefined,error=>console.warn('Kart OBJ could not be loaded; using built-in kart:',error));
- },undefined,error=>console.warn('Kart materials could not be loaded; using built-in kart:',error));
-
 const drivers=[{t:.0,lane:0},{t:.985,lane:-1.6},{t:.965,lane:1.6},{t:.945,lane:-2.7}];racers.forEach((k,i)=>{k.position.copy(trackPoint(drivers[i].t,drivers[i].lane));});
 const particles=[];const particleGeo=new THREE.SphereGeometry(.12,7,6);function burst(pos,color,count=14,power=5){for(let i=0;i<count;i++){const m=new THREE.Mesh(particleGeo,mat(color,.4));m.position.copy(pos);scene.add(m);particles.push({m,v:new THREE.Vector3((Math.random()-.5)*power,Math.random()*power*.8,(Math.random()-.5)*power),life:.55+Math.random()*.5});}}
 const clouds=[];for(let i=0;i<12;i++){const g=new THREE.Group();for(let j=0;j<5;j++){const c=new THREE.Mesh(new THREE.SphereGeometry(1.5+Math.random(),12,10),white);c.position.set(j*1.7,Math.random()*.5,Math.random()*.5);g.add(c);}g.position.set((Math.random()-.5)*110,20+Math.random()*16,(Math.random()-.5)*100);scene.add(g);clouds.push(g);}
-let audio=null,musicTrack=null,musicOn=true,musicTimer=null,started=false,finished=false,elapsed=0,last=0,boost=0,boosting=false,shake=0,toastTimer=0,drift=0,steerVel=0,speed=0,playerYaw=0,completedLaps=0,lapStartTime=0,bestLap=null,prevPlayerPosition=null;
+let audio=null,musicOn=true,musicTimer=null,started=false,finished=false,elapsed=0,last=0,boost=0,boosting=false,shake=0,toastTimer=0,drift=0,steerVel=0,speed=0,playerYaw=0,completedLaps=0,lapStartTime=0,bestLap=null,prevPlayerPosition=null;
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyM')toggleSound();});addEventListener('keyup',e=>keys[e.code]=false);
 document.querySelectorAll('#mobile button').forEach(b=>{const key=b.dataset.key,map={left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown'};b.addEventListener('pointerdown',e=>{e.preventDefault();keys[map[key]]=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[map[key]]=false));});
-function audioInit(){if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();const master=audio.createGain();master.gain.value=.22;master.connect(audio.destination);audio.master=master;const comp=audio.createDynamicsCompressor();comp.connect(master);audio.comp=comp;}if(!musicTrack){musicTrack=new Audio('./assets/sunshine-rally-loop.wav');musicTrack.loop=true;musicTrack.volume=.48;}if(musicOn)musicTrack.play().catch(()=>{});}
+function audioInit(){if(audio)return;const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;audio=new AudioContextClass();const master=audio.createGain();master.gain.value=.22;master.connect(audio.destination);audio.master=master;const comp=audio.createDynamicsCompressor();comp.connect(master);audio.comp=comp;musicLoop();}
 function tone(freq,dur,type='sine',vol=.12,slide=0){if(!audio||!musicOn)return;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audio.currentTime+dur);g.gain.setValueAtTime(vol,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.comp);o.start();o.stop(audio.currentTime+dur);}
 function sfx(kind){if(!audio||!musicOn)return;if(kind==='boost'){tone(260,.28,'sawtooth',.16,900);tone(520,.32,'triangle',.1,900);}if(kind==='hit'){tone(110,.16,'square',.12,-60);}if(kind==='coin'){tone(740,.12,'sine',.12,350);setTimeout(()=>tone(1100,.15,'sine',.1,250),70);}if(kind==='count'){tone(440,.13,'square',.1,120);}if(kind==='go'){tone(620,.35,'triangle',.13,500);}}
-function musicLoop(){if(!musicTrack&&musicOn)audioInit();if(musicTrack&&musicOn)musicTrack.play().catch(()=>{});}
-function toggleSound(){musicOn=!musicOn;$('#sound').textContent=musicOn?'♫ SOUND ON':'♫ SOUND OFF';if(musicOn){audioInit();if(audio.state==='suspended')audio.resume();if(musicTrack)musicTrack.play().catch(()=>{});}else{if(musicTimer)clearTimeout(musicTimer);if(musicTrack)musicTrack.pause();}}
+function musicLoop(){if(!audio||!musicOn)return;const notes=[392,494,587,494,440,523,659,523,392,494,587,784,659,587,494,440,392,440,494,587,659,587,494,440,349,440,523,659,587,523,440,392,440,523,659,784,659,587,523,440,392,494,587,698,784,698,587,494,330,392,494,587,659,587,494,392,349,440,523,587,523,440,392,349];let n=0;const tick=()=>{if(!audio||!musicOn)return;const f=notes[n%notes.length];tone(f,.2,'triangle',.025);if(n%4===0)tone(f/2,.32,'sine',.025);n++;musicTimer=setTimeout(tick,210);};tick();}
+function toggleSound(){musicOn=!musicOn;$('#sound').textContent=musicOn?'♫ SOUND ON':'♫ SOUND OFF';if(musicOn){audioInit();if(audio.state==='suspended')audio.resume();musicLoop();}else if(musicTimer)clearTimeout(musicTimer);}
 $('#sound').addEventListener('click',toggleSound);
 function showToast(t){const el=$('#toast');el.textContent=t;el.style.opacity=1;el.style.transform='translate(-50%,-50%) scale(1)';toastTimer=1.25;}
-function startGame(){
-// Start gameplay first: audio is an enhancement and must never block the game.
-started=true;finished=false;elapsed=0;completedLaps=0;lapStartTime=0;boost=0;speed=0;drift=0;
-try{audioInit();if(audio&&audio.state==='suspended')audio.resume().catch(err=>console.warn('Audio could not resume:',err));}catch(err){console.warn('Audio unavailable; starting silently:',err);}
-const start=trackPoint(.02,0);player.position.copy(start);prevPlayerPosition=start.clone();const tangent=curve.getTangentAt(.02);playerYaw=Math.atan2(tangent.x,tangent.z)+Math.PI;player.rotation.set(0,playerYaw,0);racers.forEach((k,i)=>{if(i===0)return;k.position.copy(trackPoint(.02,[-3.4,3.4,5.1][i-1]));k.rotation.y=playerYaw;});$('#overlay').style.display='none';$('#hud').style.display='block';$('#lap').textContent='LAP 1 / 3';$('#position').textContent='🏁 0 / 3';$('#speed').textContent='0';showToast('EXPLORE THE ISLAND! 🌴');sfx('go');}
+function startGame(){started=true;finished=false;elapsed=0;completedLaps=0;lapStartTime=0;boost=0;speed=0;drift=0;try{audioInit();if(audio&&audio.state==='suspended')audio.resume().catch(err=>console.warn('Audio could not resume:',err));}catch(err){console.warn('Audio unavailable; starting silently:',err);}const start=trackPoint(.02,0);player.position.copy(start);prevPlayerPosition=start.clone();const tangent=curve.getTangentAt(.02);playerYaw=Math.atan2(tangent.x,tangent.z)+Math.PI;player.rotation.set(0,playerYaw,0);racers.forEach((k,i)=>{if(i===0)return;k.position.copy(trackPoint(.02,[-3.4,3.4,5.1][i-1]));k.rotation.y=playerYaw;});$('#overlay').style.display='none';$('#hud').style.display='block';$('#lap').textContent='LAP 1 / 3';$('#position').textContent='🏁 0 / 3';$('#speed').textContent='0';showToast('EXPLORE THE ISLAND! 🌴');sfx('go');}
 $('#start').addEventListener('click',startGame);
 function finishGame(){finished=true;started=false;$('#overlay').style.display='grid';$('#hud').style.display='none';$('#intro').innerHTML='You completed all 3 laps in <b>'+formatTime(elapsed)+'</b>!<br>'+ (bestLap?'Best lap: '+formatTime(bestLap):'What a lovely little race!')+'<br>Fancy another lap around the island?';$('#start').textContent='RACE AGAIN 🏁';burst(player.position,0xffe36e,55,11);}
 function formatTime(s){const m=Math.floor(s/60),sec=(s%60).toFixed(2).padStart(5,'0');return m+':'+sec;}
