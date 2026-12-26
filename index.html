@@ -132,7 +132,7 @@ function installDetailedKarts(){
    const scale=Math.min(2.15/Math.max(size.x,.001),2.95/Math.max(size.z,.001),1.95/Math.max(size.y,.001));
    source.scale.setScalar(scale);
    source.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-   source.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m){m.side=THREE.DoubleSide;if(m.isMeshPhongMaterial){const upgraded=new THREE.MeshStandardMaterial({color:m.color,map:m.map,transparent:m.transparent,opacity:m.opacity,roughness:.42,metalness:.12,side:THREE.DoubleSide});o.material=upgraded;}}});}}});
+   source.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!m)return m;if(m.isMeshPhongMaterial)return new THREE.MeshStandardMaterial({color:m.color,map:m.map,transparent:m.transparent,opacity:m.opacity,roughness:.42,metalness:.12,side:THREE.DoubleSide});m.side=THREE.DoubleSide;return m;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});
    racers.forEach((kart,index)=>{
     const detailed=source.clone(true);
     detailed.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
