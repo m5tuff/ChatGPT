@@ -63,7 +63,7 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
-	sprite_atlas = load("res://assets/player_atlas.png") as Texture2D
+	sprite_atlas = load("res://assets/player_atlas.webp") as Texture2D
 	environment_atlas = load("res://assets/environment_atlas.svg") as Texture2D
 	enemy_atlas = load("res://assets/enemy_atlas.png") as Texture2D
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -488,7 +488,7 @@ func _make_player_sprite() -> void:
 	for frame_index in range(4):
 		var frame := AtlasTexture.new()
 		frame.atlas = atlas
-		frame.region = Rect2(frame_index * 128, 0, 128, 128)
+		frame.region = Rect2(frame_index * 32, 0, 32, 32)
 		frames.add_frame("walk", frame)
 		if frame_index % 2 == 0:
 			frames.add_frame("idle", frame)
@@ -496,7 +496,7 @@ func _make_player_sprite() -> void:
 	player_sprite.name = "AnimatedPlayer"
 	player_sprite.sprite_frames = frames
 	player_sprite.centered = true
-	player_sprite.scale = Vector2(0.58, 0.58)
+	player_sprite.scale = Vector2(2.3, 2.3)
 	player_sprite.position = player
 	player_sprite.z_index = 8
 	add_child(player_sprite)
