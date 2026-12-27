@@ -7,7 +7,7 @@ var cam := Camera3D.new()
 var cars: Array[Node3D] = []
 var progress_m := 0.0
 var lateral := 0.0
-var side_speed := 0.0
+var heading := Vector3.FORWARD
 var speed := 0.0
 var charge := 0.0
 var boost := 0.0
@@ -102,7 +102,7 @@ func start(is_trial:bool):
 	elapsed = -3.0
 	progress_m = 0
 	lateral = 0 if trial else -1.65
-	side_speed = 0
+	heading = forward(0)
 	speed = 0
 	charge = 0
 	boost = 0
@@ -125,14 +125,13 @@ func _process(delta):
 		chase(delta)
 
 func chase(delta:float):
-	var t:float = progress_m/track.length
-	var dir := forward(t)
+	var dir := heading
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
 	if ui.camera_shake and boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
 	cam.fov = lerpf(cam.fov,62+speed*0.38,1-exp(-delta*5))
-	cam.look_at(pos+Vector3.UP*0.95+forward(t+0.012)*3.3)
+	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
 
 func _physics_process(delta):
 	if state != "race": return
@@ -157,22 +156,29 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		var goal := 0.0 if brake else (46.0 if boost>0 else (31.0 if gas else 0.0))
 		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
 		var t:float = progress_m/track.length
-		var bend := forward(t).signed_angle_to(forward(t+0.012),Vector3.UP)
-		var pull := clampf(bend*speed*1.5,-9,9)
-		side_speed = move_toward(side_speed,steer*minf(speed*0.6,12.0)*(0.68 if drift else 1.0)+pull,dt*(21 if drift else 39))
-		lateral += side_speed*dt
+		# Steering changes world heading. The spline measures progress and wall clearance only.
+		var turn_rate := (minf(speed * 0.14, 1.85) if absf(lateral) < 6.0 else 1.85) * (1.22 if drift else 1.0)
+		heading = heading.rotated(Vector3.UP, -steer * turn_rate * dt).normalized()
+		var next := cars[0].position + heading * speed * dt
+		var length_m:float = track.length
+		var offset:float = track.closest_meters(next)
+		# Unwrap the start line in both directions so reversing cannot add laps.
+		progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
+		var fraction := offset / length_m
+		var right := forward(fraction).cross(Vector3.UP)
+		lateral = (next - track.sample(fraction)).dot(right)
+		cars[0].position = next
 		if absf(lateral)>6.15:
 			lateral = signf(lateral)*6.12
-			side_speed = -signf(lateral)*3
+			cars[0].position = track.sample(fraction) + right*lateral
 			speed *= 0.78
-		progress_m += speed*dt
 		for pad in track.pads:
 			var center:float = (floor(t)+pad)*track.length
 			if t*track.length < center and progress_m>=center:
 				boost = 1.4
 				beep(1050)
 	grid(dt,steer)
-	var lap := mini(3,1+floori(progress_m/track.length))
+	var lap := clampi(1+floori(progress_m/track.length),1,3)
 	var msg := str(ceili(-elapsed)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if boost>0 else ""))
 	ui.update_hud(lap,rank,speed*3.6,maxf(0,elapsed),charge,minf(1,boost/1.7),msg)
 	if progress_m>=3*track.length:
@@ -197,7 +203,9 @@ func grid(dt:float,steer:float):
 			if rivals[i]>progress_m: rank += 1
 			if absf(rivals[i]-progress_m)<2.45 and absf(lane-lateral)<1.6:
 				lateral = lane+1.6*(1 if lateral>=lane else -1)
+				place(cars[0],progress_m,lateral,0)
 			place(cars[i+1],rivals[i],lane,0)
 			cars[i+1].animate(ai_speed,0,false,false,dt)
-	place(cars[0],progress_m,lateral,side_speed*0.025+steer*(0.39 if drift else 0.04))
+	if elapsed < 0: place(cars[0],progress_m,lateral,0)
+	cars[0].look_at(cars[0].position + heading.rotated(Vector3.UP,-steer*0.39 if drift else 0.0))
 	cars[0].animate(speed,steer,drift,boost>0,dt)

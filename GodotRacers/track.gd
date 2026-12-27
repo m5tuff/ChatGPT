@@ -17,6 +17,10 @@ const GOLD := Color("#ffbe18")
 const CYAN := Color("#26e6ff")
 
 
+func closest_meters(point: Vector3) -> float:
+	return _path.get_closest_offset(point)
+
+
 func sample(t: float) -> Vector3:
 	return _path.sample_baked(fposmod(t, 1.0) * length, true)
 
