@@ -29,14 +29,14 @@ func _check(condition: bool, message: String) -> void:
 func _test_dungeon_layout() -> void:
 	var cells: Dictionary = {}
 	DungeonLayout.carve_dungeon(cells)
-	_check(cells.size() == 857, "Original walkable cell count changed.")
+	_check(cells.size() == 1361, "Extended walkable cell count changed.")
 	# Hash the ordered keys, not just the set: decoration and spawning index
 	# into this order when drawing from the game's RNG.
 	var ordered_checksum := 0
 	for key in cells.keys():
 		var cell: Vector2i = key
 		ordered_checksum = (ordered_checksum * 31 + cell.x + 60 * cell.y) % 2147483647
-	_check(ordered_checksum == 1039672782, "Original dungeon geometry or insertion order changed.")
+	_check(ordered_checksum == 505635580, "Extended dungeon geometry or insertion order changed.")
 	_check(cells.has(Vector2i(6, 34)), "Player entrance is no longer walkable.")
 	_check(cells.has(Vector2i(49, 13)), "Boss position is no longer walkable.")
 	_check(not cells.has(Vector2i(40, 3)), "Throne recess was filled in.")

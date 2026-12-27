@@ -48,8 +48,10 @@ def check_generator() -> None:
         generator = sandbox / "tools" / "build_atlases.py"
         shutil.copyfile(ROOT / "tools" / generator.name, generator)
         subprocess.run([sys.executable, str(generator)], check=True)
-        for name in SHEETS:
-            filename = f"{name}_atlas.png"
+        hud = sandbox / "tools" / "build_hud.py"
+        shutil.copyfile(ROOT / "tools" / hud.name, hud)
+        subprocess.run([sys.executable, str(hud)], check=True)
+        for filename in [f"{name}_atlas.png" for name in SHEETS] + ["hud.png"]:
             with Image.open(ROOT / "assets" / filename) as committed, Image.open(
                 sandbox / "assets" / filename
             ) as regenerated:

@@ -23,13 +23,13 @@ Paths are relative to the project folder (`res://` in Godot). All coordinates ar
 | --- | --- | --- | --- |
 | `assets/player_atlas.png` | 512×256 | 4×2 | First row columns 0–3: walk loop, 8 fps. Idle currently uses first-row columns 0 and 2 at 2 fps. Second row generated but unused. |
 | `assets/enemy_atlas.png` | 512×512 | 4×4 | Columns 0–3: four time-based animation frames (220 ms each). Row 0 common, row 1 armored (radius > 16), row 2 king (boss), row 3 larva (minion). Boss takes precedence over minion, then radius. |
-| `assets/environment_atlas.png` | 1024×1024 | 8×8 | Decorative props sampled by explicit cell coordinates below. Other cells are generated but not currently sampled. |
+| `assets/environment_atlas.png` | 1024×1024 | 8×8 | Decorative props sampled by explicit cell coordinates below. The dungeon bake and room renderer use all 64 cells. |
 
 The player uses a centered AnimatedSprite2D scaled to 0.58. Enemy images are centered on their positions, drawn at diameter-like size `radius * 2.8` or `radius * 3.0` for the boss; keep this behavior unless a gameplay/render owner approves a change. Collision and hit radius are gameplay data, not inferred from pixel alpha. Preserve stable margins within player/enemy cells so animation or crop changes do not misrepresent hitboxes.
 
 ### Environment cells
 
-The generator currently lays out the environment grid as follows; columns are ordered left to right, each row top to bottom. Bold cells are actively sampled by the room renderer.
+The generator currently lays out the environment grid as follows; columns are ordered left to right, each row top to bottom. The dungeon bake samples all cells. Bold marks selected original regions.
 
 | Row | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ The generator currently lays out the environment grid as follows; columns are or
 | 6 | floor | floor | floor | carpet | floor | door | pillar | banner |
 | 7 | floor | floor | floor | carpet | water | rubble | brazier | throne |
 
-The room bake samples the first three stone cells at native scale in 32×32 sections. Violet edges and stepped teal and brazier light are baked once on walkable cells. Carpet and water remain unused. Keep decorative props transparent outside their silhouettes. Full-tile floor/carpet/water cells may be opaque and should tile cleanly where intended. Any future floor atlas integration is a separate rendering task and must retain the collision grid and A* navigation.
+The room bake uses 32×32 sections of half-size slabs plus nearest-scaled walls, water and props. Violet edges and stepped teal and brazier light are baked once on walkable cells. Carpet marks ceremonial paths and water occupies blocked cells in the cistern. Keep decorative props transparent outside their silhouettes. Full-tile floor/carpet/water cells may be opaque and should tile cleanly where intended. The floor bake follows the collision grid used by A* navigation.
 
 The older SVG/WebP atlases are not loaded by the current runtime. Do not switch to them to resolve a missing texture. Do not remove them in an unrelated change; cleanup needs explicit integration review.
 
