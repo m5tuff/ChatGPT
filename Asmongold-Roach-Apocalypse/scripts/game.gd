@@ -64,6 +64,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if upgrade_open:
 			upgrade_open = false
+			if upgrade_layer != null:
+				upgrade_layer.queue_free()
+				upgrade_layer = null
 		else:
 			paused = not paused
 		queue_redraw()
@@ -311,6 +314,9 @@ func _restart() -> void:
 	game_over = false
 	paused = false
 	upgrade_open = false
+	if upgrade_layer != null:
+		upgrade_layer.queue_free()
+		upgrade_layer = null
 	enemies.clear()
 	bullets.clear()
 	particles.clear()
