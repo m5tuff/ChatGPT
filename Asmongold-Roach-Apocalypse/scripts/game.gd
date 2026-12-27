@@ -426,7 +426,7 @@ func _make_player_sprite() -> void:
 		_paint_sprite(img, 9, 13, 14, 14, Color("#43b8c5"))
 		_paint_sprite(img, 6, 15 + (frame_index % 2), 4, 10, Color("#e6b58a"))
 		_paint_sprite(img, 22, 15 + ((frame_index + 1) % 2), 4, 10, Color("#e6b58a"))
-		var leg_shift := [0, 2, 0, -2][frame_index]
+		var leg_shift: int = [0, 2, 0, -2][frame_index]
 		_paint_sprite(img, 10, 26, 5, 9 + leg_shift, Color("#303b50"))
 		_paint_sprite(img, 18, 26, 5, 9 - leg_shift, Color("#303b50"))
 		_paint_sprite(img, 8, 34 + leg_shift, 8, 4, Color("#171a20"))
