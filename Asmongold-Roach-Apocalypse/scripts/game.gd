@@ -46,6 +46,7 @@ var walkable_cells: Dictionary = {}
 var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
 var sprite_atlas: Texture2D
+var environment_atlas: Texture2D
 var camera: Camera2D
 var room_texture: ImageTexture
 var hud_layer: CanvasLayer
@@ -61,7 +62,8 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
-	sprite_atlas = load("res://assets/sprite_atlas.svg") as Texture2D
+	sprite_atlas = load("res://assets/player_atlas.svg") as Texture2D
+	environment_atlas = load("res://assets/environment_atlas.svg") as Texture2D
 	_make_room()
 	_make_player_sprite()
 	_setup_camera()
@@ -483,7 +485,7 @@ func _make_player_sprite() -> void:
 	for frame_index in range(4):
 		var frame := AtlasTexture.new()
 		frame.atlas = atlas
-		frame.region = Rect2(frame_index * 64, 0, 64, 64)
+		frame.region = Rect2(frame_index * 128, 0, 128, 128)
 		frames.add_frame("walk", frame)
 		if frame_index % 2 == 0:
 			frames.add_frame("idle", frame)
@@ -491,7 +493,7 @@ func _make_player_sprite() -> void:
 	player_sprite.name = "AnimatedPlayer"
 	player_sprite.sprite_frames = frames
 	player_sprite.centered = true
-	player_sprite.scale = Vector2(0.82, 0.82)
+	player_sprite.scale = Vector2(0.58, 0.58)
 	player_sprite.position = player
 	player_sprite.z_index = 8
 	add_child(player_sprite)
@@ -561,19 +563,18 @@ func _draw() -> void:
 func _draw_room() -> void:
 	if room_texture != null:
 		draw_texture(room_texture, Vector2.ZERO)
-	# Throne dais, back wall, banners and paired braziers are static scene decoration.
-	draw_rect(Rect2(40 * TILE, MAP_ORIGIN.y + 5 * TILE, 18 * TILE, 2 * TILE), Color("#33242a"))
-	draw_rect(Rect2(46 * TILE, MAP_ORIGIN.y + 7 * TILE, 7 * TILE, 3 * TILE), Color("#594044"))
-	draw_rect(Rect2(47 * TILE, MAP_ORIGIN.y + 7 * TILE, 5 * TILE, 2 * TILE), Color("#8b654b"))
-	draw_rect(Rect2(48 * TILE, MAP_ORIGIN.y + 6 * TILE, 3 * TILE, 2 * TILE), Color("#b18a57"))
-	draw_rect(Rect2(48 * TILE + 8, MAP_ORIGIN.y + 6 * TILE + 4, 2 * TILE - 16, 2 * TILE - 8), Color("#38252a"))
+	# Environment atlas props are isolated on transparent cells.
+	var throne_rect := Rect2(46 * TILE, MAP_ORIGIN.y + 5 * TILE, 4 * TILE, 4 * TILE)
+	draw_texture_rect_region(environment_atlas, throne_rect, Rect2(512, 0, 128, 128))
 	for pillar_x in [42, 55]:
 		for pillar_y in [7, 17]:
-			draw_rect(Rect2(pillar_x * TILE, MAP_ORIGIN.y + pillar_y * TILE, TILE, TILE * 2), Color("#766451"))
-			draw_rect(Rect2(pillar_x * TILE - 4, MAP_ORIGIN.y + pillar_y * TILE, TILE + 8, 7), Color("#b18a57"))
+			draw_texture_rect_region(environment_atlas, Rect2(pillar_x * TILE - 8, MAP_ORIGIN.y + pillar_y * TILE - 8, 48, 80), Rect2(512, 128, 128, 128))
 	for brazier_x in [44, 54]:
-		draw_circle(Vector2(brazier_x * TILE + 16, MAP_ORIGIN.y + 15 * TILE), 13, Color("#b94726"))
-		draw_circle(Vector2(brazier_x * TILE + 16, MAP_ORIGIN.y + 15 * TILE), 6, Color("#ffb34e"))
+		draw_texture_rect_region(environment_atlas, Rect2(brazier_x * TILE - 8, MAP_ORIGIN.y + 15 * TILE - 12, 48, 48), Rect2(768, 0, 128, 128))
+	for banner_x in [41, 56]:
+		draw_texture_rect_region(environment_atlas, Rect2(banner_x * TILE, MAP_ORIGIN.y + 9 * TILE, 48, 80), Rect2(896, 0, 128, 128))
+	for d in room_decor:
+		draw_texture_rect_region(environment_atlas, Rect2(d.pos - Vector2(10, 10), Vector2(20, 20)), Rect2(0, 128, 128, 128), Color(0.55, 0.55, 0.55, 0.75))
 	draw_rect(Rect2(0, 0, WORLD.x, 88), Color("#111315"))
 	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROACH-INFESTED COMPLEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#d6c6ad"))
 	for d in room_decor: draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
@@ -595,7 +596,7 @@ func _draw_roach(e: Dictionary) -> void:
 	var atlas_cell := Vector2(128, 64) if e.boss else (Vector2(64, 64) if e.radius > 16.0 else Vector2(0, 64))
 	var draw_size := r * 2.8
 	draw_circle(p + Vector2(0, r * 0.42), r * 1.18, Color(0, 0, 0, 0.34))
-	draw_texture_rect_region(atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), Rect2(atlas_cell, Vector2(64, 64)), Color.WHITE)
+	draw_texture_rect_region(atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), Rect2(atlas_cell, Vector2(128, 128)), Color.WHITE)
 	if e.boss:
 		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 28), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
 		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124, 7), Color("#301b18"))
