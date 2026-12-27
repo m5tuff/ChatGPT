@@ -38,6 +38,15 @@ jobs:
             echo "Godot reported script errors; refusing to publish a broken build."
             exit 1
           fi
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/Asmongold-Roach-Apocalypse \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-runtime-check.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/godot-runtime-check.log; then
+            echo "Godot runtime smoke test failed; refusing to publish."
+            exit 1
+          fi
           mkdir -p site/Asmongold-Roach-Apocalypse/web
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
