@@ -1,36 +1,41 @@
 # Asmongold: Roach Apocalypse
 
-A top-down arena survival game built in **Godot 4** with procedural 2D graphics and GDScript. No downloaded art or audio assets are required.
+A top-down survival shooter built in **Godot 4** with procedural 2D graphics and GDScript. No downloaded art or audio assets are required.
 
-## Run it
+## Play in the browser
+
+The Web build is published through GitHub Pages:
+https://m5tuff.github.io/ChatGPT/Asmongold-Roach-Apocalypse/web/
+
+## Run it locally
 
 1. Install [Godot 4](https://godotengine.org/download/).
 2. Open **Import** in Godot and select this folder's `project.godot`.
-3. Press **F6** to run the main scene or **F5** to run the project.
+3. Press **F5** to run the project.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| WASD / Arrow keys | Move |
+| WASD / Arrow keys | Move through rooms and corridors |
 | Mouse | Aim |
 | Left mouse button | Shoot |
 | Space | Dash (while moving) |
-| 1 / 2 / 3 | Choose an upgrade |
-| Esc | Pause |
+| Click an upgrade card | Choose an upgrade |
+| Esc | Pause / close upgrade screen |
 | R | Restart after win/loss |
 
 ## Gameplay
 
-Survive increasingly dense cockroach waves, collect occasional drops, and choose an upgrade between waves. After five regular waves, the Roach King arrives with a radial minion-summoning attack. Defeat it to secure the room.
+Explore a compact five-room complex connected by narrow corridors. Roaches spawn in distant rooms and use grid pathfinding to chase you through the hallways. Clear increasingly dense waves, collect health and rapid-fire drops, and choose one of three clickable upgrades between waves. After five regular waves, the Roach King arrives from the upper-right room with a radial minion-summoning attack.
 
 ## Features
 
-- Fully procedural room, player, cockroaches, particles and HUD
-- Mouse-aimed projectile combat and dash invulnerability
-- Wave director, upgrade choices, health/rapid-fire pickups
-- Giant boss with health bar and minion burst attack
-- Procedurally synthesized punchy sound effects
-- Hit feedback, particles and camera shake
+- Five connected rooms with corridors, solid walls and player collision
+- A* grid navigation for roaches through the floor plan
+- Procedurally generated AnimatedSprite2D player with looping walk and idle animations
+- Mouse-aimed projectile combat, dash invulnerability and synthesized sound effects
+- Nine upgrade types, with three randomized clickable button choices each break
+- Health/rapid-fire pickups, giant boss health bar, particles and screen shake
 
 Made for Godot 4; no external assets or runtime downloads.
