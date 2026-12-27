@@ -12,6 +12,7 @@ var speed := 0.0
 var charge := 0.0
 var boost := 0.0
 const HOP := 0.36
+var leaves = preload("res://breeze.gd").new()
 var marks = preload("res://skid_marks.gd").new()
 var launch_start := 0.0
 var spin := 0.0
@@ -35,6 +36,7 @@ var clock := 0.0
 
 func _ready():
 	add_child(marks)
+	add_child(leaves)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -43,7 +45,11 @@ func _ready():
 	sky.sky_top_color = Color("2398ff")
 	sky.sky_horizon_color = Color("92d4ff")
 	sky.sky_curve = 0.09
+	sky.ground_bottom_color = Color("695444")
+	sky.ground_horizon_color = Color("bad8ff")
+	sky.sun_angle_max = 9.0
 	env.sky.sky_material = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -58,6 +64,8 @@ func _ready():
 	env.fog_sky_affect = 0.12
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		env.sdfgi_enabled = true
+		env.sdfgi_use_occlusion = true
+		env.sdfgi_bounce_feedback = 0.62
 		env.sdfgi_min_cell_size = 0.55
 		env.sdfgi_cascades = 4
 		env.ssao_enabled = true
@@ -65,28 +73,28 @@ func _ready():
 		env.ssao_intensity = 1.25
 	else:
 		# Compatibility processes lighting in a narrower range than Forward+.
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = 0.42
 		env.ambient_light_color = Color("e2ecff")
-		env.ambient_light_energy = 0.47
-		env.tonemap_exposure = 0.91
+		env.ambient_light_energy = 0.41
+		env.tonemap_exposure = 0.87
 		env.glow_intensity = 0.27
 		env.fog_density = 0.0015
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, 48, 0)
+	sun.rotation_degrees = Vector3(-33, 54, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 55
-	sun.light_color = Color("ffebce")
-	sun.light_energy = 1.36 if env.sdfgi_enabled else 0.72
+	sun.light_color = Color("ffe2b7")
+	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.84
 	add_child(sun)
-	if env.sdfgi_enabled:
-		var fill := DirectionalLight3D.new()
-		fill.rotation_degrees = Vector3(-28, -135, 0)
-		fill.light_color = Color("c2dfff")
-		fill.light_energy = 0.38
-		fill.light_specular = 0.0
-		add_child(fill)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-20, -126, 0)
+	fill.light_color = Color("b0d7ff")
+	fill.light_energy = 0.38 if env.sdfgi_enabled else 0.19
+	fill.light_specular = 0.55
+	add_child(fill)
 	add_child(track)
 	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb")]:
 		track.add_child(scenery.instantiate())
@@ -182,6 +190,7 @@ func _process(delta):
 	music.stream_paused = not ui.sound
 	engine.active(ui.sound and state == "race")
 	clock += delta
+	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * (1.0 if state == "menu" else 10.0) - Vector3.RIGHT*3.0
 	if state == "menu":
 		preview()
 	elif state == "race":

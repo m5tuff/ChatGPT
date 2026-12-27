@@ -36,6 +36,7 @@ func _ready() -> void:
 	model = MODELS[driver].instantiate()
 	add_child(model)
 	if driver == 0:
+		finish_paint(model.get_node("Kart/Chassis"))
 		_rig = model.get_node("Pilot/Skeleton3D")
 		_neck = _rig.find_bone("Head")
 		_drive = model.get_node("AnimationPlayer")
@@ -143,3 +144,12 @@ func motion(rev: float, time: float, hop: float, spin: float):
 	model.rotation = Vector3(shake * 0.019 + sin(-TAU * hop) * 0.10,
 		-TAU * smoothstep(0, 1, spin), shake * 0.015)
 	_jets.position.y = 0.395 + height
+
+func finish_paint(body: MeshInstance3D):
+	# Keep the imported metallic and roughness maps under a polished top coat.
+	var paint := body.get_active_material(0).duplicate() as StandardMaterial3D
+	paint.clearcoat_enabled = true
+	paint.clearcoat = 0.35
+	paint.clearcoat_roughness = 0.24
+	paint.metallic_specular = 0.52
+	body.set_surface_override_material(0, paint)
