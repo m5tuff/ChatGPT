@@ -63,8 +63,8 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
-	sprite_atlas = load("res://assets/player_atlas.webp") as Texture2D
-	environment_atlas = load("res://assets/environment_atlas.svg") as Texture2D
+	sprite_atlas = load("res://assets/player_atlas.png") as Texture2D
+	environment_atlas = load("res://assets/environment_atlas.png") as Texture2D
 	enemy_atlas = load("res://assets/enemy_atlas.png") as Texture2D
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_make_room()
@@ -488,7 +488,7 @@ func _make_player_sprite() -> void:
 	for frame_index in range(4):
 		var frame := AtlasTexture.new()
 		frame.atlas = atlas
-		frame.region = Rect2(frame_index * 32, 0, 32, 32)
+		frame.region = Rect2(frame_index * 128, 0, 128, 128)
 		frames.add_frame("walk", frame)
 		if frame_index % 2 == 0:
 			frames.add_frame("idle", frame)
@@ -496,7 +496,7 @@ func _make_player_sprite() -> void:
 	player_sprite.name = "AnimatedPlayer"
 	player_sprite.sprite_frames = frames
 	player_sprite.centered = true
-	player_sprite.scale = Vector2(2.3, 2.3)
+	player_sprite.scale = Vector2(0.58, 0.58)
 	player_sprite.position = player
 	player_sprite.z_index = 8
 	add_child(player_sprite)
@@ -568,12 +568,12 @@ func _draw_room() -> void:
 		draw_texture(room_texture, Vector2.ZERO)
 	# Environment atlas props are isolated on transparent cells.
 	var throne_rect := Rect2(46 * TILE, MAP_ORIGIN.y + 5 * TILE, 4 * TILE, 4 * TILE)
-	draw_texture_rect_region(environment_atlas, throne_rect, Rect2(512, 0, 128, 128))
+	draw_texture_rect_region(environment_atlas, throne_rect, Rect2(640, 0, 128, 128))
 	for pillar_x in [42, 55]:
 		for pillar_y in [7, 17]:
-			draw_texture_rect_region(environment_atlas, Rect2(pillar_x * TILE - 8, MAP_ORIGIN.y + pillar_y * TILE - 8, 48, 80), Rect2(512, 128, 128, 128))
+			draw_texture_rect_region(environment_atlas, Rect2(pillar_x * TILE - 8, MAP_ORIGIN.y + pillar_y * TILE - 8, 48, 80), Rect2(640, 128, 128, 128))
 	for brazier_x in [44, 54]:
-		draw_texture_rect_region(environment_atlas, Rect2(brazier_x * TILE - 8, MAP_ORIGIN.y + 15 * TILE - 12, 48, 48), Rect2(768, 0, 128, 128))
+		draw_texture_rect_region(environment_atlas, Rect2(brazier_x * TILE - 8, MAP_ORIGIN.y + 15 * TILE - 12, 48, 48), Rect2(768, 512, 128, 128))
 	for banner_x in [41, 56]:
 		draw_texture_rect_region(environment_atlas, Rect2(banner_x * TILE, MAP_ORIGIN.y + 9 * TILE, 48, 80), Rect2(896, 0, 128, 128))
 	for d in room_decor:
@@ -595,7 +595,7 @@ func _draw_roach(e: Dictionary) -> void:
 	var p: Vector2 = e.pos
 	var r: float = e.radius
 	# Dedicated transparent pixel-art enemy atlas: common, plated, king, and larva rows.
-	var enemy_kind := 2 if e.boss else (1 if r > 16.0 else (3 if e.get("minion", false) else 0))
+	var enemy_kind := 2 if e.boss else (3 if e.get("minion", false) else (1 if r > 16.0 else 0))
 	var frame_index := int(Time.get_ticks_msec() / 220) % 4
 	var source := Rect2(frame_index * 128, enemy_kind * 128, 128, 128)
 	var draw_size := r * (3.0 if e.boss else 2.8)
