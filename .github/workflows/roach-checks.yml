@@ -1,0 +1,50 @@
+name: Roach Apocalypse PR checks
+on:
+  pull_request:
+    paths:
+      - 'Asmongold-Roach-Apocalypse/**'
+      - '.github/workflows/roach-checks.yml'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  godot:
+    name: Atlas contract, Godot smoke tests and Web export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate committed atlases and generator
+        run: |
+          python3 -m pip install --user Pillow==11.3.0
+          python3 Asmongold-Roach-Apocalypse/tools/check_atlases.py
+      - name: Import, module tests, startup and Web export
+        run: |
+          set -euo pipefail
+          run_godot() {
+            local log
+            log="$(mktemp)"
+            docker run --rm \
+              -v "$GITHUB_WORKSPACE:/workspace" \
+              -w /workspace/Asmongold-Roach-Apocalypse \
+              barichello/godot-ci:4.4.1 \
+              godot "$@" 2>&1 | tee "$log"
+            if grep -E 'SCRIPT ERROR|ERROR:' "$log"; then
+              echo "Godot reported errors"
+              return 1
+            fi
+          }
+          run_godot --headless --editor --path . --import
+          run_godot --headless --path . --script tests/smoke_modules.gd
+          run_godot --headless --path . --script tests/smoke_gameplay.gd
+          run_godot --headless --path . --quit-after 120
+          # Put the export outside the Godot project; don't publish it.
+          mkdir -p "$GITHUB_WORKSPACE/roach-pr-export"
+          run_godot --headless --path . --export-release "Web" /workspace/roach-pr-export/index.html
+          test -s "$GITHUB_WORKSPACE/roach-pr-export/index.html"
+          test -s "$GITHUB_WORKSPACE/roach-pr-export/index.wasm"
+          test -s "$GITHUB_WORKSPACE/roach-pr-export/index.pck"

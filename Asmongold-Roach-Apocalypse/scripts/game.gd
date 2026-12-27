@@ -1,6 +1,10 @@
 extends Node2D
 ## Asmongold's room is overrun. Hold the line.
 
+const DungeonLayout = preload("res://scripts/world/dungeon_layout.gd")
+const DungeonLight = preload("res://scripts/visuals/dungeon_light.gd")
+const AtlasVisuals = preload("res://scripts/visuals/atlas_visuals.gd")
+
 const WORLD := Vector2(1920, 1472)
 const PLAYER_SPEED := 285.0
 const BULLET_SPEED := 760.0
@@ -42,6 +46,7 @@ var boss_max_hp := 0.0
 var audio_player: AudioStreamPlayer
 var rng := RandomNumberGenerator.new()
 var room_decor: Array[Dictionary] = []
+var spawn_cells: Array = []
 var walkable_cells: Dictionary = {}
 var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
@@ -77,7 +82,7 @@ func _ready() -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not game_over:
 		if upgrade_open:
 			upgrade_open = false
 			if upgrade_layer != null:
@@ -92,9 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if game_over or paused or upgrade_open:
+		if player_sprite.is_playing():
+			player_sprite.pause()
 		_update_hud_ui()
 		queue_redraw()
 		return
+	if not player_sprite.is_playing():
+		player_sprite.play()
 	var dt := minf(delta, 0.05)
 	dash_cooldown = maxf(0.0, dash_cooldown - dt)
 	dash_time = maxf(0.0, dash_time - dt)
@@ -105,7 +114,7 @@ func _process(delta: float) -> void:
 	_move_player(dt)
 	_check_throne_entry()
 	if player_sprite != null:
-		player_sprite.position = player
+		player_sprite.position = player + shake_offset
 		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
 	if camera != null:
 		camera.position = player
@@ -344,6 +353,18 @@ func _restart() -> void:
 	pickup_range = 27.0
 	crit_chance = 0.04
 	dash_cooldown = 0.0
+	dash_time = 0.0
+	invuln = 0.0
+	shoot_clock = 0.0
+	shake = 0.0
+	shake_offset = Vector2.ZERO
+	boss_hp = 0.0
+	boss_max_hp = 0.0
+	if camera != null:
+		camera.position = player
+		camera.reset_smoothing()
+	if audio_player != null:
+		audio_player.stop()
 	wave = 0
 	kills = 0
 	score = 0
@@ -389,37 +410,7 @@ func _sound(freq: float, duration: float, volume: float) -> void:
 func _make_room() -> void:
 	walkable_cells.clear()
 	room_decor.clear()
-	# Hand-shaped dungeon: a long entry approach, crooked connectors, irregular side chambers,
-	# and a broad throne hall at the far end. Rooms deliberately overlap their corridors.
-	# Long entrance corridor rising from the southern gate.
-	_carve_room(5, 29, 4, 11)
-	_carve_room(6, 24, 3, 7)
-	# First crooked junction and broad, uneven barracks chamber.
-	_carve_room(7, 23, 16, 5)
-	_carve_room(14, 20, 12, 8)
-	_carve_room(18, 22, 12, 7)
-	# Side crypt with a narrow neck.
-	_carve_room(10, 15, 3, 7)
-	_carve_room(8, 13, 9, 5)
-	# Long eastbound gallery, with a dog-leg before the central hall.
-	_carve_room(24, 23, 12, 3)
-	_carve_room(32, 18, 4, 8)
-	_carve_room(30, 15, 13, 4)
-	# Uneven central chamber and a northern side alcove.
-	_carve_room(21, 9, 13, 8)
-	_carve_room(25, 7, 7, 5)
-	_carve_room(34, 11, 12, 4)
-	_carve_room(42, 8, 5, 8)
-	# Final approach: a long, narrow ceremonial corridor.
-	_carve_room(43, 12, 12, 3)
-	_carve_room(52, 10, 4, 8)
-	# Huge throne room with stepped side wings and a wide central floor.
-	_carve_room(40, 3, 18, 20)
-	_carve_room(38, 6, 4, 14)
-	_carve_room(44, 2, 10, 2)
-	# Carve two shallow recesses into the throne hall silhouette for a less boxy footprint.
-	for cell in [Vector2i(40, 3), Vector2i(41, 3), Vector2i(56, 3), Vector2i(57, 3), Vector2i(40, 21), Vector2i(41, 21), Vector2i(56, 21), Vector2i(57, 21)]:
-		walkable_cells.erase(cell)
+	DungeonLayout.carve_dungeon(walkable_cells)
 	astar.region = Rect2i(0, 0, MAP_COLS, MAP_ROWS)
 	astar.cell_size = Vector2(TILE, TILE)
 	astar.offset = MAP_ORIGIN
@@ -432,22 +423,12 @@ func _make_room() -> void:
 	# Bake the static floor once; don't issue thousands of draw calls every frame.
 	var floor_image := Image.create(int(WORLD.x), int(WORLD.y), false, Image.FORMAT_RGBA8)
 	floor_image.fill(Color("#17191b"))
-	for cell_variant in walkable_cells.keys():
-		var cell: Vector2i = cell_variant
-		var origin := Vector2i(int(MAP_ORIGIN.x), int(MAP_ORIGIN.y)) + cell * TILE
-		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, TILE)), Color("#62594e"))
-		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, 1)), Color("#51483f"))
-		floor_image.fill_rect(Rect2i(origin, Vector2i(1, TILE)), Color("#51483f"))
+	DungeonLight.apply(floor_image, walkable_cells)
 	room_texture = ImageTexture.create_from_image(floor_image)
-	var cells: Array = walkable_cells.keys()
+	spawn_cells = walkable_cells.keys()
 	for i in range(180):
-		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
 		room_decor.append({"pos": MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16), "r": rng.randf_range(1.0, 3.0)})
-
-func _carve_room(x: int, y: int, width: int, height: int) -> void:
-	for cy in range(y, y + height):
-		for cx in range(x, x + width):
-			walkable_cells[Vector2i(cx, cy)] = true
 
 func _cell_for(pos: Vector2) -> Vector2i:
 	var cell := Vector2i(floori((pos.x - MAP_ORIGIN.x) / TILE), floori((pos.y - MAP_ORIGIN.y) / TILE))
@@ -460,13 +441,12 @@ func _can_stand(pos: Vector2) -> bool:
 	return true
 
 func _random_spawn_position() -> Vector2:
-	var cells: Array = walkable_cells.keys()
 	for attempt in range(40):
-		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
 		var candidate := MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16)
 		if candidate.distance_to(player) > 300.0:
 			return candidate
-	return MAP_ORIGIN + Vector2(cells[0]) * TILE + Vector2(16, 16)
+	return MAP_ORIGIN + Vector2(spawn_cells[0]) * TILE + Vector2(16, 16)
 
 func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
 	var path := astar.get_id_path(_cell_for(from), _cell_for(target))
@@ -476,29 +456,7 @@ func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
 	return (target - from).normalized()
 
 func _make_player_sprite() -> void:
-	# Four adjacent 64x64 cells in the atlas are the survivor's animation frames.
-	var atlas: Texture2D = sprite_atlas
-	var frames := SpriteFrames.new()
-	frames.add_animation("walk")
-	frames.set_animation_speed("walk", 8.0)
-	frames.set_animation_loop("walk", true)
-	frames.add_animation("idle")
-	frames.set_animation_speed("idle", 2.0)
-	frames.set_animation_loop("idle", true)
-	for frame_index in range(4):
-		var frame := AtlasTexture.new()
-		frame.atlas = atlas
-		frame.region = Rect2(frame_index * 128, 0, 128, 128)
-		frames.add_frame("walk", frame)
-		if frame_index % 2 == 0:
-			frames.add_frame("idle", frame)
-	player_sprite = AnimatedSprite2D.new()
-	player_sprite.name = "AnimatedPlayer"
-	player_sprite.sprite_frames = frames
-	player_sprite.centered = true
-	player_sprite.scale = Vector2(0.58, 0.58)
-	player_sprite.position = player
-	player_sprite.z_index = 8
+	player_sprite = AtlasVisuals.create_player_sprite(sprite_atlas, player)
 	add_child(player_sprite)
 	player_sprite.play("idle")
 
@@ -568,16 +526,16 @@ func _draw_room() -> void:
 		draw_texture(room_texture, Vector2.ZERO)
 	# Environment atlas props are isolated on transparent cells.
 	var throne_rect := Rect2(46 * TILE, MAP_ORIGIN.y + 5 * TILE, 4 * TILE, 4 * TILE)
-	draw_texture_rect_region(environment_atlas, throne_rect, Rect2(640, 0, 128, 128))
+	draw_texture_rect_region(environment_atlas, throne_rect, AtlasVisuals.THRONE_REGION)
 	for pillar_x in [42, 55]:
 		for pillar_y in [7, 17]:
-			draw_texture_rect_region(environment_atlas, Rect2(pillar_x * TILE - 8, MAP_ORIGIN.y + pillar_y * TILE - 8, 48, 80), Rect2(640, 128, 128, 128))
+			draw_texture_rect_region(environment_atlas, Rect2(pillar_x * TILE - 8, MAP_ORIGIN.y + pillar_y * TILE - 8, 48, 80), AtlasVisuals.PILLAR_REGION)
 	for brazier_x in [44, 54]:
-		draw_texture_rect_region(environment_atlas, Rect2(brazier_x * TILE - 8, MAP_ORIGIN.y + 15 * TILE - 12, 48, 48), Rect2(768, 512, 128, 128))
+		draw_texture_rect_region(environment_atlas, Rect2(brazier_x * TILE - 8, MAP_ORIGIN.y + 15 * TILE - 12, 48, 48), AtlasVisuals.BRAZIER_REGION)
 	for banner_x in [41, 56]:
-		draw_texture_rect_region(environment_atlas, Rect2(banner_x * TILE, MAP_ORIGIN.y + 9 * TILE, 48, 80), Rect2(896, 0, 128, 128))
+		draw_texture_rect_region(environment_atlas, Rect2(banner_x * TILE, MAP_ORIGIN.y + 9 * TILE, 48, 80), AtlasVisuals.BANNER_REGION)
 	for d in room_decor:
-		draw_texture_rect_region(environment_atlas, Rect2(d.pos - Vector2(10, 10), Vector2(20, 20)), Rect2(0, 128, 128, 128), Color(0.55, 0.55, 0.55, 0.75))
+		draw_texture_rect_region(environment_atlas, Rect2(d.pos - Vector2(10, 10), Vector2(20, 20)), AtlasVisuals.DECOR_REGION, Color(0.55, 0.55, 0.55, 0.75))
 	draw_rect(Rect2(0, 0, WORLD.x, 88), Color("#111315"))
 	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROACH-INFESTED COMPLEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#d6c6ad"))
 	for d in room_decor: draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
@@ -594,17 +552,22 @@ func _draw_player() -> void:
 func _draw_roach(e: Dictionary) -> void:
 	var p: Vector2 = e.pos
 	var r: float = e.radius
-	# Dedicated transparent pixel-art enemy atlas: common, plated, king, and larva rows.
-	var enemy_kind := 2 if e.boss else (3 if e.get("minion", false) else (1 if r > 16.0 else 0))
-	var frame_index := int(Time.get_ticks_msec() / 220) % 4
-	var source := Rect2(frame_index * 128, enemy_kind * 128, 128, 128)
+	var source := AtlasVisuals.enemy_region(e.boss, e.get("minion", false), r, Time.get_ticks_msec())
 	var draw_size := r * (3.0 if e.boss else 2.8)
 	draw_circle(p + Vector2(0, r * 0.42), r * 1.18, Color(0, 0, 0, 0.34))
 	draw_texture_rect_region(enemy_atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), source, Color.WHITE)
 	if e.boss:
-		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 28), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
-		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124, 7), Color("#301b18"))
-		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124.0 * e.hp / e.max_hp, 7), Color("#ff4d35"))
+		# Telegraph the radial brood burst without changing its timer or spawn order.
+		if e.attack <= 0.55:
+			var charge := clampf(1.0 - float(e.attack) / 0.55, 0.0, 1.0)
+			for n in range(10):
+				var direction := Vector2.RIGHT.rotated(TAU * float(n) / 10.0)
+				var mark := p + direction * r
+				draw_rect(Rect2(mark - Vector2(4, 4), Vector2(8, 8)), Color("#351932"))
+				draw_rect(Rect2(mark - Vector2(2, 2), Vector2(4, 4)), Color("#fa6436").lerp(Color("#fff2ac"), charge))
+		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 45), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
+		draw_rect(Rect2(p.x - 62, p.y - r - 29, 124, 7), Color("#301b18"))
+		draw_rect(Rect2(p.x - 62, p.y - r - 29, 124.0 * e.hp / e.max_hp, 7), Color("#ff4d35"))
 	elif e.hp < e.max_hp:
 		draw_rect(Rect2(p.x - r, p.y - r - 9, r * 2, 3), Color("#301b18"))
 		draw_rect(Rect2(p.x - r, p.y - r - 9, r * 2 * e.hp / e.max_hp, 3), Color("#b5e66c"))
@@ -695,11 +658,11 @@ func _update_hud_ui() -> void:
 	hp_bar.value = player_hp
 	overlay_label.visible = paused or game_over
 	if paused:
-		overlay_label.text = "PAUSED\\nPress ESC to continue"
+		overlay_label.text = "PAUSED\nPress ESC to continue"
 	elif game_over and player_hp <= 0.0:
-		overlay_label.text = "ROOM OVERRUN\\nYou got swarmed. Press R to run it back."
+		overlay_label.text = "ROOM OVERRUN\nYou got swarmed. Press R to run it back."
 	elif game_over:
-		overlay_label.text = "ROOM SECURED!\\nThe giant roach is cooked. Press R to play again."
+		overlay_label.text = "ROOM SECURED!\nThe giant roach is cooked. Press R to play again."
 
 func _draw_upgrades() -> void:
 	pass
