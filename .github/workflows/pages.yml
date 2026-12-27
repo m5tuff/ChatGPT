@@ -1,4 +1,4 @@
-name: Deploy Pocket Karts to GitHub Pages
+name: Deploy Pocket Karts and Godot game to GitHub Pages
 on:
   push:
     branches: [main]
@@ -23,10 +23,27 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Build Godot Web export
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/Asmongold-Roach-Apocalypse \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --editor --path . --quit
+          mkdir -p site/Asmongold-Roach-Apocalypse/web
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/Asmongold-Roach-Apocalypse \
+            barichello/godot-ci:4.4.1 \
+            godot --headless --path . --export-release "Web" /workspace/site/Asmongold-Roach-Apocalypse/web/index.html
+      - name: Assemble Pages site
+        run: |
+          mkdir -p site
+          rsync -a --exclude='.git' --exclude='site' --exclude='.github' ./ site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
