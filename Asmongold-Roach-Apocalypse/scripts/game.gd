@@ -5,8 +5,12 @@ const WORLD := Vector2(1280, 720)
 const PLAYER_SPEED := 285.0
 const BULLET_SPEED := 760.0
 const MAX_PARTICLES := 260
+const TILE := 32
+const MAP_ORIGIN := Vector2(0, 96)
+const MAP_COLS := 40
+const MAP_ROWS := 19
 
-var player := Vector2(640, 380)
+var player := Vector2(640, 430)
 var player_hp := 100.0
 var max_hp := 100.0
 var fire_rate := 0.19
@@ -38,10 +42,19 @@ var boss_max_hp := 0.0
 var audio_player: AudioStreamPlayer
 var rng := RandomNumberGenerator.new()
 var room_decor: Array[Dictionary] = []
+var walkable_cells: Dictionary = {}
+var astar := AStarGrid2D.new()
+var player_sprite: AnimatedSprite2D
+var upgrade_layer: CanvasLayer
+var upgrade_choices: Array[Dictionary] = []
+var extra_shots := 0
+var armor := 0.0
+var pickup_range := 27.0
 
 func _ready() -> void:
 	rng.randomize()
 	_make_room()
+	_make_player_sprite()
 	audio_player = AudioStreamPlayer.new()
 	add_child(audio_player)
 	_start_wave()
@@ -57,8 +70,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R and game_over:
 			_restart()
-		if upgrade_open and event.keycode >= KEY_1 and event.keycode <= KEY_3:
-			_choose_upgrade(event.keycode - KEY_1)
 
 func _process(delta: float) -> void:
 	if game_over or paused or upgrade_open:
@@ -72,6 +83,9 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - dt * 25.0)
 	shake_offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
 	_move_player(dt)
+	if player_sprite != null:
+		player_sprite.position = player
+		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
 	_aim_and_shoot(dt)
 	_update_bullets(dt)
 	_update_enemies(dt)
@@ -95,16 +109,25 @@ func _move_player(dt: float) -> void:
 		_burst(player, Color(0.25, 0.85, 1.0), 22, 210.0)
 		_sound(520.0, 0.11, 0.18)
 	var speed := PLAYER_SPEED * (2.9 if dash_time > 0.0 else 1.0)
-	player += direction * speed * dt
-	player.x = clampf(player.x, 70, WORLD.x - 70)
-	player.y = clampf(player.y, 100, WORLD.y - 60)
+	var movement := direction * speed * dt
+	var next_x := player + Vector2(movement.x, 0)
+	var next_y := player + Vector2(0, movement.y)
+	if _can_stand(next_x): player.x = next_x.x
+	if _can_stand(next_y): player.y = next_y.y
+	if player_sprite != null:
+		player_sprite.animation = "walk" if direction.length() > 0.1 else "idle"
+		player_sprite.speed_scale = 1.0 if direction.length() > 0.1 else 0.55
 
 func _aim_and_shoot(dt: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and shoot_clock <= 0.0:
 		shoot_clock = fire_rate
 		var aim := (get_global_mouse_position() - player).normalized()
 		if aim.length() < 0.1: aim = Vector2.RIGHT
-		bullets.append({"pos": player + aim * 25.0, "vel": aim * bullet_speed, "life": 1.4, "damage": damage})
+		for shot in range(extra_shots + 1):
+			var spread := (float(shot) - float(extra_shots) * 0.5) * 0.13
+			var shot_dir := aim.rotated(spread)
+			var shot_damage := damage * (1.7 if rng.randf() < 0.04 else 1.0)
+			bullets.append({"pos": player + shot_dir * 25.0, "vel": shot_dir * bullet_speed, "life": 1.4, "damage": shot_damage})
 		_sound(760.0, 0.045, 0.055)
 
 func _update_bullets(dt: float) -> void:
@@ -147,7 +170,7 @@ func _update_enemies(dt: float) -> void:
 	for i in range(enemies.size()):
 		var e: Dictionary = enemies[i]
 		var to_player: Vector2 = player - e.pos
-		var dir := to_player.normalized()
+		var dir := _enemy_direction(e.pos, player)
 		var speed: float = e.speed
 		if e.boss:
 			speed = 70.0
@@ -160,7 +183,7 @@ func _update_enemies(dt: float) -> void:
 				_burst(e.pos, Color(0.9, 0.3, 0.08), 14, 110.0)
 		e.pos += dir * speed * dt
 		if e.pos.distance_to(player) < e.radius + 17.0 and invuln <= 0.0:
-			player_hp -= 14.0 if not e.boss else 28.0
+			player_hp -= (14.0 if not e.boss else 28.0) * (1.0 - armor)
 			invuln = 0.55
 			shake = 12.0
 			_burst(player, Color(1.0, 0.16, 0.12), 14, 150.0)
@@ -183,7 +206,7 @@ func _update_pickups(dt: float) -> void:
 	for i in range(pickups.size() - 1, -1, -1):
 		var p: Dictionary = pickups[i]
 		p.life -= dt
-		if p.pos.distance_to(player) < 27.0:
+		if p.pos.distance_to(player) < pickup_range:
 			if p.type == "heal": player_hp = minf(max_hp, player_hp + 28.0)
 			else: fire_rate = maxf(0.075, fire_rate * 0.78)
 			_burst(p.pos, Color(0.3, 1.0, 0.55), 18, 120.0)
@@ -215,21 +238,15 @@ func _start_wave() -> void:
 	wave_clock = 0.0
 
 func _spawn_roach() -> void:
-	var side := rng.randi_range(0, 3)
-	var pos := Vector2.ZERO
-	match side:
-		0: pos = Vector2(rng.randf_range(90, 1190), 105)
-		1: pos = Vector2(rng.randf_range(90, 1190), 645)
-		2: pos = Vector2(55, rng.randf_range(130, 630))
-		_: pos = Vector2(1225, rng.randf_range(130, 630))
+	var pos := _random_spawn_position()
 	var hp := 26.0 + wave * 6.0
 	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": rng.randf_range(72, 112) + wave * 5.0, "radius": rng.randf_range(13, 19), "boss": false, "attack": 0.0, "minion": false})
 
 func _spawn_boss() -> void:
 	boss_max_hp = 1700.0
 	boss_hp = boss_max_hp
-	enemies.append({"pos": Vector2(640, 125), "hp": boss_hp, "max_hp": boss_max_hp, "speed": 70.0, "radius": 55.0, "boss": true, "attack": 2.0, "minion": false})
-	_burst(Vector2(640, 125), Color(0.9, 0.18, 0.06), 65, 230.0)
+	enemies.append({"pos": Vector2(1088, 205), "hp": boss_hp, "max_hp": boss_max_hp, "speed": 70.0, "radius": 55.0, "boss": true, "attack": 2.0, "minion": false})
+	_burst(Vector2(1088, 205), Color(0.9, 0.18, 0.06), 65, 230.0)
 	shake = 24.0
 	_sound(75.0, 0.85, 0.3)
 
@@ -240,30 +257,52 @@ func _open_upgrades() -> void:
 		{"name": "TURBO FINGERS", "desc": "Shoot 25% faster", "kind": "rate"},
 		{"name": "SUSTAIN", "desc": "+35 max health and heal", "kind": "health"},
 		{"name": "HOT LEAD", "desc": "+20% bullet speed", "kind": "speed"},
-		{"name": "DASH TECH", "desc": "Dash recharges faster", "kind": "dash"}
+		{"name": "DASH TECH", "desc": "Instant dash refresh + longer invulnerability", "kind": "dash"},
+		{"name": "DOUBLE TAP", "desc": "+1 extra projectile per shot", "kind": "multishot"},
+		{"name": "THICK SKIN", "desc": "Take 18% less contact damage", "kind": "armor"},
+		{"name": "VACUUM", "desc": "Collect drops from farther away", "kind": "magnet"},
+		{"name": "CRITICAL THINKING", "desc": "More frequent devastating hits", "kind": "crit"}
 	]
+	upgrade_choices.clear()
+	var pool := upgrades.duplicate()
+	pool.shuffle()
+	for i in range(3): upgrade_choices.append(pool[i])
+	_build_upgrade_buttons()
 	_sound(660.0, 0.22, 0.18)
 
 func _choose_upgrade(index: int) -> void:
-	if index < 0 or index >= upgrades.size(): return
-	match upgrades[index].kind:
+	if index < 0 or index >= upgrade_choices.size(): return
+	match upgrade_choices[index].kind:
 		"damage": damage *= 1.45
 		"rate": fire_rate = maxf(0.07, fire_rate * 0.75)
 		"health":
 			max_hp += 35.0
 			player_hp = minf(max_hp, player_hp + 55.0)
 		"speed": bullet_speed *= 1.2
-		"dash": dash_cooldown = 0.0
+		"dash":
+			dash_cooldown = 0.0
+			invuln = maxf(invuln, 0.45)
+		"multishot": extra_shots = mini(extra_shots + 1, 4)
+		"armor": armor = minf(0.65, armor + 0.18)
+		"magnet": pickup_range += 42.0
+		"crit": damage *= 1.12
 	upgrade_open = false
+	if upgrade_layer != null:
+		upgrade_layer.queue_free()
+		upgrade_layer = null
 	_start_wave()
 
 func _restart() -> void:
-	player = Vector2(640, 380)
+	player = Vector2(640, 430)
+	if player_sprite != null: player_sprite.position = player
 	player_hp = 100.0
 	max_hp = 100.0
 	fire_rate = 0.19
 	damage = 26.0
 	bullet_speed = BULLET_SPEED
+	extra_shots = 0
+	armor = 0.0
+	pickup_range = 27.0
 	dash_cooldown = 0.0
 	wave = 0
 	kills = 0
@@ -305,8 +344,146 @@ func _sound(freq: float, duration: float, volume: float) -> void:
 	audio_player.play()
 
 func _make_room() -> void:
+	walkable_cells.clear()
+	_carve_room(1, 1, 10, 8)
+	_carve_room(14, 6, 11, 8)
+	_carve_room(29, 1, 10, 8)
+	_carve_room(29, 12, 10, 7)
+	_carve_room(1, 13, 10, 6)
+	_carve_room(10, 7, 5, 2)
+	_carve_room(24, 7, 6, 2)
+	_carve_room(24, 12, 6, 2)
+	_carve_room(10, 15, 5, 2)
+	_carve_room(14, 13, 2, 4)
+	astar.region = Rect2i(0, 0, MAP_COLS, MAP_ROWS)
+	astar.cell_size = Vector2(TILE, TILE)
+	astar.offset = MAP_ORIGIN
+	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	astar.update()
+	for y in range(MAP_ROWS):
+		for x in range(MAP_COLS):
+			if not walkable_cells.has(Vector2i(x, y)):
+				astar.set_point_solid(Vector2i(x, y), true)
+	var cells: Array = walkable_cells.keys()
 	for i in range(95):
-		room_decor.append({"pos": Vector2(rng.randf_range(65, 1215), rng.randf_range(115, 655)), "r": rng.randf_range(1.0, 3.0)})
+		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		room_decor.append({"pos": MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16), "r": rng.randf_range(1.0, 3.0)})
+
+func _carve_room(x: int, y: int, width: int, height: int) -> void:
+	for cy in range(y, y + height):
+		for cx in range(x, x + width):
+			walkable_cells[Vector2i(cx, cy)] = true
+
+func _cell_for(pos: Vector2) -> Vector2i:
+	var cell := Vector2i(floori((pos.x - MAP_ORIGIN.x) / TILE), floori((pos.y - MAP_ORIGIN.y) / TILE))
+	return Vector2i(clampi(cell.x, 0, MAP_COLS - 1), clampi(cell.y, 0, MAP_ROWS - 1))
+
+func _can_stand(pos: Vector2) -> bool:
+	for offset in [Vector2(-10, -10), Vector2(10, -10), Vector2(-10, 10), Vector2(10, 10)]:
+		if not walkable_cells.has(_cell_for(pos + offset)):
+			return false
+	return true
+
+func _random_spawn_position() -> Vector2:
+	var cells: Array = walkable_cells.keys()
+	for attempt in range(40):
+		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var candidate := MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16)
+		if candidate.distance_to(player) > 300.0:
+			return candidate
+	return MAP_ORIGIN + Vector2(cells[0]) * TILE + Vector2(16, 16)
+
+func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
+	var path := astar.get_id_path(_cell_for(from), _cell_for(target))
+	if path.size() > 1:
+		var next_point := MAP_ORIGIN + Vector2(path[1]) * TILE + Vector2(16, 16)
+		return (next_point - from).normalized()
+	return (target - from).normalized()
+
+func _make_player_sprite() -> void:
+	var frames := SpriteFrames.new()
+	frames.add_animation("walk")
+	frames.set_animation_speed("walk", 8.0)
+	frames.set_animation_loop("walk", true)
+	frames.add_animation("idle")
+	frames.set_animation_speed("idle", 2.0)
+	frames.set_animation_loop("idle", true)
+	for frame_index in range(4):
+		var img := Image.create(32, 40, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		_paint_sprite(img, 10, 3, 12, 7, Color("#33251f"))
+		_paint_sprite(img, 11, 7, 10, 8, Color("#e6b58a"))
+		_paint_sprite(img, 9, 13, 14, 14, Color("#43b8c5"))
+		_paint_sprite(img, 6, 15 + (frame_index % 2), 4, 10, Color("#e6b58a"))
+		_paint_sprite(img, 22, 15 + ((frame_index + 1) % 2), 4, 10, Color("#e6b58a"))
+		var leg_shift := [0, 2, 0, -2][frame_index]
+		_paint_sprite(img, 10, 26, 5, 9 + leg_shift, Color("#303b50"))
+		_paint_sprite(img, 18, 26, 5, 9 - leg_shift, Color("#303b50"))
+		_paint_sprite(img, 8, 34 + leg_shift, 8, 4, Color("#171a20"))
+		_paint_sprite(img, 17, 34 - leg_shift, 8, 4, Color("#171a20"))
+		var texture := ImageTexture.create_from_image(img)
+		frames.add_frame("walk", texture)
+		if frame_index % 2 == 0: frames.add_frame("idle", texture)
+	player_sprite = AnimatedSprite2D.new()
+	player_sprite.name = "AnimatedPlayer"
+	player_sprite.sprite_frames = frames
+	player_sprite.centered = true
+	player_sprite.scale = Vector2(1.35, 1.35)
+	player_sprite.position = player
+	player_sprite.z_index = 8
+	add_child(player_sprite)
+	player_sprite.play("idle")
+
+func _paint_sprite(img: Image, x: int, y: int, width: int, height: int, color: Color) -> void:
+	for py in range(maxi(0, y), mini(img.get_height(), y + height)):
+		for px in range(maxi(0, x), mini(img.get_width(), x + width)):
+			img.set_pixel(px, py, color)
+
+func _build_upgrade_buttons() -> void:
+	if upgrade_layer != null: upgrade_layer.queue_free()
+	upgrade_layer = CanvasLayer.new()
+	upgrade_layer.layer = 20
+	add_child(upgrade_layer)
+	var overlay := Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	upgrade_layer.add_child(overlay)
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.015, 0.012, 0.01, 0.88)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(shade)
+	var heading := Label.new()
+	heading.text = "WAVE CLEARED  /  CHOOSE YOUR UPGRADE"
+	heading.position = Vector2(0, 172)
+	heading.size = Vector2(1280, 54)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_color_override("font_color", Color("#f2c16d"))
+	overlay.add_child(heading)
+	for i in range(upgrade_choices.size()):
+		var choice: Dictionary = upgrade_choices[i]
+		var button := Button.new()
+		button.text = "%s\n\n%s\n\nCLICK TO SELECT" % [choice.name, choice.desc]
+		button.position = Vector2(190 + i * 305, 260)
+		button.size = Vector2(270, 190)
+		button.add_theme_font_size_override("font_size", 19)
+		button.add_theme_color_override("font_color", Color("#f5e8d4"))
+		var normal := StyleBoxFlat.new()
+		normal.bg_color = Color("#352a23")
+		normal.border_color = Color("#c58b4c")
+		normal.set_border_width_all(3)
+		normal.set_corner_radius_all(10)
+		normal.content_margin_left = 14
+		normal.content_margin_right = 14
+		button.add_theme_stylebox_override("normal", normal)
+		var hover := normal.duplicate() as StyleBoxFlat
+		hover.bg_color = Color("#59402c")
+		button.add_theme_stylebox_override("hover", hover)
+		button.add_theme_stylebox_override("pressed", hover)
+		button.pressed.connect(_choose_upgrade.bind(i))
+		overlay.add_child(button)
+
 
 func _draw() -> void:
 	draw_set_transform(shake_offset)
@@ -322,43 +499,36 @@ func _draw() -> void:
 	_draw_player()
 	draw_set_transform(Vector2.ZERO)
 	_draw_hud()
-	if upgrade_open: _draw_upgrades()
+	# Upgrade UI is provided by real clickable Godot Button controls.
 	if paused: _draw_overlay("PAUSED", "Press ESC to continue")
 	if game_over:
 		if player_hp <= 0.0: _draw_overlay("ROOM OVERRUN", "You got swarmed. Press R to run it back.")
 		else: _draw_overlay("ROOM SECURED!", "The giant roach is cooked. Press R to play again.")
 
 func _draw_room() -> void:
-	draw_rect(Rect2(Vector2.ZERO, WORLD), Color("#241f1c"))
-	for x in range(0, 1280, 48):
-		draw_line(Vector2(x, 90), Vector2(x, 720), Color(0.32, 0.27, 0.23, 0.28), 1.0)
-	for y in range(90, 720, 48):
-		draw_line(Vector2(0, y), Vector2(1280, y), Color(0.32, 0.27, 0.23, 0.28), 1.0)
-	draw_rect(Rect2(0, 0, 1280, 88), Color("#151311"))
-	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("#d6c6ad"))
-	draw_rect(Rect2(22, 104, 1236, 594), Color("#776b5e"), false, 5.0)
-	for d in room_decor:
-		draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
-	# Desk, monitor, chair and legendary clutter.
-	draw_rect(Rect2(440, 105, 400, 55), Color("#573b2c"))
-	draw_rect(Rect2(535, 68, 210, 42), Color("#10171c"))
-	draw_rect(Rect2(550, 76, 180, 25), Color("#4b8c8a"))
-	draw_rect(Rect2(80, 175, 150, 88), Color("#3d3027"))
-	draw_rect(Rect2(1030, 500, 140, 80), Color("#49352b"))
-	draw_circle(Vector2(640, 420), 52, Color("#3b3028"))
-	draw_circle(Vector2(640, 420), 42, Color("#554338"))
-	draw_string(ThemeDB.fallback_font, Vector2(495, 190), "DO NOT LET THEM IN", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#c59b75"))
+	draw_rect(Rect2(Vector2.ZERO, WORLD), Color("#17191b"))
+	draw_rect(Rect2(0, 0, WORLD.x, 88), Color("#111315"))
+	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROACH-INFESTED COMPLEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#d6c6ad"))
+	for cell in walkable_cells.keys():
+		var p: Vector2i = cell
+		var rect := Rect2(MAP_ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
+		draw_rect(rect, Color("#62594e"))
+		draw_rect(rect, Color(0.2, 0.17, 0.14, 0.28), false, 1.0)
+		if (p.x + p.y) % 3 == 0: draw_circle(rect.position + Vector2(8, 9), 1.2, Color(0.9, 0.8, 0.6, 0.13))
+	for rect in [Rect2(70, 190, 130, 70), Rect2(490, 300, 190, 65), Rect2(990, 150, 180, 85), Rect2(980, 535, 170, 70), Rect2(80, 535, 150, 65)]:
+		draw_rect(rect, Color("#3d3027"))
+		draw_rect(rect, Color("#8d6a4c"), false, 3.0)
+	for d in room_decor: draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
+	draw_string(ThemeDB.fallback_font, Vector2(550, 115), "CENTRAL HUB", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#d6c6ad"))
 
 func _draw_player() -> void:
 	var aim := (get_global_mouse_position() - player).normalized()
-	var color := Color("#73d9e7") if invuln <= 0.0 or int(Time.get_ticks_msec() / 70) % 2 == 0 else Color("#ffffff")
-	draw_circle(player + Vector2(0, 5), 18, Color(0, 0, 0, 0.3))
-	draw_circle(player, 16, Color("#262f35"))
-	draw_circle(player, 12, color)
+	if player_sprite != null:
+		player_sprite.modulate = Color("#73d9e7") if invuln <= 0.0 or int(Time.get_ticks_msec() / 70) % 2 == 0 else Color.WHITE
+	draw_circle(player + Vector2(0, 8), 15, Color(0, 0, 0, 0.28))
 	draw_line(player, player + aim * 29.0, Color("#f1dfb5"), 6.0)
 	draw_circle(player + aim * 29.0, 4.0, Color("#f5bb55"))
-	if dash_time > 0.0:
-		draw_arc(player, 25.0, 0, TAU, 32, Color("#5ce5ff"), 3.0)
+	if dash_time > 0.0: draw_arc(player, 25.0, 0, TAU, 32, Color("#5ce5ff"), 3.0)
 
 func _draw_roach(e: Dictionary) -> void:
 	var p: Vector2 = e.pos
@@ -399,6 +569,7 @@ func _draw_hud() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(266, 92), "HP %d / %d" % [int(player_hp), int(max_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#f3e7d2"))
 	draw_string(ThemeDB.fallback_font, Vector2(24, 687), "WASD move  •  MOUSE aim  •  CLICK shoot  •  SPACE dash  •  ESC pause", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#d4c2a8"))
 	draw_string(ThemeDB.fallback_font, Vector2(1060, 54), "SCORE %06d" % score, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#f3c56b"))
+	draw_string(ThemeDB.fallback_font, Vector2(900, 92), "ARMOR %d%%  •  SHOTS %d" % [int(armor * 100), extra_shots + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a8dce2"))
 	if dash_cooldown > 0.0:
 		draw_string(ThemeDB.fallback_font, Vector2(1080, 682), "DASH %.1f" % dash_cooldown, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#76e6f2"))
 	if boss_spawned and not game_over:
@@ -413,17 +584,7 @@ func _draw_overlay(title: String, subtitle: String) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, 378), subtitle, HORIZONTAL_ALIGNMENT_CENTER, 1280, 20, Color("#f5e8d4"))
 
 func _draw_upgrades() -> void:
-	draw_rect(Rect2(0, 0, WORLD.x, WORLD.y), Color(0, 0, 0, 0.82))
-	draw_string(ThemeDB.fallback_font, Vector2(0, 185), "WAVE CLEARED — PICK AN UPGRADE", HORIZONTAL_ALIGNMENT_CENTER, 1280, 32, Color("#f2c16d"))
-	var choices := [0, 1, 2]
-	for i in range(3):
-		var u: Dictionary = upgrades[(i + wave) % upgrades.size()]
-		var rect := Rect2(190 + i * 305, 260, 270, 180)
-		draw_rect(rect, Color("#352a23"))
-		draw_rect(rect, Color("#c58b4c"), false, 3.0)
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(20, 54), "%d. %s" % [i + 1, u.name], HORIZONTAL_ALIGNMENT_LEFT, 240, 20, Color("#f5c46e"))
-		draw_string(ThemeDB.fallback_font, rect.position + Vector2(20, 98), u.desc, HORIZONTAL_ALIGNMENT_LEFT, 240, 16, Color("#e8ddc8"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, 500), "Press 1, 2, or 3 to choose", HORIZONTAL_ALIGNMENT_CENTER, 1280, 19, Color("#f2e7d6"))
+	pass
 
 func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	draw_set_transform(center, 0.0, radii)
