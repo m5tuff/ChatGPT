@@ -1,16 +1,16 @@
 extends Node2D
 ## Asmongold's room is overrun. Hold the line.
 
-const WORLD := Vector2(1280, 720)
+const WORLD := Vector2(1920, 1472)
 const PLAYER_SPEED := 285.0
 const BULLET_SPEED := 760.0
 const MAX_PARTICLES := 260
 const TILE := 32
 const MAP_ORIGIN := Vector2(0, 96)
-const MAP_COLS := 40
-const MAP_ROWS := 19
+const MAP_COLS := 60
+const MAP_ROWS := 40
 
-var player := Vector2(640, 430)
+var player := Vector2(944, 720)
 var player_hp := 100.0
 var max_hp := 100.0
 var fire_rate := 0.19
@@ -45,6 +45,12 @@ var room_decor: Array[Dictionary] = []
 var walkable_cells: Dictionary = {}
 var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
+var camera: Camera2D
+var room_texture: ImageTexture
+var hud_layer: CanvasLayer
+var hud_label: Label
+var hp_bar: ProgressBar
+var overlay_label: Label
 var upgrade_layer: CanvasLayer
 var upgrade_choices: Array[Dictionary] = []
 var extra_shots := 0
@@ -56,6 +62,8 @@ func _ready() -> void:
 	rng.randomize()
 	_make_room()
 	_make_player_sprite()
+	_setup_camera()
+	_build_hud()
 	audio_player = AudioStreamPlayer.new()
 	add_child(audio_player)
 	_start_wave()
@@ -77,6 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if game_over or paused or upgrade_open:
+		_update_hud_ui()
 		queue_redraw()
 		return
 	var dt := minf(delta, 0.05)
@@ -90,12 +99,15 @@ func _process(delta: float) -> void:
 	if player_sprite != null:
 		player_sprite.position = player
 		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
+	if camera != null:
+		camera.position = player
 	_aim_and_shoot(dt)
 	_update_bullets(dt)
 	_update_enemies(dt)
 	_update_particles(dt)
 	_update_pickups(dt)
 	_update_wave(dt)
+	_update_hud_ui()
 	queue_redraw()
 
 func _move_player(dt: float) -> void:
@@ -174,8 +186,14 @@ func _update_enemies(dt: float) -> void:
 	for i in range(enemies.size()):
 		var e: Dictionary = enemies[i]
 		var to_player: Vector2 = player - e.pos
-		var dir := _enemy_direction(e.pos, player)
 		var speed: float = e.speed
+		var dir: Vector2 = (player - e.pos).normalized()
+		if speed > 0.0:
+			e["path_timer"] = float(e.get("path_timer", 0.0)) - dt
+			if float(e["path_timer"]) <= 0.0:
+				e["path_dir"] = _enemy_direction(e.pos, player)
+				e["path_timer"] = 0.38
+			dir = e.get("path_dir", dir)
 		if e.boss:
 			speed = 70.0
 			e.attack -= dt
@@ -299,7 +317,7 @@ func _choose_upgrade(index: int) -> void:
 	_start_wave()
 
 func _restart() -> void:
-	player = Vector2(640, 430)
+	player = Vector2(944, 720)
 	if player_sprite != null: player_sprite.position = player
 	player_hp = 100.0
 	max_hp = 100.0
@@ -355,16 +373,17 @@ func _sound(freq: float, duration: float, volume: float) -> void:
 
 func _make_room() -> void:
 	walkable_cells.clear()
-	_carve_room(1, 1, 10, 8)
-	_carve_room(14, 6, 11, 8)
-	_carve_room(29, 1, 10, 8)
-	_carve_room(29, 12, 10, 7)
-	_carve_room(1, 13, 10, 6)
-	_carve_room(10, 7, 5, 2)
-	_carve_room(24, 7, 6, 2)
-	_carve_room(24, 12, 6, 2)
-	_carve_room(10, 15, 5, 2)
-	_carve_room(14, 13, 2, 4)
+	room_decor.clear()
+	# A larger 3-by-3 dungeon, joined by broad, readable corridors.
+	for room_y in [2, 15, 28]:
+		for room_x in [2, 22, 42]:
+			_carve_room(room_x, room_y, 16, 10 if room_y != 28 else 9)
+	for corridor_y in [6, 19, 32]:
+		_carve_room(17, corridor_y, 5, 3)
+		_carve_room(37, corridor_y, 5, 3)
+	_carve_room(17, corridor_y + 1, 25, 1)
+	_carve_room(28, 12, 3, 3)
+	_carve_room(28, 25, 3, 3)
 	astar.region = Rect2i(0, 0, MAP_COLS, MAP_ROWS)
 	astar.cell_size = Vector2(TILE, TILE)
 	astar.offset = MAP_ORIGIN
@@ -374,8 +393,18 @@ func _make_room() -> void:
 		for x in range(MAP_COLS):
 			if not walkable_cells.has(Vector2i(x, y)):
 				astar.set_point_solid(Vector2i(x, y), true)
+	# Bake the static floor once; don't issue thousands of draw calls every frame.
+	var floor_image := Image.create(int(WORLD.x), int(WORLD.y), false, Image.FORMAT_RGBA8)
+	floor_image.fill(Color("#17191b"))
+	for cell_variant in walkable_cells.keys():
+		var cell: Vector2i = cell_variant
+		var origin := Vector2i(int(MAP_ORIGIN.x), int(MAP_ORIGIN.y)) + cell * TILE
+		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, TILE)), Color("#62594e"))
+		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, 1)), Color("#51483f"))
+		floor_image.fill_rect(Rect2i(origin, Vector2i(1, TILE)), Color("#51483f"))
+	room_texture = ImageTexture.create_from_image(floor_image)
 	var cells: Array = walkable_cells.keys()
-	for i in range(95):
+	for i in range(180):
 		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
 		room_decor.append({"pos": MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16), "r": rng.randf_range(1.0, 3.0)})
 
@@ -508,28 +537,14 @@ func _draw() -> void:
 		draw_circle(p.pos, p.size * alpha, c)
 	_draw_player()
 	draw_set_transform(Vector2.ZERO)
-	_draw_hud()
-	# Upgrade UI is provided by real clickable Godot Button controls.
-	if paused: _draw_overlay("PAUSED", "Press ESC to continue")
-	if game_over:
-		if player_hp <= 0.0: _draw_overlay("ROOM OVERRUN", "You got swarmed. Press R to run it back.")
-		else: _draw_overlay("ROOM SECURED!", "The giant roach is cooked. Press R to play again.")
+	# HUD and overlays live on a CanvasLayer, independent of the scrolling world.
 
 func _draw_room() -> void:
-	draw_rect(Rect2(Vector2.ZERO, WORLD), Color("#17191b"))
+	if room_texture != null:
+		draw_texture(room_texture, Vector2.ZERO)
 	draw_rect(Rect2(0, 0, WORLD.x, 88), Color("#111315"))
 	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROACH-INFESTED COMPLEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#d6c6ad"))
-	for cell in walkable_cells.keys():
-		var p: Vector2i = cell
-		var rect := Rect2(MAP_ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
-		draw_rect(rect, Color("#62594e"))
-		draw_rect(rect, Color(0.2, 0.17, 0.14, 0.28), false, 1.0)
-		if (p.x + p.y) % 3 == 0: draw_circle(rect.position + Vector2(8, 9), 1.2, Color(0.9, 0.8, 0.6, 0.13))
-	for rect in [Rect2(70, 190, 130, 70), Rect2(490, 300, 190, 65), Rect2(990, 150, 180, 85), Rect2(980, 535, 170, 70), Rect2(80, 535, 150, 65)]:
-		draw_rect(rect, Color("#3d3027"))
-		draw_rect(rect, Color("#8d6a4c"), false, 3.0)
 	for d in room_decor: draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
-	draw_string(ThemeDB.fallback_font, Vector2(550, 115), "CENTRAL HUB", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#d6c6ad"))
 
 func _draw_player() -> void:
 	var aim := (get_global_mouse_position() - player).normalized()
@@ -592,6 +607,71 @@ func _draw_overlay(title: String, subtitle: String) -> void:
 	draw_rect(Rect2(0, 0, WORLD.x, WORLD.y), Color(0, 0, 0, 0.72))
 	draw_string(ThemeDB.fallback_font, Vector2(0, 330), title, HORIZONTAL_ALIGNMENT_CENTER, 1280, 48, Color("#f4bd6d"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, 378), subtitle, HORIZONTAL_ALIGNMENT_CENTER, 1280, 20, Color("#f5e8d4"))
+
+func _setup_camera() -> void:
+	camera = Camera2D.new()
+	camera.name = "FollowCamera"
+	camera.position = player
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 4.5
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(WORLD.x)
+	camera.limit_bottom = int(WORLD.y)
+	add_child(camera)
+	camera.make_current()
+
+func _build_hud() -> void:
+	hud_layer = CanvasLayer.new()
+	hud_layer.layer = 10
+	add_child(hud_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_layer.add_child(root)
+	hud_label = Label.new()
+	hud_label.position = Vector2(24, 20)
+	hud_label.size = Vector2(420, 32)
+	hud_label.add_theme_font_size_override("font_size", 19)
+	hud_label.add_theme_color_override("font_color", Color("#f3e7d2"))
+	root.add_child(hud_label)
+	hp_bar = ProgressBar.new()
+	hp_bar.position = Vector2(24, 56)
+	hp_bar.size = Vector2(230, 14)
+	hp_bar.show_percentage = false
+	root.add_child(hp_bar)
+	var controls := Label.new()
+	controls.text = "WASD move  •  MOUSE aim  •  CLICK shoot  •  SPACE dash  •  ESC pause"
+	controls.position = Vector2(24, 680)
+	controls.size = Vector2(900, 24)
+	controls.add_theme_font_size_override("font_size", 15)
+	controls.add_theme_color_override("font_color", Color("#d4c2a8"))
+	root.add_child(controls)
+	overlay_label = Label.new()
+	overlay_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overlay_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	overlay_label.add_theme_font_size_override("font_size", 38)
+	overlay_label.add_theme_color_override("font_color", Color("#f4bd6d"))
+	overlay_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	overlay_label.add_theme_constant_override("shadow_offset_x", 2)
+	overlay_label.add_theme_constant_override("shadow_offset_y", 2)
+	overlay_label.visible = false
+	root.add_child(overlay_label)
+	_update_hud_ui()
+
+func _update_hud_ui() -> void:
+	if hud_label == null: return
+	hud_label.text = "WAVE %02d   KILLS %d   SCORE %06d   ARMOR %d%%   SHOTS %d" % [wave, kills, score, int(armor * 100), extra_shots + 1]
+	hp_bar.max_value = max_hp
+	hp_bar.value = player_hp
+	overlay_label.visible = paused or game_over
+	if paused:
+		overlay_label.text = "PAUSED\\nPress ESC to continue"
+	elif game_over and player_hp <= 0.0:
+		overlay_label.text = "ROOM OVERRUN\\nYou got swarmed. Press R to run it back."
+	elif game_over:
+		overlay_label.text = "ROOM SECURED!\\nThe giant roach is cooked. Press R to play again."
 
 func _draw_upgrades() -> void:
 	pass
