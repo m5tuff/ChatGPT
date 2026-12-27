@@ -21,24 +21,22 @@ https://m5tuff.github.io/ChatGPT/Asmongold-Roach-Apocalypse/web/
 | Mouse | Aim |
 | Left mouse button | Shoot |
 | Space | Dash (while moving) |
-| Click an upgrade card | Choose an upgrade |
-| Esc | Pause / close upgrade screen |
+| E | Rescue a nearby survivor marked in gold |
+| Q | Cycle collected weapons |
+| 1–4 | Pistol, laser, shotgun, grenade launcher, once collected |
+| Click a card or press 1–3 | Choose an upgrade between waves |
+| Esc | Pause or resume |
 | R | Restart after win/loss |
 
-## Gameplay
+## The Drowned Bell
 
-Explore a compact five-room complex connected by narrow corridors. Roaches spawn in distant rooms and use grid pathfinding to chase you through the hallways. Clear increasingly dense waves, collect health and rapid-fire drops, and choose one of three clickable upgrades between waves. Entering the upper-right throne room triggers the Roach King encounter with a radial minion-summoning attack.
+The King has stolen the flood bell and sealed it inside his crown. Follow the gold markers to rescue Mira at the gatehouse, Pip on the eastern cistern causeway and Vesper in the northwest chapel. Each gives a permanent bonus for the run. The red marker leads to the throne. Enter whenever you are ready, even before the tenth and final wave. Defeat the King to win.
 
-## Features
+Walk over weapon drops to equip them. Your other weapons stay in your pack until the run ends. Lasers pierce, shotguns fire a fan of pellets and grenades explode on impact or when their fuse runs out. Walls stop shots and shield enemies from blasts. Ricochet, offered after wave one, adds one bank shot per rank. Thirteen upgrades are available.
 
-- Five connected rooms with corridors, solid walls and player collision
-- A* grid navigation for roaches through the floor plan
-- Procedurally generated AnimatedSprite2D player with looping walk and idle animations
-- Mouse-aimed projectile combat, dash invulnerability and synthesized sound effects
-- Nine upgrade types, with three randomized clickable button choices each break
-- Health/rapid-fire pickups, giant boss health bar, particles and screen shake
+## Art
 
-Made for Godot 4; no external assets or runtime downloads.
+Use Pillow 11.3.0 with `python3 tools/build_hud.py` for the HUD sheet and `python3 tools/build_atlases.py` for the world and character sheets. Run `python3 tools/check_atlases.py` to compare all four with their generators.
 
 ## Develop in parallel
 
