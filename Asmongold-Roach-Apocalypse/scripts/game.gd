@@ -2,6 +2,7 @@ extends Node2D
 ## Asmongold's room is overrun. Hold the line.
 
 const DungeonLayout = preload("res://scripts/world/dungeon_layout.gd")
+const DungeonLight = preload("res://scripts/visuals/dungeon_light.gd")
 const AtlasVisuals = preload("res://scripts/visuals/atlas_visuals.gd")
 
 const WORLD := Vector2(1920, 1472)
@@ -45,6 +46,7 @@ var boss_max_hp := 0.0
 var audio_player: AudioStreamPlayer
 var rng := RandomNumberGenerator.new()
 var room_decor: Array[Dictionary] = []
+var spawn_cells: Array = []
 var walkable_cells: Dictionary = {}
 var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
@@ -80,7 +82,7 @@ func _ready() -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not game_over:
 		if upgrade_open:
 			upgrade_open = false
 			if upgrade_layer != null:
@@ -95,9 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if game_over or paused or upgrade_open:
+		if player_sprite.is_playing():
+			player_sprite.pause()
 		_update_hud_ui()
 		queue_redraw()
 		return
+	if not player_sprite.is_playing():
+		player_sprite.play()
 	var dt := minf(delta, 0.05)
 	dash_cooldown = maxf(0.0, dash_cooldown - dt)
 	dash_time = maxf(0.0, dash_time - dt)
@@ -108,7 +114,7 @@ func _process(delta: float) -> void:
 	_move_player(dt)
 	_check_throne_entry()
 	if player_sprite != null:
-		player_sprite.position = player
+		player_sprite.position = player + shake_offset
 		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
 	if camera != null:
 		camera.position = player
@@ -347,6 +353,18 @@ func _restart() -> void:
 	pickup_range = 27.0
 	crit_chance = 0.04
 	dash_cooldown = 0.0
+	dash_time = 0.0
+	invuln = 0.0
+	shoot_clock = 0.0
+	shake = 0.0
+	shake_offset = Vector2.ZERO
+	boss_hp = 0.0
+	boss_max_hp = 0.0
+	if camera != null:
+		camera.position = player
+		camera.reset_smoothing()
+	if audio_player != null:
+		audio_player.stop()
 	wave = 0
 	kills = 0
 	score = 0
@@ -405,16 +423,11 @@ func _make_room() -> void:
 	# Bake the static floor once; don't issue thousands of draw calls every frame.
 	var floor_image := Image.create(int(WORLD.x), int(WORLD.y), false, Image.FORMAT_RGBA8)
 	floor_image.fill(Color("#17191b"))
-	for cell_variant in walkable_cells.keys():
-		var cell: Vector2i = cell_variant
-		var origin := Vector2i(int(MAP_ORIGIN.x), int(MAP_ORIGIN.y)) + cell * TILE
-		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, TILE)), Color("#62594e"))
-		floor_image.fill_rect(Rect2i(origin, Vector2i(TILE, 1)), Color("#51483f"))
-		floor_image.fill_rect(Rect2i(origin, Vector2i(1, TILE)), Color("#51483f"))
+	DungeonLight.apply(floor_image, walkable_cells)
 	room_texture = ImageTexture.create_from_image(floor_image)
-	var cells: Array = walkable_cells.keys()
+	spawn_cells = walkable_cells.keys()
 	for i in range(180):
-		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
 		room_decor.append({"pos": MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16), "r": rng.randf_range(1.0, 3.0)})
 
 func _cell_for(pos: Vector2) -> Vector2i:
@@ -428,13 +441,12 @@ func _can_stand(pos: Vector2) -> bool:
 	return true
 
 func _random_spawn_position() -> Vector2:
-	var cells: Array = walkable_cells.keys()
 	for attempt in range(40):
-		var cell: Vector2i = cells[rng.randi_range(0, cells.size() - 1)]
+		var cell: Vector2i = spawn_cells[rng.randi_range(0, spawn_cells.size() - 1)]
 		var candidate := MAP_ORIGIN + Vector2(cell) * TILE + Vector2(16, 16)
 		if candidate.distance_to(player) > 300.0:
 			return candidate
-	return MAP_ORIGIN + Vector2(cells[0]) * TILE + Vector2(16, 16)
+	return MAP_ORIGIN + Vector2(spawn_cells[0]) * TILE + Vector2(16, 16)
 
 func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
 	var path := astar.get_id_path(_cell_for(from), _cell_for(target))
@@ -545,9 +557,17 @@ func _draw_roach(e: Dictionary) -> void:
 	draw_circle(p + Vector2(0, r * 0.42), r * 1.18, Color(0, 0, 0, 0.34))
 	draw_texture_rect_region(enemy_atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), source, Color.WHITE)
 	if e.boss:
-		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 28), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
-		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124, 7), Color("#301b18"))
-		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124.0 * e.hp / e.max_hp, 7), Color("#ff4d35"))
+		# Telegraph the radial brood burst without changing its timer or spawn order.
+		if e.attack <= 0.55:
+			var charge := clampf(1.0 - float(e.attack) / 0.55, 0.0, 1.0)
+			for n in range(10):
+				var direction := Vector2.RIGHT.rotated(TAU * float(n) / 10.0)
+				var mark := p + direction * r
+				draw_rect(Rect2(mark - Vector2(4, 4), Vector2(8, 8)), Color("#351932"))
+				draw_rect(Rect2(mark - Vector2(2, 2), Vector2(4, 4)), Color("#fa6436").lerp(Color("#fff2ac"), charge))
+		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 45), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
+		draw_rect(Rect2(p.x - 62, p.y - r - 29, 124, 7), Color("#301b18"))
+		draw_rect(Rect2(p.x - 62, p.y - r - 29, 124.0 * e.hp / e.max_hp, 7), Color("#ff4d35"))
 	elif e.hp < e.max_hp:
 		draw_rect(Rect2(p.x - r, p.y - r - 9, r * 2, 3), Color("#301b18"))
 		draw_rect(Rect2(p.x - r, p.y - r - 9, r * 2 * e.hp / e.max_hp, 3), Color("#b5e66c"))
@@ -638,11 +658,11 @@ func _update_hud_ui() -> void:
 	hp_bar.value = player_hp
 	overlay_label.visible = paused or game_over
 	if paused:
-		overlay_label.text = "PAUSED\\nPress ESC to continue"
+		overlay_label.text = "PAUSED\nPress ESC to continue"
 	elif game_over and player_hp <= 0.0:
-		overlay_label.text = "ROOM OVERRUN\\nYou got swarmed. Press R to run it back."
+		overlay_label.text = "ROOM OVERRUN\nYou got swarmed. Press R to run it back."
 	elif game_over:
-		overlay_label.text = "ROOM SECURED!\\nThe giant roach is cooked. Press R to play again."
+		overlay_label.text = "ROOM SECURED!\nThe giant roach is cooked. Press R to play again."
 
 func _draw_upgrades() -> void:
 	pass

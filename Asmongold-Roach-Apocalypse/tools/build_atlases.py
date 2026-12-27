@@ -50,55 +50,115 @@ def paint(sheet, col, row, kind, frame=0):
         rect((55,41+bob+swing,61,42+bob+swing),(216,143,72))
         for x,y in [(25,32),(36,32),(30,39),(40,42),(26,16)]:
             spark(x,y+bob,(123,187,178,180))
-    elif kind in ("roach","armored","king","larva"):
-        boss=kind=="king"; larva=kind=="larva"
-        bob=(0,1,0,-1)[frame%4]
+    elif kind=="larva":
+        # A ripple travels down the abdomen, with a fixed contact shadow.
+        ellipse((13,39,51,48),(10,8,18,85))
+        for i, radius in enumerate((6,9,11,12,10)):
+            x = 32 + (-2,0,2,0)[(frame+i)%4]
+            y = 16 + 6*i
+            ellipse((x-radius-2,y-8,x+radius+2,y+9),SHADOW)
+            ellipse((x-radius,y-6,x+radius,y+7),(162,98,93))
+            ellipse((x-radius,y-6,x+radius-2,y+3),(238,189,136))
+            ellipse((x-radius+2,y-5,x+1,y-2),(255,241,192))
+            if i==4:
+                for eye in (x-6,x+3):
+                    rect((eye,y-2,eye+3,y+3),SHADOW)
+                    spark(eye,y-2,GOLD)
+    elif kind in ("roach","armored","king"):
+        boss = kind=="king"
+        plated = kind=="armored"
+        # Hand-pixelled half plates. Mirror the shape, dim the far side.
+        ramp = {
+            "roach": ("#472036","#803439","#b94c32","#e68140","#ffc570"),
+            "armored": ("#362347","#573c78","#8560a0","#b497cf","#a4f3e7"),
+            "king": ("#461b3e","#812044","#c03246","#f66350","#ffc47a"),
+        }[kind]
+        bob = (0,1,0,-1)[frame]
+        stride = (-2,0,2,0)[frame]
+        ellipse((8,40,56,53),(10,8,18,85))
+
+        def plate(cx, cy, side, pixels, colors):
+            for dy, scan in enumerate(pixels):
+                for dx, shade in enumerate(scan):
+                    if shade!=".":
+                        d.point((cx+dx*side,cy+dy),colors[int(shade)])
+
+        for side in (-1,1):
+            # Tripod gait: alternate the middle foot against front and back.
+            for i, (knee_x,knee_y,toe_x,toe_y) in enumerate(
+                    ((23,18,27,11),(25,32,27,40),(20,44,21,54))):
+                step = side*stride*(1 if i!=1 else -1)
+                knee = (32+side*knee_x,knee_y+step)
+                toe = (32+side*(toe_x+step//2),toe_y+step)
+                path = [(32+side*10,26+i*6+bob),knee,toe]
+                line(path,SHADOW,5)
+                line(path,ramp[1],3)
+                line(path[:2],ramp[3],1)
+                spark(knee[0]-1,knee[1]-1,GOLD if boss else ramp[4])
+                line([toe,(toe[0]+side*2,toe[1]+1)],ramp[3],2)
+
+        width = 21 if boss or plated else 17
+        y = 13+bob if boss or plated else 16+bob
+        ellipse((32-width,y,32+width,45+bob),SHADOW)
+        for side in (-1,1):
+            shades = ramp if side<0 else (ramp[0],ramp[1],ramp[1],ramp[2],ramp[3])
+            # Overlapping tergites with a central suture.
+            for i in range(3):
+                w = width-5+2*i
+                top = y+2+i*6
+                x = 32+side
+                edge = x+side*w
+                poly([(x,top),(edge-side*5,top),(edge,top+5),
+                      (edge-side*2,top+11),(x,top+14)],SHADOW)
+                poly([(x,top+1),(edge-side*5,top+1),(edge-side,top+5),
+                      (edge-side*3,top+10),(x,top+12)],shades[1])
+                poly([(x,top+1),(edge-side*5,top+1),(edge-side*2,top+5),
+                      (x+side*6,top+8),(x,top+7)],shades[2])
+                line([(x,top+1),(edge-side*5,top+1),(edge-side*2,top+4)],shades[3],2)
+                rect((min(x,edge)+5,top+2,min(x,edge)+8,top+3),shades[4])
+            if plated or boss:
+                plate(32+side*10,y+3,side,[
+                    ".............0","...........040",".........04430",
+                    ".......0444330",".....044433320","...04443333220",
+                    ".0444333322210","04433332222110","0333322222110",
+                    "032222211110","02222111110","011111110","0000000",
+                ],(SHADOW,"#793446","#bc683e",GOLD,"#ffedaa") if boss else (SHADOW,*shades[1:]))
+            feeler = [(32+side*9,39+bob),(32+side*17,29+bob),
+                      (32+side*23,26+stride*side),(32+side*27,19+stride*side)]
+            line(feeler,SHADOW,3)
+            line(feeler,GOLD if boss else ramp[3])
+            spark(*feeler[-1],LIGHT if boss else ramp[4])
+
+        # Face and articulated hooked mandibles.
+        y = 33+bob
+        ellipse((17,y-2,47,y+16),SHADOW)
+        ellipse((19,y,45,y+12),ramp[1])
+        ellipse((22,y,41,y+7),ramp[2])
+        for side in (-1,1):
+            plate(32+side*(3+bob),y+11,side,[
+                "...000000","..0433320","...043320","....04320","....03210",
+                "...04320","..04320",".04320","04310","0000",
+            ],(SHADOW,"#894457","#d68a64","#ffc87e","#fff1bf"))
+            plate(32+side*3,y+2,side,[
+                ".......00000","....00011110","..0011444410","001144443310",
+                "011444433210","01233333210",".012222110","..011110","...0000",
+            ],(SHADOW,"#912039","#fe4731","#ffae3c","#ffffa1") if not plated
+                  else (SHADOW,"#13506a","#179caa",TEAL,"#dcfff0"))
         if boss:
-            ellipse((4,48,60,58),(8,8,18,85))
+            y = 4+bob
             for side in (-1,1):
-                for i in range(3):
-                    x=32+side*(14+i*7)
-                    line([(x,35+bob),(x+side*7,45+bob),(x+side*8,53+bob)],(83,40,70),4)
-                    line([(x+side*8,47+bob),(x+side*8,53+bob)],(192,111,105),2)
-            ellipse((10,15+bob,54,47+bob),(35,22,47))
-            ellipse((13,13+bob,51,43+bob),(103,53,88))
-            poly([(18,21+bob),(32,13+bob),(46,21+bob),(42,37+bob),(22,37+bob)],(139,77,107))
-            line([(17,27+bob),(46,27+bob)],(193,113,139),2)
-            ellipse((15,30+bob,49,49+bob),(68,36,65))
-            ellipse((18,34+bob,27,42+bob),(246,75,67))
-            ellipse((37,34+bob,46,42+bob),(246,75,67))
-            spark(21,35+bob,(255,205,127)); spark(40,35+bob,(255,205,127))
-            poly([(22,15+bob),(18,4+bob),(27,9+bob),(32,2+bob),(37,9+bob),(46,4+bob),(42,15+bob)],(239,162,63))
-            rect((23,12+bob,41,15+bob),(255,207,96))
-            for x in (23,32,41): spark(x,8+bob,(142,233,218))
-        else:
-            body=(145,79,69) if kind=="roach" else (104,83,121) if kind=="armored" else (202,162,137)
-            ellipse((11,46+bob,53,54+bob),(10,8,18,75))
-            for side in (-1,1):
-                for i in range(3):
-                    x=32+side*(9+i*6)
-                    line([(x,35+bob),(x+side*5,43+bob),(x+side*8,50+bob)],(66,36,50),2)
-                    spark(x+side*8,50+bob,(191,107,82))
-            ellipse((12,23+bob,52,43+bob),(43,27,41))
-            ellipse((15,20+bob,50,40+bob),body)
-            for x in (23,31,39):
-                line([(x,21+bob),(x+2,37+bob)],(64,39,53),2)
-            ellipse((9,31+bob,24,44+bob),(109,54,58))
-            ellipse((40,31+bob,55,44+bob),(109,54,58))
-            for x in (15,47):
-                ellipse((x-2,34+bob,x+2,38+bob),(246,126,69))
-            line([(15,31+bob),(7,22+bob)],(113,64,69),2)
-            line([(49,31+bob),(57,22+bob)],(113,64,69),2)
-            for x,y in [(22,24),(28,29),(37,23),(42,33)]:
-                spark(x,y+bob,(245,172,121,160))
-            if kind=="armored":
-                for x in (21,31,41):
-                    poly([(x-5,24+bob),(x,19+bob),(x+5,24+bob),(x+3,34+bob),(x-3,34+bob)],(112,100,150))
-                    line([(x-3,24+bob),(x+1,22+bob)],(180,161,194),2)
-            if larva:
-                rect((10,22+bob,53,37+bob),(0,0,0,0))
-                ellipse((16,28+bob,48,42+bob),(205,172,139))
-                for x in (23,29,35,41): line([(x,30+bob),(x,39+bob)],(125,94,83),2)
+                plate(32,y,side,[
+                    "00","040..............00","0440............040",
+                    "04430..........0430","043320........04320",
+                    "0433320......043320","04333320....0433320",
+                    "043223320..04333210","0421123320043323210",
+                    "021001233443322110","010550123332211210",
+                    "005665012221100210","056776501110550210",
+                    "00566501211066010","01055012321055010",
+                    "02100123332100110","04322334444332210",
+                    "04444444444444440","03333333333333330",
+                    "01111111111111110","00000000000000000",
+                ],(SHADOW,"#88403d","#c46738",GOLD,"#ffe797","#106079",TEAL,"#d6ffed"))
     elif kind=="floor":
         rect((0,0,63,63),(43,37,60))
         for y in range(0,64,16):
