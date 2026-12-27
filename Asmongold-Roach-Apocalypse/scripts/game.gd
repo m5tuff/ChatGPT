@@ -45,6 +45,7 @@ var room_decor: Array[Dictionary] = []
 var walkable_cells: Dictionary = {}
 var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
+var sprite_atlas: Texture2D
 var camera: Camera2D
 var room_texture: ImageTexture
 var hud_layer: CanvasLayer
@@ -60,6 +61,9 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
+	var svg_atlas := SVGTexture.new()
+	svg_atlas.load_from_file("res://assets/sprite_atlas.svg")
+	sprite_atlas = svg_atlas
 	_make_room()
 	_make_player_sprite()
 	_setup_camera()
@@ -470,7 +474,7 @@ func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
 
 func _make_player_sprite() -> void:
 	# Four adjacent 64x64 cells in the atlas are the survivor's animation frames.
-	var atlas: Texture2D = load("res://assets/sprite_atlas.svg")
+	var atlas: Texture2D = sprite_atlas
 	var frames := SpriteFrames.new()
 	frames.add_animation("walk")
 	frames.set_animation_speed("walk", 8.0)
