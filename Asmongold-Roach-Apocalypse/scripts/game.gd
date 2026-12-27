@@ -61,9 +61,7 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
-	var svg_atlas := SVGTexture.new()
-	svg_atlas.load_from_file("res://assets/sprite_atlas.svg")
-	sprite_atlas = svg_atlas
+	sprite_atlas = load("res://assets/sprite_atlas.svg") as Texture2D
 	_make_room()
 	_make_player_sprite()
 	_setup_camera()
