@@ -381,7 +381,7 @@ func _make_room() -> void:
 	for corridor_y in [6, 19, 32]:
 		_carve_room(17, corridor_y, 5, 3)
 		_carve_room(37, corridor_y, 5, 3)
-	_carve_room(17, corridor_y + 1, 25, 1)
+		_carve_room(17, corridor_y + 1, 25, 1)
 	_carve_room(28, 12, 3, 3)
 	_carve_room(28, 25, 3, 3)
 	astar.region = Rect2i(0, 0, MAP_COLS, MAP_ROWS)
