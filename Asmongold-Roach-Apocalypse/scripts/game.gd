@@ -50,6 +50,7 @@ var upgrade_choices: Array[Dictionary] = []
 var extra_shots := 0
 var armor := 0.0
 var pickup_range := 27.0
+var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
@@ -129,7 +130,7 @@ func _aim_and_shoot(dt: float) -> void:
 		for shot in range(extra_shots + 1):
 			var spread := (float(shot) - float(extra_shots) * 0.5) * 0.13
 			var shot_dir := aim.rotated(spread)
-			var shot_damage := damage * (1.7 if rng.randf() < 0.04 else 1.0)
+			var shot_damage := damage * (1.7 if rng.randf() < crit_chance else 1.0)
 			bullets.append({"pos": player + shot_dir * 25.0, "vel": shot_dir * bullet_speed, "life": 1.4, "damage": shot_damage})
 		_sound(760.0, 0.045, 0.055)
 
@@ -288,7 +289,9 @@ func _choose_upgrade(index: int) -> void:
 		"multishot": extra_shots = mini(extra_shots + 1, 4)
 		"armor": armor = minf(0.65, armor + 0.18)
 		"magnet": pickup_range += 42.0
-		"crit": damage *= 1.12
+		"crit":
+			crit_chance = minf(0.5, crit_chance + 0.08)
+			damage *= 1.12
 	upgrade_open = false
 	if upgrade_layer != null:
 		upgrade_layer.queue_free()
@@ -306,6 +309,7 @@ func _restart() -> void:
 	extra_shots = 0
 	armor = 0.0
 	pickup_range = 27.0
+	crit_chance = 0.04
 	dash_cooldown = 0.0
 	wave = 0
 	kills = 0
