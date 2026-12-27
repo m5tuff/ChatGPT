@@ -47,6 +47,7 @@ var astar := AStarGrid2D.new()
 var player_sprite: AnimatedSprite2D
 var sprite_atlas: Texture2D
 var environment_atlas: Texture2D
+var enemy_atlas: Texture2D
 var camera: Camera2D
 var room_texture: ImageTexture
 var hud_layer: CanvasLayer
@@ -64,6 +65,8 @@ func _ready() -> void:
 	rng.randomize()
 	sprite_atlas = load("res://assets/player_atlas.svg") as Texture2D
 	environment_atlas = load("res://assets/environment_atlas.svg") as Texture2D
+	enemy_atlas = load("res://assets/enemy_atlas.png") as Texture2D
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_make_room()
 	_make_player_sprite()
 	_setup_camera()
@@ -591,12 +594,13 @@ func _draw_player() -> void:
 func _draw_roach(e: Dictionary) -> void:
 	var p: Vector2 = e.pos
 	var r: float = e.radius
-	var atlas: Texture2D = load("res://assets/sprite_atlas.svg")
-	# Atlas row 2: common roach, armored roach, crowned Roach King.
-	var atlas_cell := Vector2(128, 64) if e.boss else (Vector2(64, 64) if e.radius > 16.0 else Vector2(0, 64))
-	var draw_size := r * 2.8
+	# Dedicated transparent pixel-art enemy atlas: common, plated, king, and larva rows.
+	var enemy_kind := 2 if e.boss else (1 if r > 16.0 else (3 if e.get("minion", false) else 0))
+	var frame_index := int(Time.get_ticks_msec() / 220) % 4
+	var source := Rect2(frame_index * 128, enemy_kind * 128, 128, 128)
+	var draw_size := r * (3.0 if e.boss else 2.8)
 	draw_circle(p + Vector2(0, r * 0.42), r * 1.18, Color(0, 0, 0, 0.34))
-	draw_texture_rect_region(atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), Rect2(atlas_cell, Vector2(128, 128)), Color.WHITE)
+	draw_texture_rect_region(enemy_atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), source, Color.WHITE)
 	if e.boss:
 		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 28), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
 		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124, 7), Color("#301b18"))
