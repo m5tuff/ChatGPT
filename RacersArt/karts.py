@@ -262,6 +262,8 @@ def head(driver):
 
 
 for driver,name in enumerate(("gear","bird","fox","turtle")):
+    if name == "gear":
+        continue  # Built separately from Godot.blend by godot_driver.py.
     bpy.ops.wm.read_factory_settings(use_empty=True)
     material = atlas(driver)
     vertices, faces, uv = [], [], []

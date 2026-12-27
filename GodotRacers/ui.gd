@@ -99,7 +99,7 @@ func _ready() -> void:
 	audio_option = _button(options,"SOUND    ON",309,MINT,_toggle_sound)
 	shake_option = _button(options,"SHAKE    ON",404,SKY,_toggle_shake)
 	_button(options,"BACK",499,YELLOW,show_menu)
-	_text(menu,"W / S   Drive & brake      A / D   Steer",Rect2(50,607,380,31),17,WHITE)
+	_text(menu,"W   Drive    S   Brake / reverse    A / D   Steer",Rect2(50,607,380,31),17,WHITE)
 	_text(menu,"SPACE   Drift                   ESC   Menu",Rect2(50,639,380,31),17,WHITE)
 	_build_hud()
 	_build_results()

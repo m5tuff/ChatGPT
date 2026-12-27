@@ -14,6 +14,7 @@ func run():
 	for driver in 4:
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
+	check_driver(game)
 	for i in 1000:
 		var fraction := i / 1000.0
 		var dist:float = game.track.closest_meters(game.track.sample(fraction))
@@ -63,3 +64,34 @@ func run():
 		assert(game.ui.menu.visible)
 	print("Race checks passed")
 	quit()
+
+func bone_in_kart(kart: Node3D, rig: Skeleton3D, bone: String) -> Transform3D:
+	return kart.global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(rig.find_bone(bone))
+
+func check_driver(game):
+	var kart: Node3D = game.cars[0]
+	var rig: Skeleton3D = kart.find_child("Skeleton3D", true, false)
+	var wheel: Node3D = kart.find_child("Steering", true, false)
+	assert(rig.get_bone_count() == 26)
+	assert(bone_in_kart(kart, rig, "Foot.L").origin.z < -0.15)
+	var grips := {}
+	for hand in ["Hand.L", "Hand.R"]:
+		grips[hand] = wheel.to_local(kart.to_global(bone_in_kart(kart, rig, hand).origin))
+	for steer in [-1.0, -0.5, 0.5, 1.0]:
+		kart.animate(20, steer, false, false, 1.0)
+		assert(bone_in_kart(kart, rig, "Spine").basis.y.x * steer > 0.04)
+		assert(wheel.basis.x.y * steer < -0.08)
+		for hand in grips:
+			var wrist := kart.to_global(bone_in_kart(kart, rig, hand).origin)
+			assert(wheel.to_local(wrist).distance_to(grips[hand]) < 0.01)
+	game.start(true)
+	game.elapsed = 0
+	game.speed = 6
+	game.step(1.0/60, 0, false, true, false)
+	assert(game.speed > 0 and bone_in_kart(kart, rig, "Head").basis.z.z < -0.9)
+	for i in 60: game.step(1.0/60, 0, false, true, false)
+	assert(game.speed < 0 and game.progress_m < 0)
+	assert(bone_in_kart(kart, rig, "Head").basis.z.z > 0.15)
+	for i in 120: game.step(1.0/60, 0, false, false, false)
+	assert(game.speed == 0 and bone_in_kart(kart, rig, "Head").basis.z.z < -0.99)
+	print("Driver checks passed")

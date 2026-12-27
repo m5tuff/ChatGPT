@@ -2,7 +2,7 @@
 
 Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
-Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake, A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Hold Space while steering above 43 km/h to charge a drift, then release after the meter has filled at least a third. Cross a boost strip for immediate acceleration. Esc returns to the menu.
+Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Hold Space while steering above 43 km/h to charge a drift, then release after the meter has filled at least a third. Cross a boost strip for immediate acceleration. Esc returns to the menu.
 
 Drive the blue Godot kart against a bird, fox and turtle. The 1.248 km circuit passes the lighthouse, alpine windmills and city skybridge. Best times use a separate record file for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
 
@@ -17,8 +17,11 @@ python RacersArt/road.py
 python RacersArt/island.py
 python RacersArt/landmarks.py
 python RacersArt/karts.py
+python RacersArt/godot_driver.py
 python RacersArt/music.py
 ```
+
+The Godot driver has a separate Blender source in `RacersArt/Godot.blend`. The driver script exports only `gear.glb`, with a one-second steering clip sampled by steering input. The other three GLBs are built by `karts.py`.
 
 The road generator writes the shared path before the island and landmark passes. Reimport changed GLBs and commit their corresponding imported textures and sidecars. Keep the 4.8 Web templates installed alongside any older templates used by other games.
 

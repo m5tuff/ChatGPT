@@ -126,7 +126,7 @@ func menu():
 	state = "menu"
 	for car in cars: car.visible = car == cars[0]
 	place(cars[0], 10, 0, 0)
-	cars[0].animate(0,0,false,false,0.1)
+	cars[0].animate(0,0,false,false,1.0)
 	ui.show_menu()
 	preview()
 
@@ -201,11 +201,16 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 				boost = maxf(boost,0.55+charge*1.15)
 				beep(830)
 			charge = 0
-		var goal := 0.0 if brake else (46.0 if boost>0 else (31.0 if gas else 0.0))
+		var goal := 46.0 if boost>0 else (31.0 if gas else 0.0)
+		if brake:
+			# Stop before engaging reverse. Cancel boost so releasing the
+			# brake cannot launch the kart forward again.
+			boost = 0.0
+			goal = 0.0 if speed>0 or gas else -7.0
 		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
 		var t:float = progress_m/track.length
 		# Steering changes world heading. The spline measures progress and wall clearance only.
-		var turn_rate := (minf(speed * 0.14, 1.85) if absf(lateral) < 6.0 else 1.85) * (1.22 if drift else 1.0)
+		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < 6.0 else signf(speed) * 1.85) * (1.22 if drift else 1.0)
 		heading = heading.rotated(Vector3.UP, -steer * turn_rate * dt).normalized()
 		var next := cars[0].position + heading * speed * dt
 		var length_m:float = track.length
