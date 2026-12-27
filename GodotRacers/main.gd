@@ -18,6 +18,7 @@ var state := "menu"
 var timer := 0.0
 var rank := 1
 var rivals := [0.0, 0.0, 0.0]
+var music := AudioStreamPlayer.new()
 var note := AudioStreamPlayer.new()
 var record := ConfigFile.new()
 var persist_records := true
@@ -30,24 +31,65 @@ func _ready():
 	env.sky = Sky.new()
 	var sky := ProceduralSkyMaterial.new()
 	sky.sky_top_color = Color("2398ff")
-	sky.sky_horizon_color = Color("c2efff")
-	sky.sky_curve = 0.16
+	sky.sky_horizon_color = Color("92d4ff")
+	sky.sky_curve = 0.09
 	env.sky.sky_material = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("fff6fe")
-	env.ambient_light_energy = 0.67
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.95
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.15
+	env.glow_enabled = true
+	env.glow_bloom = 0.065
+	env.glow_intensity = 0.68
+	env.glow_hdr_threshold = 1.18
+	env.fog_enabled = true
+	env.fog_light_color = Color("bedaff")
+	env.fog_density = 0.0026
+	env.fog_sky_affect = 0.12
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		env.sdfgi_enabled = true
+		env.sdfgi_min_cell_size = 0.55
+		env.sdfgi_cascades = 4
+		env.ssao_enabled = true
+		env.ssao_radius = 1.4
+		env.ssao_intensity = 1.25
+	else:
+		# Compatibility processes lighting in a narrower range than Forward+.
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color("e2ecff")
+		env.ambient_light_energy = 0.47
+		env.tonemap_exposure = 0.91
+		env.glow_intensity = 0.27
+		env.fog_density = 0.0015
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.rotation_degrees = Vector3(-42, 48, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 55
-	sun.light_energy = 1.05
+	sun.light_color = Color("ffebce")
+	sun.light_energy = 1.36 if env.sdfgi_enabled else 0.72
 	add_child(sun)
+	if env.sdfgi_enabled:
+		var fill := DirectionalLight3D.new()
+		fill.rotation_degrees = Vector3(-28, -135, 0)
+		fill.light_color = Color("c2dfff")
+		fill.light_energy = 0.38
+		fill.light_specular = 0.0
+		add_child(fill)
 	add_child(track)
-	for color in ["ff464f","ffbc21","9541f7","04c9aa"]:
+	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb")]:
+		track.add_child(scenery.instantiate())
+	for mesh in track.find_children("*","MeshInstance3D",true,false):
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	add_child(music)
+	music.stream = preload("res://music.ogg")
+	music.stream.loop = true
+	music.volume_db = -8
+	if DisplayServer.get_name() != "headless": music.play()
+	for i in 4:
 		var car = Kart.new()
-		car.paint = Color(color)
+		car.driver = i
 		add_child(car)
 		cars.append(car)
 	add_child(cam)
@@ -55,7 +97,7 @@ func _ready():
 	add_child(ui)
 	ui.start.connect(start)
 	ui.menu_requested.connect(menu)
-	record.load("user://records.cfg")
+	record.load("user://sunberry_gp.cfg")
 	menu()
 
 func beep(hz:float):
@@ -77,7 +119,7 @@ func forward(t:float) -> Vector3:
 func place(car:Node3D, meters:float, lane:float, angle:float):
 	var t:float = meters / track.length
 	var dir := forward(t)
-	car.position = track.sample(t) + dir.cross(Vector3.UP)*lane
+	car.position = track.sample(t) + dir.cross(Vector3.UP).normalized()*lane
 	car.look_at(car.position+dir.rotated(Vector3.UP,-angle))
 
 func menu():
@@ -102,7 +144,7 @@ func start(is_trial:bool):
 	elapsed = -3.0
 	progress_m = 0
 	lateral = 0 if trial else -1.65
-	heading = forward(0)
+	heading = forward(0).slide(Vector3.UP).normalized()
 	speed = 0
 	charge = 0
 	boost = 0
@@ -118,14 +160,20 @@ func _input(event):
 	if event.is_action_pressed("ui_cancel") and state != "menu": menu()
 
 func _process(delta):
+	music.stream_paused = not ui.sound
 	clock += delta
 	if state == "menu":
 		preview()
 	elif state == "race":
 		chase(delta)
 
+func slope_heading() -> Vector3:
+	var tangent := forward(progress_m/track.length)
+	var grade := tangent.y / tangent.slide(Vector3.UP).length()
+	return (heading + Vector3.UP*grade*heading.dot(tangent)).normalized()
+
 func chase(delta:float):
-	var dir := heading
+	var dir := slope_heading()
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
 	if ui.camera_shake and boost>0: target.y += sin(clock*80)*0.043
@@ -165,7 +213,8 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		# Unwrap the start line in both directions so reversing cannot add laps.
 		progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
 		var fraction := offset / length_m
-		var right := forward(fraction).cross(Vector3.UP)
+		var right := forward(fraction).cross(Vector3.UP).normalized()
+		next.y = track.sample(fraction).y
 		lateral = (next - track.sample(fraction)).dot(right)
 		cars[0].position = next
 		if absf(lateral)>6.15:
@@ -189,7 +238,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 			result = "NEW BEST!" if elapsed<best else "BEST %.2f s" % best
 			if elapsed<best and persist_records:
 				record.set_value("trial","best",elapsed)
-				record.save("user://records.cfg")
+				record.save("user://sunberry_gp.cfg")
 		ui.finish("%s   •   %.2f s" % [result,elapsed])
 		beep(1300)
 
@@ -207,5 +256,5 @@ func grid(dt:float,steer:float):
 			place(cars[i+1],rivals[i],lane,0)
 			cars[i+1].animate(ai_speed,0,false,false,dt)
 	if elapsed < 0: place(cars[0],progress_m,lateral,0)
-	cars[0].look_at(cars[0].position + heading.rotated(Vector3.UP,-steer*0.39 if drift else 0.0))
+	cars[0].look_at(cars[0].position + slope_heading().rotated(Vector3.UP,-steer*0.39 if drift else 0.0))
 	cars[0].animate(speed,steer,drift,boost>0,dt)

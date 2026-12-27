@@ -9,6 +9,15 @@ func run():
 	game.ui.sound = false
 	game.persist_records = false
 	assert(game.state == "menu")
+	assert(game.track.length > 1200 and game.track.length < 1300)
+	assert(game.music.stream.loop and game.music.stream.get_length() > 60)
+	for driver in 4:
+		assert(game.cars[driver].driver == driver)
+		assert(game.cars[driver].find_child("Pilot", true, false) != null)
+	for i in 1000:
+		var fraction := i / 1000.0
+		var dist:float = game.track.closest_meters(game.track.sample(fraction))
+		assert(absf(wrapf(dist - fraction * game.track.length, -game.track.length/2, game.track.length/2)) < 0.1)
 	assert(game.track.sample(0).distance_to(game.track.sample(1)) < 0.001)
 	game.start(true)
 	game.elapsed = 0
@@ -16,6 +25,7 @@ func run():
 	for i in 120: game.step(1.0/60,0,true,false,false)
 	assert(game.heading.is_equal_approx(initial))
 	var displacement:Vector3 = game.cars[0].position - game.track.sample(0)
+	displacement.y = 0
 	assert(displacement.cross(initial).length() < 0.01 and displacement.length() > 25)
 	game.step(1.0/60,1,true,false,false)
 	var turned:Vector3 = game.heading
@@ -33,17 +43,18 @@ func run():
 		game.boost = 0
 		game.progress_m = game.track.length*pad-0.1
 		game.place(game.cars[0],game.progress_m,0,0)
-		game.heading = game.forward(pad)
+		game.heading = game.forward(pad).slide(Vector3.UP).normalized()
 		game.step(1.0/60,0,true,false,false)
 		assert(game.boost>1)
 	for trial in [true,false]:
 		game.start(trial)
 		assert(game.cars[1].visible != trial)
-		for frame in 9000:
+		for frame in 16000:
 			var target:Vector3 = game.track.sample((game.progress_m+10)/game.track.length)
 			var direction:Vector3 = (target-game.cars[0].position).normalized()
 			var steering := clampf(-game.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
 			game.step(1.0/60,steering,true,false,false)
+			assert(absf(game.cars[0].position.y-game.track.sample(game.progress_m/game.track.length).y)<0.02)
 			assert(absf(game.lateral)<6.2)
 			if game.state=="finish": break
 		assert(game.state=="finish" and game.ui.results.visible)

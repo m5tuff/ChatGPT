@@ -1,12 +1,30 @@
 # Godot Racers
 
-Open project.godot in Godot 4.4.1 and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
+Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake, A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Hold Space while steering above 43 km/h to charge a drift, then release after the meter has filled at least a third. Cross a boost strip for immediate acceleration. Esc returns to the menu.
 
-The kart, blue robot and scenery use original 3D meshes generated in GDScript. Sound and camera shake can be toggled in Options.
+Drive the blue Godot kart against a bird, fox and turtle. The 1.248 km circuit passes the lighthouse, alpine windmills and city skybridge. Best times use a separate record file for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
 
-Run from this directory with Godot 4.4.1 and matching Web templates.
+Desktop Forward+ uses SDFGI, ambient occlusion, HDR rendering, ACES tone mapping and bloom. For GitHub Pages the Compatibility renderer uses sky lighting and sun shadows instead of dynamic SDFGI. Both paths use the same Blender meshes and physically based materials. The display output is tone-mapped SDR.
+
+## Rebuild art
+
+The exported assets are checked in. Regeneration is optional. From the repository root, use Python 3.13 with Blender's bpy 5.3.1, numpy, Pillow, DejaVu Sans Bold and ffmpeg installed.
+
+```sh
+python RacersArt/road.py
+python RacersArt/island.py
+python RacersArt/landmarks.py
+python RacersArt/karts.py
+python RacersArt/music.py
+```
+
+The road generator writes the shared path before the island and landmark passes. Reimport changed GLBs and commit their corresponding imported textures and sidecars. Keep the 4.8 Web templates installed alongside any older templates used by other games.
+
+## Validate
+
+Run from this directory with Godot 4.8 stable and matching Web templates.
 
 ```sh
 godot --headless --editor --import

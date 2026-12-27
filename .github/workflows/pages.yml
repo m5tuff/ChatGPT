@@ -64,21 +64,35 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p site/GodotRacers
+          engine="$RUNNER_TEMP/racers-engine"
+          mkdir -p "$engine"
+          cd "$engine"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl -fsSL --retry 3 "$base/SHA512-SUMS.txt" > sums
+          for file in Godot_v4.8-stable_linux.x86_64.zip Godot_v4.8-stable_export_templates.tpz; do
+            curl -fsSL --retry 3 "$base/$file" -o "$file"
+            grep -F "$file" sums | sha512sum -c -
+          done
+          unzip -q Godot_v4.8-stable_linux.x86_64.zip
+          templates="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable"
+          mkdir -p "$templates"
+          unzip -jq Godot_v4.8-stable_export_templates.tpz 'templates/web*.zip' -d "$templates"
+          cd "$GITHUB_WORKSPACE/GodotRacers"
           racers() {
-            docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/GodotRacers \
-              barichello/godot-ci:4.4.1 godot --headless "$@" 2>&1 | tee /tmp/racers.log
+            "$engine/Godot_v4.8-stable_linux.x86_64" --headless "$@" 2>&1 | tee /tmp/racers.log
             if grep -E 'SCRIPT ERROR|ERROR:' /tmp/racers.log; then exit 1; fi
           }
           racers --editor --import
           racers --script tests.gd --quit-after 600
           grep -q "Race checks passed" /tmp/racers.log
           racers --quit-after 120
-          racers --export-release Web /workspace/site/GodotRacers/index.html
+          racers --export-release Web "$GITHUB_WORKSPACE/site/GodotRacers/index.html"
+          cd "$GITHUB_WORKSPACE"
           for ext in html wasm pck; do test -s "site/GodotRacers/index.$ext"; done
       - name: Assemble Pages site
         run: |
           mkdir -p site
-          rsync -a --exclude='/GodotRacers/' --exclude='.git' --exclude='site' --exclude='.github' ./ site/
+          rsync -a --exclude='/RacersArt/' --exclude='/GodotRacers/' --exclude='.git' --exclude='site' --exclude='.github' ./ site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
