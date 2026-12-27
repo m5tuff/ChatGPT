@@ -82,7 +82,7 @@ func _ready() -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel") and not game_over:
 		if upgrade_open:
 			upgrade_open = false
 			if upgrade_layer != null:
@@ -97,9 +97,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if game_over or paused or upgrade_open:
+		if player_sprite.is_playing():
+			player_sprite.pause()
 		_update_hud_ui()
 		queue_redraw()
 		return
+	if not player_sprite.is_playing():
+		player_sprite.play()
 	var dt := minf(delta, 0.05)
 	dash_cooldown = maxf(0.0, dash_cooldown - dt)
 	dash_time = maxf(0.0, dash_time - dt)
@@ -110,7 +114,7 @@ func _process(delta: float) -> void:
 	_move_player(dt)
 	_check_throne_entry()
 	if player_sprite != null:
-		player_sprite.position = player
+		player_sprite.position = player + shake_offset
 		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
 	if camera != null:
 		camera.position = player
@@ -349,6 +353,18 @@ func _restart() -> void:
 	pickup_range = 27.0
 	crit_chance = 0.04
 	dash_cooldown = 0.0
+	dash_time = 0.0
+	invuln = 0.0
+	shoot_clock = 0.0
+	shake = 0.0
+	shake_offset = Vector2.ZERO
+	boss_hp = 0.0
+	boss_max_hp = 0.0
+	if camera != null:
+		camera.position = player
+		camera.reset_smoothing()
+	if audio_player != null:
+		audio_player.stop()
 	wave = 0
 	kills = 0
 	score = 0
@@ -642,11 +658,11 @@ func _update_hud_ui() -> void:
 	hp_bar.value = player_hp
 	overlay_label.visible = paused or game_over
 	if paused:
-		overlay_label.text = "PAUSED\\nPress ESC to continue"
+		overlay_label.text = "PAUSED\nPress ESC to continue"
 	elif game_over and player_hp <= 0.0:
-		overlay_label.text = "ROOM OVERRUN\\nYou got swarmed. Press R to run it back."
+		overlay_label.text = "ROOM OVERRUN\nYou got swarmed. Press R to run it back."
 	elif game_over:
-		overlay_label.text = "ROOM SECURED!\\nThe giant roach is cooked. Press R to play again."
+		overlay_label.text = "ROOM SECURED!\nThe giant roach is cooked. Press R to play again."
 
 func _draw_upgrades() -> void:
 	pass

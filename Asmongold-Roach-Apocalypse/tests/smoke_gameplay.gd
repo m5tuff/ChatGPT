@@ -26,6 +26,11 @@ func _run() -> void:
 	_check(game.player == Vector2(208, 1200) and game._can_stand(game.player), "Invalid spawn")
 	_check(game.wave == 1 and game.spawn_left == 8, "Unexpected first wave")
 	_check(game.enemy_atlas != null, "Enemy atlas unavailable")
+	game.paused = true
+	game._process(0.01)
+	_check(game.overlay_label.text.get_slice("\n", 1) == "Press ESC to continue", "Pause line break")
+	_check(not game.player_sprite.is_playing(), "Player continued walking while paused")
+	game.paused = false
 	_test_enemy_frames()
 	_test_combat(game)
 	_test_progression(game)
@@ -117,9 +122,16 @@ func _test_throne(game: Game) -> void:
 	_check(game.enemies.size() == 11, "Missing radial minions")
 	for i in range(1, game.enemies.size()):
 		_check(game.enemies[i].minion, "Incorrect minion flag")
+	game.dash_time = 0.15
+	game.shoot_clock = 0.19
+	game.shake_offset = Vector2.ONE
 	_shoot(game, boss.pos, boss.hp)
 	_check(game.game_over and game.player_hp > 0 and game.score == 1600, "Victory")
+	game._update_hud_ui()
+	_check(game.overlay_label.text.get_slice("\n", 1).contains("Press R"), "Restart line break")
 	game._restart()
+	_check(game.dash_time == 0.0 and game.shoot_clock == 0.0 and game.shake == 0.0
+		and game.shake_offset == Vector2.ZERO and game.camera.position == game.player, "Stale victory state")
 	_check(not game.game_over and not game.boss_spawned and game.enemies.is_empty()
 		and game.score == 0 and game.wave == 1 and game.damage == 26.0, "Victory restart")
 	game._spawn_roach()
@@ -127,5 +139,7 @@ func _test_throne(game: Game) -> void:
 	game.player_hp = 1.0
 	game._update_enemies(0.01)
 	_check(game.game_over and game.player_hp == 0.0, "Lethal contact")
+	game._update_hud_ui()
+	_check(game.overlay_label.text.get_slice("\n", 1).contains("Press R"), "Restart line break")
 	game._restart()
-	_check(not game.game_over and game.player_hp == 100.0, "Loss restart")
+	_check(not game.game_over and game.player_hp == 100.0 and game.invuln == 0.0, "Loss restart")
