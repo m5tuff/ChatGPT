@@ -27,7 +27,7 @@ https://m5tuff.github.io/ChatGPT/Asmongold-Roach-Apocalypse/web/
 
 ## Gameplay
 
-Explore a compact five-room complex connected by narrow corridors. Roaches spawn in distant rooms and use grid pathfinding to chase you through the hallways. Clear increasingly dense waves, collect health and rapid-fire drops, and choose one of three clickable upgrades between waves. After five regular waves, the Roach King arrives from the upper-right room with a radial minion-summoning attack.
+Explore a compact five-room complex connected by narrow corridors. Roaches spawn in distant rooms and use grid pathfinding to chase you through the hallways. Clear increasingly dense waves, collect health and rapid-fire drops, and choose one of three clickable upgrades between waves. Entering the upper-right throne room triggers the Roach King encounter with a radial minion-summoning attack.
 
 ## Features
 
@@ -39,3 +39,7 @@ Explore a compact five-room complex connected by narrow corridors. Roaches spawn
 - Health/rapid-fire pickups, giant boss health bar, particles and screen shake
 
 Made for Godot 4; no external assets or runtime downloads.
+
+## Develop in parallel
+
+Read [AGENTS.md](AGENTS.md) for exclusive file ownership, worktree setup and validation commands, [ART_DIRECTION.md](ART_DIRECTION.md) for atlas contracts, and [ROADMAP.md](ROADMAP.md) for the next modularization and content milestones.

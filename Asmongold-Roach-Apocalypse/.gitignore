@@ -1,0 +1,6 @@
+# Local Godot editor and export outputs
+.godot/
+build/
+# Local Python tooling
+__pycache__/
+.venv/
