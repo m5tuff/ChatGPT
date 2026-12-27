@@ -33,7 +33,7 @@ The generator currently lays out the environment grid as follows; columns are or
 
 | Row | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | floor | floor | floor | carpet | carpet | **throne** | pillar | **banner** |
+| 0 | **floor** | **floor** | **floor** | carpet | carpet | **throne** | pillar | **banner** |
 | 1 | **rubble** | floor | water | floor | floor | **pillar** | wall | door |
 | 2 | floor | floor | floor | carpet | water | rubble | crystal | wall |
 | 3 | floor | floor | floor | carpet | floor | rubble | crystal | door |
@@ -42,7 +42,7 @@ The generator currently lays out the environment grid as follows; columns are or
 | 6 | floor | floor | floor | carpet | floor | door | pillar | banner |
 | 7 | floor | floor | floor | carpet | water | rubble | brazier | throne |
 
-The main room floor is currently baked as flat colored 32×32 world tiles; richer carpet, stone and water atlas cells are not yet integrated. Prop destination sizes vary independently of atlas cells (e.g. 128×128 throne, 48×80 pillars/banners). Keep decorative props transparent outside their silhouettes. Full-tile floor/carpet/water cells may be opaque and should tile cleanly where intended. Any future floor atlas integration is a separate rendering task and must retain the collision grid and A* navigation.
+The room bake samples the first three stone cells at native scale in 32×32 sections. Violet edges and stepped teal and brazier light are baked once on walkable cells. Carpet and water remain unused. Keep decorative props transparent outside their silhouettes. Full-tile floor/carpet/water cells may be opaque and should tile cleanly where intended. Any future floor atlas integration is a separate rendering task and must retain the collision grid and A* navigation.
 
 The older SVG/WebP atlases are not loaded by the current runtime. Do not switch to them to resolve a missing texture. Do not remove them in an unrelated change; cleanup needs explicit integration review.
 
