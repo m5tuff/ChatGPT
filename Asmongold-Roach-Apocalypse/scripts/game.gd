@@ -10,7 +10,7 @@ const MAP_ORIGIN := Vector2(0, 96)
 const MAP_COLS := 60
 const MAP_ROWS := 40
 
-var player := Vector2(944, 720)
+var player := Vector2(208, 1200)
 var player_hp := 100.0
 var max_hp := 100.0
 var fire_rate := 0.19
@@ -96,6 +96,7 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - dt * 25.0)
 	shake_offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
 	_move_player(dt)
+	_check_throne_entry()
 	if player_sprite != null:
 		player_sprite.position = player
 		player_sprite.flip_h = (get_global_mouse_position().x - player.x) < 0.0
@@ -247,10 +248,7 @@ func _update_wave(dt: float) -> void:
 	elif enemies.is_empty() and not boss_spawned:
 		wave_clock += dt
 		if wave_clock > 1.2:
-			if wave >= 5:
-				_spawn_boss()
-				boss_spawned = true
-			else:
+			if wave < 5:
 				_open_upgrades()
 
 func _start_wave() -> void:
@@ -264,11 +262,21 @@ func _spawn_roach() -> void:
 	var hp := 26.0 + wave * 6.0
 	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": rng.randf_range(72, 112) + wave * 5.0, "radius": rng.randf_range(13, 19), "boss": false, "attack": 0.0, "minion": false})
 
+func _check_throne_entry() -> void:
+	# The throne chamber is the final destination; crossing its threshold starts the boss encounter.
+	if boss_spawned:
+		return
+	var cell := _cell_for(player)
+	if cell.x >= 40 and cell.x <= 58 and cell.y >= 3 and cell.y <= 22:
+		boss_spawned = true
+		_spawn_boss()
+
 func _spawn_boss() -> void:
 	boss_max_hp = 1700.0
 	boss_hp = boss_max_hp
-	enemies.append({"pos": Vector2(1088, 205), "hp": boss_hp, "max_hp": boss_max_hp, "speed": 70.0, "radius": 55.0, "boss": true, "attack": 2.0, "minion": false})
-	_burst(Vector2(1088, 205), Color(0.9, 0.18, 0.06), 65, 230.0)
+	var boss_pos := Vector2(49 * TILE + 16, MAP_ORIGIN.y + 13 * TILE + 16)
+	enemies.append({"pos": boss_pos, "hp": boss_hp, "max_hp": boss_max_hp, "speed": 70.0, "radius": 55.0, "boss": true, "attack": 2.0, "minion": false})
+	_burst(boss_pos, Color(0.9, 0.18, 0.06), 65, 230.0)
 	shake = 24.0
 	_sound(75.0, 0.85, 0.3)
 
@@ -317,7 +325,7 @@ func _choose_upgrade(index: int) -> void:
 	_start_wave()
 
 func _restart() -> void:
-	player = Vector2(944, 720)
+	player = Vector2(208, 1200)
 	if player_sprite != null: player_sprite.position = player
 	player_hp = 100.0
 	max_hp = 100.0
@@ -374,16 +382,37 @@ func _sound(freq: float, duration: float, volume: float) -> void:
 func _make_room() -> void:
 	walkable_cells.clear()
 	room_decor.clear()
-	# A larger 3-by-3 dungeon, joined by broad, readable corridors.
-	for room_y in [2, 15, 28]:
-		for room_x in [2, 22, 42]:
-			_carve_room(room_x, room_y, 16, 10 if room_y != 28 else 9)
-	for corridor_y in [6, 19, 32]:
-		_carve_room(17, corridor_y, 5, 3)
-		_carve_room(37, corridor_y, 5, 3)
-		_carve_room(17, corridor_y + 1, 25, 1)
-	_carve_room(28, 12, 3, 3)
-	_carve_room(28, 25, 3, 3)
+	# Hand-shaped dungeon: a long entry approach, crooked connectors, irregular side chambers,
+	# and a broad throne hall at the far end. Rooms deliberately overlap their corridors.
+	# Long entrance corridor rising from the southern gate.
+	_carve_room(5, 29, 4, 11)
+	_carve_room(6, 24, 3, 7)
+	# First crooked junction and broad, uneven barracks chamber.
+	_carve_room(7, 23, 16, 5)
+	_carve_room(14, 20, 12, 8)
+	_carve_room(18, 22, 12, 7)
+	# Side crypt with a narrow neck.
+	_carve_room(10, 15, 3, 7)
+	_carve_room(8, 13, 9, 5)
+	# Long eastbound gallery, with a dog-leg before the central hall.
+	_carve_room(24, 23, 12, 3)
+	_carve_room(32, 18, 4, 8)
+	_carve_room(30, 15, 13, 4)
+	# Uneven central chamber and a northern side alcove.
+	_carve_room(21, 9, 13, 8)
+	_carve_room(25, 7, 7, 5)
+	_carve_room(34, 11, 12, 4)
+	_carve_room(42, 8, 5, 8)
+	# Final approach: a long, narrow ceremonial corridor.
+	_carve_room(43, 12, 12, 3)
+	_carve_room(52, 10, 4, 8)
+	# Huge throne room with stepped side wings and a wide central floor.
+	_carve_room(40, 3, 18, 20)
+	_carve_room(38, 6, 4, 14)
+	_carve_room(44, 2, 10, 2)
+	# Carve two shallow recesses into the throne hall silhouette for a less boxy footprint.
+	for cell in [Vector2i(40, 3), Vector2i(41, 3), Vector2i(56, 3), Vector2i(57, 3), Vector2i(40, 21), Vector2i(41, 21), Vector2i(56, 21), Vector2i(57, 21)]:
+		walkable_cells.erase(cell)
 	astar.region = Rect2i(0, 0, MAP_COLS, MAP_ROWS)
 	astar.cell_size = Vector2(TILE, TILE)
 	astar.offset = MAP_ORIGIN
@@ -542,6 +571,19 @@ func _draw() -> void:
 func _draw_room() -> void:
 	if room_texture != null:
 		draw_texture(room_texture, Vector2.ZERO)
+	# Throne dais, back wall, banners and paired braziers are static scene decoration.
+	draw_rect(Rect2(40 * TILE, MAP_ORIGIN.y + 5 * TILE, 18 * TILE, 2 * TILE), Color("#33242a"))
+	draw_rect(Rect2(46 * TILE, MAP_ORIGIN.y + 7 * TILE, 7 * TILE, 3 * TILE), Color("#594044"))
+	draw_rect(Rect2(47 * TILE, MAP_ORIGIN.y + 7 * TILE, 5 * TILE, 2 * TILE), Color("#8b654b"))
+	draw_rect(Rect2(48 * TILE, MAP_ORIGIN.y + 6 * TILE, 3 * TILE, 2 * TILE), Color("#b18a57"))
+	draw_rect(Rect2(48 * TILE + 8, MAP_ORIGIN.y + 6 * TILE + 4, 2 * TILE - 16, 2 * TILE - 8), Color("#38252a"))
+	for pillar_x in [42, 55]:
+		for pillar_y in [7, 17]:
+			draw_rect(Rect2(pillar_x * TILE, MAP_ORIGIN.y + pillar_y * TILE, TILE, TILE * 2), Color("#766451"))
+			draw_rect(Rect2(pillar_x * TILE - 4, MAP_ORIGIN.y + pillar_y * TILE, TILE + 8, 7), Color("#b18a57"))
+	for brazier_x in [44, 54]:
+		draw_circle(Vector2(brazier_x * TILE + 16, MAP_ORIGIN.y + 15 * TILE), 13, Color("#b94726"))
+		draw_circle(Vector2(brazier_x * TILE + 16, MAP_ORIGIN.y + 15 * TILE), 6, Color("#ffb34e"))
 	draw_rect(Rect2(0, 0, WORLD.x, 88), Color("#111315"))
 	draw_string(ThemeDB.fallback_font, Vector2(28, 54), "THE ROACH-INFESTED COMPLEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#d6c6ad"))
 	for d in room_decor: draw_circle(d.pos, d.r, Color(0.78, 0.66, 0.49, 0.18))
