@@ -469,6 +469,8 @@ func _enemy_direction(from: Vector2, target: Vector2) -> Vector2:
 	return (target - from).normalized()
 
 func _make_player_sprite() -> void:
+	# Four adjacent 64x64 cells in the atlas are the survivor's animation frames.
+	var atlas: Texture2D = load("res://assets/sprite_atlas.svg")
 	var frames := SpriteFrames.new()
 	frames.add_animation("walk")
 	frames.set_animation_speed("walk", 8.0)
@@ -477,61 +479,21 @@ func _make_player_sprite() -> void:
 	frames.set_animation_speed("idle", 2.0)
 	frames.set_animation_loop("idle", true)
 	for frame_index in range(4):
-		var img := Image.create(40, 48, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		# Long dark hair silhouette and headphones.
-		_paint_sprite(img, 11, 4, 18, 12, Color("#241b1b"))
-		_paint_sprite(img, 8, 9, 5, 17, Color("#342322"))
-		_paint_sprite(img, 27, 9, 5, 17, Color("#342322"))
-		_paint_sprite(img, 8, 8, 5, 8, Color("#9b7650"))
-		_paint_sprite(img, 27, 8, 5, 8, Color("#9b7650"))
-		_paint_sprite(img, 10, 5, 3, 10, Color("#d1a85f"))
-		_paint_sprite(img, 27, 5, 3, 10, Color("#d1a85f"))
-		# Face, nose, eyes and full beard.
-		_paint_sprite(img, 13, 9, 14, 14, Color("#e8b88f"))
-		_paint_sprite(img, 13, 17, 14, 8, Color("#67402f"))
-		_paint_sprite(img, 15, 13, 2, 2, Color("#302321"))
-		_paint_sprite(img, 23, 13, 2, 2, Color("#302321"))
-		_paint_sprite(img, 19, 15, 2, 3, Color("#c58c69"))
-		_paint_sprite(img, 15, 20, 10, 5, Color("#38251f"))
-		_paint_sprite(img, 17, 23, 6, 3, Color("#211a19"))
-		# Teal hoodie, shoulders, cuffs and drawstrings.
-		_paint_sprite(img, 8, 25, 24, 15, Color("#176b78"))
-		_paint_sprite(img, 10, 25, 20, 3, Color("#319aa2"))
-		_paint_sprite(img, 7, 28, 5, 9, Color("#238b96"))
-		_paint_sprite(img, 28, 28, 5, 9, Color("#238b96"))
-		_paint_sprite(img, 15, 27, 2, 8, Color("#d7c7a6"))
-		_paint_sprite(img, 23, 27, 2, 8, Color("#d7c7a6"))
-		_paint_sprite(img, 17, 34, 6, 5, Color("#124c59"))
-		# Jeans and boots animate with a subtle alternating stride.
-		var leg_shift: int = [0, 2, 0, -2][frame_index]
-		_paint_sprite(img, 11, 39, 7, 6 + leg_shift, Color("#303b50"))
-		_paint_sprite(img, 22, 39, 7, 6 - leg_shift, Color("#303b50"))
-		_paint_sprite(img, 9, 44 + leg_shift, 9, 3, Color("#171a20"))
-		_paint_sprite(img, 22, 44 - leg_shift, 9, 3, Color("#171a20"))
-		# Pixel highlights give the sprite a crisp, hand-shaded finish.
-		_paint_sprite(img, 12, 27, 3, 2, Color("#57c1bd"))
-		_paint_sprite(img, 25, 29, 2, 5, Color("#43aeb1"))
-		_paint_sprite(img, 13, 10, 3, 2, Color("#f5d0a6"))
-		_paint_sprite(img, 16, 41, 2, 2, Color("#56647a"))
-		var texture := ImageTexture.create_from_image(img)
-		frames.add_frame("walk", texture)
+		var frame := AtlasTexture.new()
+		frame.atlas = atlas
+		frame.region = Rect2(frame_index * 64, 0, 64, 64)
+		frames.add_frame("walk", frame)
 		if frame_index % 2 == 0:
-			frames.add_frame("idle", texture)
+			frames.add_frame("idle", frame)
 	player_sprite = AnimatedSprite2D.new()
 	player_sprite.name = "AnimatedPlayer"
 	player_sprite.sprite_frames = frames
 	player_sprite.centered = true
-	player_sprite.scale = Vector2(1.25, 1.25)
+	player_sprite.scale = Vector2(0.82, 0.82)
 	player_sprite.position = player
 	player_sprite.z_index = 8
 	add_child(player_sprite)
 	player_sprite.play("idle")
-
-func _paint_sprite(img: Image, x: int, y: int, width: int, height: int, color: Color) -> void:
-	for py in range(maxi(0, y), mini(img.get_height(), y + height)):
-		for px in range(maxi(0, x), mini(img.get_width(), x + width)):
-			img.set_pixel(px, py, color)
 
 func _build_upgrade_buttons() -> void:
 	if upgrade_layer != null: upgrade_layer.queue_free()
@@ -626,44 +588,13 @@ func _draw_player() -> void:
 func _draw_roach(e: Dictionary) -> void:
 	var p: Vector2 = e.pos
 	var r: float = e.radius
-	var boss: bool = e.boss
-	var shell := Color("#a44a20") if boss else Color("#668d35")
-	var shell_light := Color("#e18a43") if boss else Color("#a5c65a")
-	var shell_dark := Color("#51271d") if boss else Color("#344b25")
-	# Ground shadow and six angular legs.
-	draw_circle(p + Vector2(0, r * 0.42), r * 1.12, Color(0, 0, 0, 0.34))
-	for side in [-1, 1]:
-		for leg in range(3):
-			var start := p + Vector2(side * r * 0.38, (leg - 1) * r * 0.35)
-			var elbow := start + Vector2(side * r * 0.72, (leg - 1) * r * 0.5)
-			var tip := elbow + Vector2(side * r * 0.34, (leg - 1) * r * 0.2)
-			draw_line(start, elbow, shell_dark, 3.5 if boss else 2.5)
-			draw_line(elbow, tip, Color("#211b18"), 2.5 if boss else 1.8)
-	# Segmented abdomen, armored thorax and glossy shell.
-	draw_ellipse(p + Vector2(0, r * 0.2), Vector2(r * 0.78, r * 0.86), shell_dark)
-	draw_ellipse(p + Vector2(0, r * 0.05), Vector2(r * 0.69, r * 0.78), shell)
-	draw_arc(p + Vector2(0, r * 0.05), r * 0.65, 0.18, PI - 0.18, 18, shell_light, 2.5)
-	draw_line(p + Vector2(-r * 0.42, r * 0.18), p + Vector2(r * 0.42, r * 0.18), shell_dark, 2.0)
-	draw_line(p + Vector2(-r * 0.34, r * 0.48), p + Vector2(r * 0.34, r * 0.48), shell_dark, 1.6)
-	draw_ellipse(p + Vector2(0, -r * 0.58), Vector2(r * 0.52, r * 0.48), shell_light)
-	draw_ellipse(p + Vector2(0, -r * 0.54), Vector2(r * 0.39, r * 0.38), shell)
-	# Antennae, glowing eyes and mandibles.
-	draw_line(p + Vector2(-r * 0.18, -r * 0.86), p + Vector2(-r * 0.58, -r * 1.48), shell_dark, 2.2)
-	draw_line(p + Vector2(r * 0.18, -r * 0.86), p + Vector2(r * 0.58, -r * 1.48), shell_dark, 2.2)
-	draw_circle(p + Vector2(-r * 0.25, -r * 0.65), 3.5 if not boss else 7.0, Color("#ff5143"))
-	draw_circle(p + Vector2(r * 0.25, -r * 0.65), 3.5 if not boss else 7.0, Color("#ff5143"))
-	draw_line(p + Vector2(-r * 0.2, -r * 0.28), p + Vector2(-r * 0.42, -r * 0.08), Color("#211715"), 2.0)
-	draw_line(p + Vector2(r * 0.2, -r * 0.28), p + Vector2(r * 0.42, -r * 0.08), Color("#211715"), 2.0)
-	if boss:
-		# Crown silhouette and gold spikes make the final encounter unmistakable.
-		var crown := PackedVector2Array([
-			p + Vector2(-r * 0.58, -r * 0.9), p + Vector2(-r * 0.48, -r * 1.55),
-			p + Vector2(-r * 0.12, -r * 1.18), p,
-			p + Vector2(r * 0.12, -r * 1.18), p + Vector2(r * 0.48, -r * 1.55),
-			p + Vector2(r * 0.58, -r * 0.9)
-		])
-		draw_colored_polygon(crown, Color("#e2b34e"))
-		draw_line(p + Vector2(-r * 0.5, -r * 0.94), p + Vector2(r * 0.5, -r * 0.94), Color("#fff0a0"), 3.0)
+	var atlas: Texture2D = load("res://assets/sprite_atlas.svg")
+	# Atlas row 2: common roach, armored roach, crowned Roach King.
+	var atlas_cell := Vector2(128, 64) if e.boss else (Vector2(64, 64) if e.radius > 16.0 else Vector2(0, 64))
+	var draw_size := r * 2.8
+	draw_circle(p + Vector2(0, r * 0.42), r * 1.18, Color(0, 0, 0, 0.34))
+	draw_texture_rect_region(atlas, Rect2(p - Vector2(draw_size, draw_size) * 0.5, Vector2(draw_size, draw_size)), Rect2(atlas_cell, Vector2(64, 64)), Color.WHITE)
+	if e.boss:
 		draw_string(ThemeDB.fallback_font, p + Vector2(-55, -r - 28), "THE ROACH KING", HORIZONTAL_ALIGNMENT_LEFT, 140, 15, Color("#ffcf72"))
 		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124, 7), Color("#301b18"))
 		draw_rect(Rect2(p.x - 62, p.y - r - 12, 124.0 * e.hp / e.max_hp, 7), Color("#ff4d35"))
