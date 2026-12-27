@@ -63,7 +63,7 @@ var crit_chance := 0.04
 
 func _ready() -> void:
 	rng.randomize()
-	sprite_atlas = load("res://assets/player_atlas.svg") as Texture2D
+	sprite_atlas = load("res://assets/player_atlas.png") as Texture2D
 	environment_atlas = load("res://assets/environment_atlas.svg") as Texture2D
 	enemy_atlas = load("res://assets/enemy_atlas.png") as Texture2D
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
