@@ -29,10 +29,6 @@ jobs:
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace/Asmongold-Roach-Apocalypse \
             barichello/godot-ci:4.4.1 \
-            docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            -w /workspace/Asmongold-Roach-Apocalypse \
-            barichello/godot-ci:4.4.1 \
             godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-parse-check.log
           if grep -E "SCRIPT ERROR|ERROR: Failed to load script" /tmp/godot-parse-check.log; then
             echo "Godot reported script errors; refusing to publish a broken build."
