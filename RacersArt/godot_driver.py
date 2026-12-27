@@ -49,6 +49,9 @@ bm = bmesh.new()
 bm.from_mesh(chassis.data)
 for element in [*bm.faces, *bm.edges, *bm.verts]:
     element.select_set(False)
+drop = 0.105
+root = rig.pose.bones['Root']
+root.location -= root.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, drop))
 todo = set(bm.verts)
 while todo:
     stack = [todo.pop()]
@@ -63,7 +66,14 @@ while todo:
                 stack.append(w)
     spoke = min((v.co - rim.location).length for v in island) < .03 and .20 < max(
         (v.co - rim.location).length for v in island) < .26
+    # Lower the cushion and steering assembly with the seated driver.
+    center = sum((v.co for v in island), Vector()) / len(island)
+    hub = (center - rim.location).length < .1 and abs(center.x) < .01
+    column = (center - Vector((0, .46, .71))).length < .01
+    seat = (center - Vector((0, -.205, .50))).length < .01
     for v in island:
+        if hub or column or seat:
+            v.co.z -= drop
         v.select_set(spoke)
 bm.select_flush(True)
 bm.to_mesh(chassis.data)
@@ -78,6 +88,7 @@ chassis.select_set(False)
 rim.select_set(True)
 bpy.context.view_layer.objects.active = rim
 bpy.ops.object.join()
+rim.location.z -= drop
 rim.rotation_mode = 'QUATERNION'
 rest = rim.rotation_quaternion.copy()
 

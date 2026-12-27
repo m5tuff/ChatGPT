@@ -11,6 +11,14 @@ var heading := Vector3.FORWARD
 var speed := 0.0
 var charge := 0.0
 var boost := 0.0
+const HOP := 0.36
+var marks = preload("res://skid_marks.gd").new()
+var launch_start := 0.0
+var spin := 0.0
+var air := 0.0
+var space_down := false
+var drift_side := 0.0
+var slip := 0.0
 var drift := false
 var trial := false
 var elapsed := 0.0
@@ -18,6 +26,7 @@ var state := "menu"
 var timer := 0.0
 var rank := 1
 var rivals := [0.0, 0.0, 0.0]
+var engine = preload("res://kart_audio.gd").new()
 var music := AudioStreamPlayer.new()
 var note := AudioStreamPlayer.new()
 var record := ConfigFile.new()
@@ -25,6 +34,7 @@ var persist_records := true
 var clock := 0.0
 
 func _ready():
+	add_child(marks)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -82,6 +92,7 @@ func _ready():
 		track.add_child(scenery.instantiate())
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	add_child(engine)
 	add_child(music)
 	music.stream = preload("res://music.ogg")
 	music.stream.loop = true
@@ -123,6 +134,8 @@ func place(car:Node3D, meters:float, lane:float, angle:float):
 	car.look_at(car.position+dir.rotated(Vector3.UP,-angle))
 
 func menu():
+	marks.reset()
+	cars[0].motion(0,0,0,0)
 	state = "menu"
 	for car in cars: car.visible = car == cars[0]
 	place(cars[0], 10, 0, 0)
@@ -149,6 +162,12 @@ func start(is_trial:bool):
 	charge = 0
 	boost = 0
 	drift = false
+	marks.reset()
+	launch_start = 0
+	spin = 0
+	air = 0
+	space_down = false
+	slip = 0
 	rivals = [-0.5,-4.5,-5.0]
 	for i in 3: cars[i+1].visible = not trial
 	ui.show_race(trial)
@@ -161,6 +180,7 @@ func _input(event):
 
 func _process(delta):
 	music.stream_paused = not ui.sound
+	engine.active(ui.sound and state == "race")
 	clock += delta
 	if state == "menu":
 		preview()
@@ -186,21 +206,55 @@ func _physics_process(delta):
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
 	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE))
 
+func update_launch(before: float, gas: bool):
+	if before >= 0: return
+	if not gas:
+		launch_start = 0.0
+	elif launch_start == 0.0:
+		launch_start = -before
+	if elapsed < 0: return
+	if launch_start > 2.00001:
+		spin = 0.8
+	elif launch_start > 1.00001:
+		boost = 1.45
+		speed = 19.0
+		beep(1100)
+
+func update_slide(dt: float, steer: float, held: bool):
+	if held and not space_down and air <= 0 and speed > 0.1:
+		air = HOP
+		if ui.sound: engine.bounce(true)
+		drift_side = signf(steer)
+	space_down = held
+	if air > 0:
+		if drift_side == 0: drift_side = signf(steer)
+		air = maxf(0, air - dt)
+		if air == 0 and ui.sound: engine.bounce(false)
+		if air == 0 and held and drift_side != 0 and speed > 0.1:
+			drift = true
+	if drift and (not held or speed <= 0.1):
+		drift = false
+		if charge >= 0.32:
+			boost = maxf(boost, 0.55 + charge * 1.15)
+			beep(1300)
+		charge = 0
+	var target := 0.0
+	if drift:
+		charge = minf(1, charge + dt * 0.93)
+		target = drift_side * (0.39 + 0.25 * steer * drift_side)
+	slip = lerpf(slip, target, 1.0 - exp(-6.0 * dt))
+
 func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 	var before := elapsed
 	elapsed += dt
+	if absf(elapsed) < 0.00001: elapsed = 0.0
+	update_launch(before, gas)
+	engine.drive(dt, speed, gas, elapsed < 0 and gas, boost > 0, absf(slip) if drift else 0.0, elapsed)
 	if floor(before) != floor(elapsed) and before < 0: beep(920 if elapsed>=0 else 460)
 	if elapsed >= 0:
 		boost = maxf(0,boost-dt)
-		var was := drift
-		drift = slide and speed>12 and absf(steer)>0.1
-		if drift:
-			charge = minf(1,charge+dt*0.93)
-		elif was:
-			if charge>=0.32:
-				boost = maxf(boost,0.55+charge*1.15)
-				beep(830)
-			charge = 0
+		spin = maxf(0, spin - dt)
+		update_slide(dt, steer, slide)
 		var goal := 46.0 if boost>0 else (31.0 if gas else 0.0)
 		if brake:
 			# Stop before engaging reverse. Cancel boost so releasing the
@@ -211,7 +265,11 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		var t:float = progress_m/track.length
 		# Steering changes world heading. The spline measures progress and wall clearance only.
 		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < 6.0 else signf(speed) * 1.85) * (1.22 if drift else 1.0)
-		heading = heading.rotated(Vector3.UP, -steer * turn_rate * dt).normalized()
+		var steering := steer
+		if drift and steer * drift_side < 0:
+			# Countersteering opens the arc without switching drift sides.
+			steering = drift_side * 0.18
+		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
 		var next := cars[0].position + heading * speed * dt
 		var length_m:float = track.length
 		var offset:float = track.closest_meters(next)
@@ -233,7 +291,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 				beep(1050)
 	grid(dt,steer)
 	var lap := clampi(1+floori(progress_m/track.length),1,3)
-	var msg := str(ceili(-elapsed)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if boost>0 else ""))
+	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if boost>0 else ""))
 	ui.update_hud(lap,rank,speed*3.6,maxf(0,elapsed),charge,minf(1,boost/1.7),msg)
 	if progress_m>=3*track.length:
 		state = "finish"
@@ -261,5 +319,8 @@ func grid(dt:float,steer:float):
 			place(cars[i+1],rivals[i],lane,0)
 			cars[i+1].animate(ai_speed,0,false,false,dt)
 	if elapsed < 0: place(cars[0],progress_m,lateral,0)
-	cars[0].look_at(cars[0].position + slope_heading().rotated(Vector3.UP,-steer*0.39 if drift else 0.0))
+	cars[0].look_at(cars[0].position + slope_heading().rotated(Vector3.UP,-slip))
+	var rev := clampf((launch_start + elapsed)*1.5 + 0.2, 0, 1) if elapsed < 0 and launch_start > 0 else 0.0
+	cars[0].motion(rev, elapsed, air/HOP, spin/0.8)
 	cars[0].animate(speed,steer,drift,boost>0,dt)
+	marks.trace(cars[0]._wheels, track, drift and spin == 0)

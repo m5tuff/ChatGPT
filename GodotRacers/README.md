@@ -2,7 +2,7 @@
 
 Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
-Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Hold Space while steering above 43 km/h to charge a drift, then release after the meter has filled at least a third. Cross a boost strip for immediate acceleration. Esc returns to the menu.
+Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart visually at GO. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release after the meter has filled at least a third for a boost. Cross a boost strip for immediate acceleration. Esc returns to the menu.
 
 Drive the blue Godot kart against a bird, fox and turtle. The 1.248 km circuit passes the lighthouse, alpine windmills and city skybridge. Best times use a separate record file for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
 
@@ -18,6 +18,7 @@ python RacersArt/island.py
 python RacersArt/landmarks.py
 python RacersArt/karts.py
 python RacersArt/godot_driver.py
+python RacersArt/kart_sfx.py
 python RacersArt/music.py
 ```
 

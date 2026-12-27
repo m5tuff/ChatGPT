@@ -15,6 +15,7 @@ func run():
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
 	check_driver(game)
+	check_moves(game)
 	for i in 1000:
 		var fraction := i / 1000.0
 		var dist:float = game.track.closest_meters(game.track.sample(fraction))
@@ -36,11 +37,12 @@ func run():
 	game.start(true)
 	game.elapsed = 0
 	game.speed = 21
-	for i in 27: game.step(1.0/60,1,true,false,true)
+	for i in 49: game.step(1.0/60,1,true,false,true)
 	assert(game.charge>0.4)
 	game.step(1.0/60,0,true,false,false)
 	assert(game.boost>0 and not game.drift)
 	for pad in game.track.pads:
+		game.speed = 22
 		game.boost = 0
 		game.progress_m = game.track.length*pad-0.1
 		game.place(game.cars[0],game.progress_m,0,0)
@@ -95,3 +97,46 @@ func check_driver(game):
 	for i in 120: game.step(1.0/60, 0, false, false, false)
 	assert(game.speed == 0 and bone_in_kart(kart, rig, "Head").basis.z.z < -0.99)
 	print("Driver checks passed")
+
+func check_moves(game):
+	assert(game.engine.motor.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	assert(game.engine.tires.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	assert(game.engine.motor.stream.loop_end > 0)
+	game.engine.drive(0.5, 0, true, true, false, 0, 0)
+	assert(game.engine.motor.pitch_scale > 2.0)
+	game.engine.drive(0.5, 22, true, false, false, 0.6, 0)
+	assert(game.engine.tires.volume_db > -20)
+	var dt := 1.0 / 60
+	for delay in [30, 60, 85, 130]:
+		game.start(true)
+		var heading: Vector3 = game.heading
+		for i in 180:
+			game.step(dt, 0, i >= delay, false, false)
+		assert((game.boost > 0) == (delay in [60,85]))
+		assert((game.spin > 0) == (delay == 30))
+		for i in 50: game.step(dt, 0, true, false, false)
+		assert(game.heading.is_equal_approx(heading) and game.spin == 0)
+	game.start(true)
+	game.elapsed = 0
+	game.speed = 18
+	game.ui.sound = true
+	for hop in 2:
+		game.step(dt, 0, true, false, true)
+		assert(game.air > 0 and not game.drift)
+		assert(game.engine.suspension.stream == preload("res://hop.wav"))
+		for i in 24: game.step(dt, 0, true, false, false)
+		assert(game.air == 0 and not game.drift)
+		assert(game.engine.suspension.stream == preload("res://land.wav"))
+	game.ui.sound = false
+	for i in 21: game.step(dt, 1, true, false, true)
+	assert(game.air > 0 and not game.drift)
+	game.step(dt, 1, true, false, true)
+	assert(game.drift and game.slip > 0 and game.slip < 0.1)
+	for i in 10: game.step(dt, 1, true, false, true)
+	var wide: float = game.slip
+	for i in 12: game.step(dt, -1, true, false, true)
+	assert(game.drift and game.slip > 0 and game.slip < wide)
+	assert(game.marks.multimesh.visible_instance_count >= 4)
+	game.step(dt, 0, true, false, false)
+	assert(not game.drift and game.boost > 0)
+	print("Launch, hop, skid and countersteer checks passed")

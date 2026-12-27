@@ -12,6 +12,7 @@ const WHITE := Color("f5fcff")
 const AQUA := Color("51fff5")
 const GOLD := Color("ffbc24")
 
+var model: Node3D
 var _head: MeshInstance3D
 var _drive: AnimationPlayer
 var _rig: Skeleton3D
@@ -32,7 +33,7 @@ var _indices := PackedInt32Array()
 
 
 func _ready() -> void:
-	var model: Node3D = MODELS[driver].instantiate()
+	model = MODELS[driver].instantiate()
 	add_child(model)
 	if driver == 0:
 		_rig = model.get_node("Pilot/Skeleton3D")
@@ -134,3 +135,11 @@ func _finish(unshaded := false) -> MeshInstance3D:
 	_colors.clear()
 	_indices.clear()
 	return instance
+
+func motion(rev: float, time: float, hop: float, spin: float):
+	var shake := rev * sin(time * 92.0)
+	var height := 4.0 * hop * (1.0 - hop) * 0.72
+	model.position = Vector3(rev * sin(time * 16.0) * 0.068, height + absf(shake) * 0.024, 0)
+	model.rotation = Vector3(shake * 0.019 + sin(-TAU * hop) * 0.10,
+		-TAU * smoothstep(0, 1, spin), shake * 0.015)
+	_jets.position.y = 0.395 + height
