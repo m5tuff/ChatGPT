@@ -30,6 +30,10 @@ light_color = Color(1, 0.94, 0.84, 1)
 light_energy = 2.45
 shadow_enabled = true
 directional_shadow_max_distance = 36.0
+shadow_bias = 0.025
+shadow_normal_bias = 0.8
+shadow_blur = 1.4
+directional_shadow_blend_splits = true
 
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(2.2, 0.025, 11)

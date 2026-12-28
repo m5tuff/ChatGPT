@@ -65,23 +65,43 @@ func run() -> void:
     q.stage = 3
     q.seated = false
     p.position = q.SCRUM
-    q.interact()
-    if q.seconds != 70:
-        fail("Time request")
+    if q.phones.stream.loop_offset != 22.0 or q.phones.stream.get_length()<216:
+        fail("Opening music or repeat cue")
         return
-    for i in 3:
-        p.position = q.SOURCES[i]
-        q.interact()
+    q.left_down = true
+    q.update_hold("scrum",.7)
+    if q.seconds != 70 or q.sources.size()!=10:
+        fail("Time request or source count")
+        return
+    q.left_down = true
+    q.update_hold("boss",.7)
+    q.left_down = true
+    q.update_hold("buy0",.7)
+    if not q.shopping or q.owned[0] or q.points!=0:
+        fail("Shop affordability")
+        return
+    q.shopping = false
+    for i in 10:
+        p.position = q.sources[i]
+        q.left_down = true
+        q.update_hold("device",2.01)
         if q.cleared != i+1:
-            fail("Source interaction")
+            fail("Source interaction %d" % i)
             return
-        if i<2:
-            p.position = q.BOSS
-            q.interact()
-    if not q.finished or not q.result.begins_with("Silence achieved") or q.kit!=2:
+        if i==2:
+            q.shopping = true
+            for k in [0,0,1,2]:
+                q.left_down = true
+                q.update_hold("buy"+str(k),.72)
+            if q.points != 0 or q.owned.has(false):
+                fail("Equipment purchase or duplicate charge")
+                return
+            q.left_down = true
+            q.update_hold("close",.7)
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=21:
         fail("Silence route")
         return
-    print("Both victories, permits, purchases and overtime checked")
+    print("All ten sources, loop offset, both wins, permits, purchases and overtime checked")
     print("Office checks passed")
     quit()
 

@@ -3,6 +3,7 @@ extends Node3D
 # Batch repeated hardware by profile and finish for the Web renderer.
 var groups_by_finish := {}
 const COLORS := {
+    "paper":"e7e5d7","ochre":"d7953c","coral":"bf5946","sea":"227675","moss":"456847","sage":"9eb58b","oak":"c99460","glazing":"7196ae","brick":"ab8872","coffee":"38211b","note":"ffda68","screen":"79cec1",
     "deck": "50575b", "rail": "363f46", "zinc": "acbac1",
     "band": "677782", "fire": "a84936", "copper": "b47951",
     "diffuser": "fff4d9", "slot": "1d282d", "paint": "faf9f5"
@@ -88,7 +89,6 @@ func lamp(x: float, z: float, height := 3.09) -> void:
 func _ready() -> void:
     var carpet := ShaderMaterial.new()
     carpet.shader = preload("res://carpet.gdshader")
-    carpet.set_shader_parameter("irradiance",preload("res://irradiance.png"))
     var concrete := finish("deck")
     var white := finish("paint")
     for item in $"../Office".get_children():
@@ -117,13 +117,14 @@ func _ready() -> void:
         lamp(14.55,z)
     lamp(-2.2,-11.5,2.61)
     lamp(0.4,18.3)
+    furnish()
     batch()
     # Broad daylight at the glazing complements the shadowed directional sun.
     for p in [Vector2(-4.89,-10.8),Vector2(-4.89,-2.36),Vector2(-4.89,5.3),Vector2(-4.89,11.9),Vector2(-1.83,18.7),Vector2(4.98,-13.65),Vector2(9.9,-13.65),Vector2(15.7,-13.65)]:
         var sky := OmniLight3D.new()
         sky.position = Vector3(p.x,2.39,p.y)
         sky.light_color = Color("e0efff")
-        sky.light_energy = 1.28
+        sky.light_energy = 1.05
         sky.omni_range = 9.0
         sky.omni_attenuation = 0.75
         add_child(sky)
@@ -135,6 +136,87 @@ func _ready() -> void:
         light.spot_angle = 72
         light.spot_range = 6.7
         light.spot_attenuation = 0.6
-        light.light_energy = 0.68
+        light.light_energy = 0.82
         light.light_color = Color("fff0d6")
         add_child(light)
+
+func prop(frame: Transform3D, key: String, local: Vector3, size: Vector3, yaw := 0.0, round_profile := false) -> void:
+    var tag := key + (":tube" if round_profile else ":box")
+    if not groups_by_finish.has(tag):
+        groups_by_finish[tag] = []
+    groups_by_finish[tag].append(frame * Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(size),local))
+
+func furnish() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 7026
+    var colors := ["sea","coral","ochre","rail","sage"]
+    for desk in $"../Office".get_children():
+        if not str(desk.name).begins_with("desk"):
+            continue
+        var f: Transform3D = desk.transform
+        var color: String = colors[rng.randi_range(0,4)]
+        var a := rng.randf_range(-.24,.24)
+        # Keep the front left corner reserved for the sound hunt.
+        prop(f,"rail",Vector3(0,.663,-.135),Vector3(.88,.003,.326))
+        for row in 4:
+            for k in 14:
+                prop(f,"band",Vector3(-.211+.032*k,.697,-.199+row*.035),Vector3(.027,.005,.028))
+        prop(f,"slot",Vector3(-.36,.71,-.157),Vector3(.006,.009,.038))
+        prop(f,"rail",Vector3(0,.526,.353),Vector3(1.47,.089,.129))
+        for j in 3:
+            prop(f,"band",Vector3(.26+j*.025,.344,.376),Vector3(.009,.34,.009))
+        if desk.name == &"desk_020":
+            continue
+        if rng.randf()<.82:
+            var pad := f*Transform3D(Basis(Vector3.UP,a),Vector3(.498,.664,-.203))
+            prop(pad,color,Vector3(0,.013,0),Vector3(.192,.024,.254))
+            prop(pad,"paper",Vector3(0,.027,0),Vector3(.181,.005,.245))
+            prop(pad,"rail",Vector3(-.085,.032,0),Vector3(.007,.005,.24))
+            for line in 7:
+                prop(pad,"band",Vector3(0,.031,.086-line*.019),Vector3(rng.randf_range(.07,.135),.001,.002))
+            prop(pad,"sea",Vector3(.056,.038,-.014),Vector3(.01,.012,.162),-.32)
+        if rng.randf()<.76:
+            prop(f,color,Vector3(-.865,.73,.302),Vector3(.099,.139,.099),0,true)
+            for k in 5:
+                prop(f,colors[k],Vector3(-.899+k*.015,.787,.308+rng.randf_range(-.018,.018)),Vector3(.011,rng.randf_range(.148,.242),.011))
+        if rng.randf()<.56:
+            prop(f,"note",Vector3(-.55,.677,-.295),Vector3(.085,.03,.085),a)
+        if rng.randf()<.6:
+            prop(f,"glazing",Vector3(.86,.78,-.31),Vector3(.069,.233,.069),0,true)
+            prop(f,"rail",Vector3(.86,.915,-.31),Vector3(.043,.043,.043),0,true)
+        for k in 3:
+            prop(f,"rail",Vector3(-.15+k*.04,.82,.39),Vector3(.008,.32,.01))
+        if rng.randf()<.62:
+            prop(f,"band",Vector3(-.29,.975,.354),Vector3(.016,.585,.019))
+            prop(f,"rail",Vector3(-.29,1.31,.27),Vector3(.015,.016,.18))
+            prop(f,"slot",Vector3(-.29,1.31,.179),Vector3(.089,.043,.037))
+    # Acoustic timber slats, notice board and pinned schedules on the south wall.
+    for j in 42:
+        piece("oak",Vector3(3.2+j*.157,2.52,13.821),Vector3(.086,2.79,.065))
+    piece("rail",Vector3(12.05,1.92,13.793),Vector3(3.75,1.67,.08))
+    piece("oak",Vector3(12.05,1.92,13.74),Vector3(3.64,1.56,.04))
+    for j in 10:
+        var xx: float = 10.62+(j%5)*.7
+        var yy: float = 1.59+floori(j/5.0)*.71
+        piece("paper",Vector3(xx,yy,13.708),Vector3(.41,.534,.019))
+        piece(colors[j%5],Vector3(xx,yy+.156,13.69),Vector3(.33,.073,.014))
+        for k in 5:
+            piece("band",Vector3(xx,yy+.062-k*.049,13.69),Vector3(.26,.008,.01))
+        piece("coral",Vector3(xx,yy+.24,13.683),Vector3(.035,.035,.02))
+    for j in 10:
+        var a := TAU*j/10
+        piece("paper",Vector3(-2.2+1.23*cos(a),.8,-11.55+.48*sin(a)),Vector3(.172,.009,.217))
+        piece("sea",Vector3(-2.1+1.23*cos(a),.806,-11.55+.48*sin(a)),Vector3(.012,.012,.166))
+    # Windows face a block of staggered facades below the office skyline.
+    for j in 12:
+        var side := j<6
+        var x := -21.0-rng.randf_range(0,6) if side else -15.0+(j-6)*9.0
+        var z := -20.0+j*9.0 if side else -30.0-rng.randf_range(0,6)
+        var frame := Transform3D(Basis(Vector3.UP,PI/2 if side else 0.0),Vector3(x,0,z))
+        var top := rng.randf_range(1,9)
+        prop(frame,"brick" if j%2==0 else "zinc",Vector3(0,top-12,0),Vector3(8.7,24,7))
+        prop(frame,"rail",Vector3(0,top,0),Vector3(8.85,.29,7.1))
+        prop(frame,"band",Vector3(.7,top+.58,0),Vector3(2.45,1.12,2.1))
+        for floor_id in 7:
+            for col in 5:
+                prop(frame,"glazing",Vector3(-3.23+col*1.6,top-1.6-3.15*floor_id,3.54),Vector3(1.24,1.93,.11))
