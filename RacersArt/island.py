@@ -36,13 +36,22 @@ def bush(x,y,z,r,c):
     ring(x,y+.7*r,z,r,.72*r,c,7,.46*r)
 # Split leaves into cullable cells. The atlas is shared across every species.
 cells={}
+trees=[]
+distant=False
+spray_index=0
 crown=None
 def spray(x,y,z,a,width,length,tilt,tile,roll=0):
     v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
+    global spray_index
+    if distant:
+        spray_index+=1
+        if spray_index%2==0: return
+        width*=1.24
+        length*=1.09
     # Bend the spray at mid-length instead of presenting a flat rectangle.
     # Blend its radial normals with those of the whole crown. Both sides
     # keep the same lighting even where their alpha-cut silhouettes cross.
-    steps=2 if crown and tile not in (5,6,7) else 1
+    steps=2 if not distant and crown and tile not in (5,6,7) else 1
     for row in range(steps+1):
         along=row/steps
         for across in (0,1):
@@ -72,7 +81,12 @@ def spray(x,y,z,a,width,length,tilt,tile,roll=0):
 def bark(x,y,z,sections,tile,n=7):
     """Continuous taper with ridged roots, bent spines and cylindrical UVs."""
     v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
-    n=max(n,12) if n>=7 else 7
+    if distant:
+        if n<5: return
+        n=5 if n>=7 else 3
+        sections=[sections[0],sections[-1]]
+    else:
+        n=max(n,12) if n>=7 else 7
     for j,(dx,h,dz,r) in enumerate(sections):
         for k in range(n+1):
             a=k*tau/n
@@ -121,7 +135,9 @@ roots=[]
 def tree(x,y,z,s,kind):
     global crown
     crown=x,y+5.4*s,z,s
-    roots.append((x,z,5*s))
+    if not distant:
+        trees.append((x,y,z,s,kind))
+        roots.append((x,z,5*s))
     # Preserve the shared layout stream so denser canopies do not move
     # adjacent buildings, shrubs or other trees.
     r=random.Random(int(100*x+7900*z))
@@ -356,15 +372,25 @@ link=leaf.node_tree.links.new
 link(sampler.outputs['Color'],bsdf.inputs['Base Color'])
 link(sampler.outputs['Alpha'],cut.inputs[0])
 link(cut.outputs[0],bsdf.inputs['Alpha'])
-for (x,z),(v,f,u,normals) in cells.items():
-    mesh=bpy.data.meshes.new(f'Canopy_{x}_{z}')
-    mesh.from_pydata(v,[],f)
-    assert len(normals)==len(v)
-    radial=np.array(normals,dtype='f')
-    radial/=np.maximum(1e-6,np.linalg.norm(radial,axis=1,keepdims=True))
-    mesh.polygons.foreach_set('use_smooth',np.ones(len(f),dtype=bool))
-    mesh.normals_split_custom_set_from_vertices(radial.tolist())
-    mesh.materials.append(leaf)
-    mesh.uv_layers.new().data.foreach_set('uv',np.asarray([u[l.vertex_index] for l in mesh.loops],dtype='f').ravel())
-    bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
+# Replay each tree with the same seed. Thin branch cards without changing
+# placement and group them in the same grid as their near counterparts.
+near=cells
+distant=True
+cells={}
+for spec in trees:
+    spray_index=0
+    tree(*spec)
+for prefix,groups in [('Canopy',near),('Distant',cells)]:
+    for (x,z),(v,f,u,normals) in groups.items():
+        if not f: continue
+        mesh=bpy.data.meshes.new(f'{prefix}_{x}_{z}')
+        mesh.from_pydata(v,[],f)
+        assert len(normals)==len(v)
+        radial=np.array(normals,dtype='f')
+        radial/=np.maximum(1e-6,np.linalg.norm(radial,axis=1,keepdims=True))
+        mesh.polygons.foreach_set('use_smooth',np.ones(len(f),dtype=bool))
+        mesh.normals_split_custom_set_from_vertices(radial.tolist())
+        mesh.materials.append(leaf)
+        mesh.uv_layers.new().data.foreach_set('uv',np.asarray([u[l.vertex_index] for l in mesh.loops],dtype='f').ravel())
+        bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
 bpy.ops.export_scene.gltf(filepath=str(root/'island.glb'),export_format='GLB',export_yup=True)

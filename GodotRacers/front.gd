@@ -69,8 +69,9 @@ func _ready():
 	add_child(screen)
 	screen.size = Vector2(1280,720)
 	add_child(music)
-	music.stream = preload("res://music.ogg")
+	music.stream = preload("res://soundtrack/lobby.ogg")
 	music.stream.loop = true
+	music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	music.volume_db = -8
 	if DisplayServer.get_name() != "headless": music.play()
 	splash()
@@ -240,23 +241,22 @@ func launch(trial: bool):
 				load_failed()
 				return
 			assets.append(asset)
-			progress.value = 5 + 75.0*assets.size()/pieces.size()
+			progress.value = 5 + 55.0*assets.size()/pieces.size()
 			await get_tree().process_frame
 		packed_track = load(TRACK)
 		if not packed_track:
 			load_failed()
 			return
-	progress.value = 85
+	progress.value = 65
 	await get_tree().process_frame
 	game = packed_track.instantiate()
 	game.ui.sound = sound
 	game.ui.camera_shake = shake
 	game.return_requested.connect(return_home)
-	music.stop()
 	add_child(game)
-	progress.value = 100
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
+	progress.value = 70
+	await game.prepare_tour(trial,progress)
+	music.stop()
 	screen.hide()
 	page = "playing"
 	game.begin_tour(trial)

@@ -1,0 +1,62 @@
+extends Node
+
+const SONGS := [
+	preload("res://soundtrack/lap1.ogg"),
+	preload("res://soundtrack/lap2.ogg"),
+	preload("res://soundtrack/lap3.ogg")
+]
+const FADE := 0.5
+const LEVEL := 0.38
+var lap := 0
+var decks: Array[AudioStreamPlayer] = []
+var signal_player := AudioStreamPlayer.new()
+var fade_left := 0.0
+
+func _ready():
+	for song in SONGS:
+		var deck := AudioStreamPlayer.new()
+		# Stream long songs on WebGL to avoid decoding all three into RAM.
+		deck.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		song.loop = true
+		deck.stream = song
+		add_child(deck)
+		decks.append(deck)
+	signal_player.volume_db = -6
+	add_child(signal_player)
+
+func reset():
+	for deck in decks: deck.stop()
+	signal_player.stop()
+	fade_left = 0
+	lap = 0
+
+func cue(stream: AudioStream):
+	signal_player.stop()
+	signal_player.stream = stream
+	signal_player.play()
+
+func advance(next: int):
+	if next <= lap: return
+	var incoming := decks[next-1]
+	if lap == 0:
+		incoming.volume_linear = LEVEL
+		incoming.play()
+	else:
+		var previous := decks[lap-1]
+		# Lap three has a 19.03 s phrase where lap two takes 19.20 s.
+		# Match the beat at entry and leave both recordings at native speed.
+		var offset := previous.get_playback_position()
+		if next == 3: offset *= 19.03/19.20
+		incoming.volume_linear = 0
+		incoming.play(fposmod(offset,incoming.stream.get_length()))
+		cue(preload("res://soundtrack/lap_complete.ogg"))
+		fade_left = FADE
+	lap = next
+
+func _process(delta):
+	if fade_left <= 0: return
+	fade_left = maxf(0,fade_left-delta)
+	var angle := (1.0-fade_left/FADE)*PI/2
+	decks[lap-1].volume_linear = LEVEL*sin(angle)
+	decks[lap-2].volume_linear = LEVEL*cos(angle)
+	if fade_left == 0: decks[lap-2].stop()

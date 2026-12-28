@@ -42,7 +42,6 @@ func update_launch(game, before: float, gas: bool):
 	elif launch_start > 1.00001:
 		boost = 1.45
 		speed = 19.0
-		if human: game.beep(1100)
 
 func update_slide(game, dt: float, held: bool):
 	if held and not space_down and air <= 0 and speed > 0.1:

@@ -17,7 +17,7 @@ verts,faces,tints=[],[],[]
 for name in ['mountain','landmarks','boulevard','island','road/circuit']:
     bpy.ops.import_scene.gltf(filepath=str(root/(name+'.glb')))
     for ob in list(bpy.context.scene.objects):
-        if ob.type!='MESH' or ob.name in ['Tarmac','mint','light','cream','Spruce','Ivy']:continue
+        if ob.type!='MESH' or ob.name.startswith('Distant_') or ob.name in ['Tarmac','mint','light','cream','Spruce','Ivy']:continue
         crown=ob.name.startswith('Canopy')
         tint=(.26,.43,.12,.48) if crown else (.13,.10,.08,1.) if name=='mountain' else (.52,.40,.30,1.)
         mesh=ob.data

@@ -1,13 +1,14 @@
 extends Node
 const TITLES := ["Beacon Island", "Pinecrest Mills", "Bay Walk", "Sunberry Grid"]
 const REGIONS := [0, 1, 2, 0]
-const SECONDS := 3.0
+const SECONDS := 3.75
 var cue := AudioStreamPlayer.new()
 var beds: Array[AudioStreamPlayer] = []
 var time := 0.0
 
 func _ready():
-	cue.stream = preload("res://overture.ogg")
+	cue.stream = preload("res://soundtrack/tour.ogg")
+	cue.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	cue.volume_db = -9
 	add_child(cue)
 	for sample in [preload("res://shore.ogg"), preload("res://grove.ogg"), preload("res://avenue.ogg")]:

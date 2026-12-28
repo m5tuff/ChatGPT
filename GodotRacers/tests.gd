@@ -46,14 +46,27 @@ func run():
 		assert(group.material_override is ShaderMaterial)
 		assert(group.material_override.shader == preload("res://canopy.gdshader"))
 		assert(group.material_override.get_shader_parameter("boughs") is Texture2D)
-	assert(game.music.stream.loop and game.music.stream.get_length() > 60)
+	assert(game.score.decks.size() == 3)
+	for deck in game.score.decks: assert(deck.stream.loop and deck.stream.get_length() > 180)
+	assert(game.scenery.blockers.size() > 40)
+	var wall = preload("res://scenery.gd")
+	assert(wall.blocked(AABB(Vector3(-0.2,-0.2,-4),Vector3.ONE*0.4),Transform3D.IDENTITY,Vector3(0,0,3)))
+	assert(not wall.blocked(AABB(Vector3(-2,-2,-4),Vector3.ONE*4),Transform3D.IDENTITY,Vector3(0,0,3)))
+	for far_tree in game.track.find_children("Distant_*","MeshInstance3D",true,false):
+		assert(far_tree.visibility_range_begin > 0 and far_tree.material_override != null)
 	for driver in 4:
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
 	game.begin_tour(false)
 	for shot in 4:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
-		game._process(3.0)
+		game._process(3.75)
+	assert(game.state == "driver")
+	game._process(5)
+	var settled: Vector3 = game.cam.position
+	game._process(1.99)
+	assert(game.state == "driver" and game.cam.position.is_equal_approx(settled))
+	game._process(0.01)
 	assert(game.state == "race" and game.elapsed == -3)
 	var minimap = game.ui.minimap
 	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
@@ -74,7 +87,14 @@ func run():
 	game.step(1.0/60,0,true,false,false)
 	assert(game.racers[3].speed > 0)
 	game.ui.sound = false
-	print("Tour and rival launch checks passed")
+	assert(game.score.lap == 1)
+	for next in [2,3]:
+		game.score.advance(next)
+		game.score._process(0.25)
+		assert(is_equal_approx(game.score.decks[next-1].volume_linear,game.score.decks[next-2].volume_linear))
+		game.score._process(0.25)
+		assert(not game.score.decks[next-2].playing)
+	print("Tour, score and rival launch checks passed")
 	check_driver(game)
 	check_moves(game)
 	for i in 1000:

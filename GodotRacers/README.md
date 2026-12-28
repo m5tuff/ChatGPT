@@ -6,7 +6,7 @@ Press Enter or click to open the 2D menu. Race and Time Trial load the track in 
 
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart in place for half a second at GO. Rivals use the same controls and launch rules, with independent throttle timing. Press Space to skip the opening track tour. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release after the meter has filled at least a third for a boost. Cross a boost strip for immediate acceleration. Esc returns to the menu.
 
-Drive the blue Godot kart against a bird, fox and turtle. The 1.344 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel and city skybridge. Best times use a separate record key for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
+Drive the blue Godot kart against a bird, fox and turtle. The 1.344 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel and city skybridge. Best times use a separate record key for the new route. Options controls sound and camera shake. Lobby Lagoon continues through loading while the game renders the grid, driver and both ends of all four camera pans. Race Carts Ready plays for the 15-second tour. Start Race plays at its original speed during the five-second orbit, followed by a two-second hold before the countdown. Chromatic Crescendo starts at GO and crossfades over half a second on each lap change. Space skips the tour or orbit.
 
 The white minimap follows the circuit with a gold rim around your driver. Nearby rivals fan out at the start. Time Trial shows only your kart.
 
@@ -31,7 +31,7 @@ python RacersArt/road_light.py
 python RacersArt/karts.py
 python RacersArt/godot_driver.py
 python RacersArt/kart_sfx.py
-python RacersArt/music.py
+python RacersArt/score.py /path/to/original-mp3s
 ```
 
 The Godot driver has a separate Blender source in `RacersArt/Godot.blend`. The driver script exports only `gear.glb`, with a one-second steering clip sampled by steering input. The other three GLBs are built by `karts.py`.

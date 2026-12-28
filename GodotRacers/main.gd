@@ -21,7 +21,8 @@ var state := "menu"
 var timer := 0.0
 var rank := 1
 var engine = preload("res://kart_audio.gd").new()
-var music := AudioStreamPlayer.new()
+var scenery := preload("res://scenery.gd").new()
+var score := preload("res://race_score.gd").new()
 var tones := {}
 var note := AudioStreamPlayer.new()
 var record := ConfigFile.new()
@@ -150,12 +151,9 @@ func _ready():
 			spruce.set_shader_parameter("boughs", preload("res://mountain_Spruce.png"))
 			spruce.set_shader_parameter("has_bark", false)
 			mesh.material_override = spruce
+	scenery.configure(track)
 	add_child(engine)
-	add_child(music)
-	music.stream = preload("res://music.ogg")
-	music.stream.loop = true
-	music.volume_db = -8
-	if ui.sound and DisplayServer.get_name() != "headless": music.play()
+	add_child(score)
 	for i in 4:
 		var car = Kart.new()
 		car.driver = i
@@ -163,16 +161,14 @@ func _ready():
 		cars.append(car)
 	add_child(cam)
 	add_child(note)
-	for hz in [460, 920, 1050, 1100, 1300]:
+	for hz in [1050, 1300]:
 		tones[hz] = make_tone(hz)
 	add_child(ui)
 	add_child(tour)
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
-	tour.shot(cam,track,ui)
-	if OS.has_feature("web"):
-		warm_effects()
+
 
 func beep(hz:int):
 	if not ui.sound: return
@@ -226,32 +222,64 @@ func end_tour():
 	tour.cue.stop()
 	ui.tour_bar.hide()
 	leaves.visible = true
-	music.stream_paused = not ui.sound
+
+# Draw the starting grid and both ends of each pan behind the loading
+# canvas. Loading a PackedScene alone does not compile WebGL shaders.
+func prepare_tour(is_trial: bool, progress: ProgressBar):
+	start(is_trial, true)
+	state = "loading"
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.fov = 62
+	chase(1.0)
+	if DisplayServer.get_name() != "headless":
+		await warm_effects()
+		driver_view(0.0)
+		await RenderingServer.frame_post_draw
+	leaves.hide()
+	ui.tour_bar.show()
+	var count: int = tour.TITLES.size()
+	# Visit shots in reverse order so the final frame is the opening view.
+	for i in range(count-1,-1,-1):
+		for fraction in [0.999,0.0]:
+			tour.time = (i+fraction)*tour.SECONDS
+			tour.shot(cam,track,ui)
+			progress.value += 30.0/(count*2)
+			if DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
 
 func begin_tour(is_trial: bool):
-	start(is_trial, true)
+	if state != "loading": start(is_trial, true)
 	state = "intro"
 	tour.time = 0
 	ui.results.hide()
 	ui.hud.hide()
 	ui.tour_bar.show()
 	leaves.visible = false
-	music.stream_paused = true
 	if ui.sound: tour.cue.play()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	tour.shot(cam,track,ui)
 
+func driver_view(t: float):
+	var blend := smoothstep(0.0,1.0,t)
+	var dir := slope_heading()
+	var pos := cars[0].position
+	var angle := lerpf(-PI*0.77,0.0,blend)
+	cam.fov = lerpf(43,62,blend)
+	cam.position = pos-dir.rotated(Vector3.UP,angle)*lerpf(4.35,6.5,blend)+Vector3.UP*(lerpf(1.7,3.25,blend)+sin(blend*PI)*0.85)
+	cam.look_at(pos+Vector3.UP*0.95+dir*3.3*blend*blend)
+
 func countdown():
 	end_tour()
+	if ui.sound: score.cue(preload("res://soundtrack/countdown.wav"))
 	state = "race"
 	ui.show_race(trial)
-	beep(460)
 	cam.fov = 62
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	chase(1.0)
 	cam.reset_physics_interpolation()
 
 func menu():
+	score.reset()
 	end_tour()
 	state = "menu"
 	ui.results.hide()
@@ -259,6 +287,7 @@ func menu():
 	return_requested.emit()
 
 func start(is_trial:bool, touring := false):
+	score.reset()
 	trial = is_trial
 	state = "race"
 	elapsed = -3.0
@@ -274,21 +303,37 @@ func start(is_trial:bool, touring := false):
 	if not touring: countdown()
 
 func _input(event):
-	if state == "intro" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+	if state == "loading": return
+	if state in ["intro","driver"] and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		score.reset()
 		countdown()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and state != "menu": menu()
 
 func _process(delta):
-	music.stream_paused = not ui.sound or state == "intro"
+	_update_view(delta)
+	if scenery.web: scenery.cull(cam.get_global_transform_interpolated().origin)
+
+func _update_view(delta):
+	if state == "loading": return
 	tour.mix_region(delta, player.progress_m/track.length if player else 0.0, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
-		if tour.time >= tour.SECONDS * 4:
-			countdown()
+		if tour.time >= tour.SECONDS * tour.TITLES.size():
+			tour.cue.stop()
+			ui.tour_bar.hide()
+			state = "driver"
+			tour.time = 0.0
+			driver_view(0)
+			if ui.sound: score.cue(preload("res://soundtrack/grid.ogg"))
 		else:
 			tour.shot(cam,track,ui)
+		return
+	if state == "driver":
+		tour.time += delta
+		driver_view(minf(1.0,tour.time/5.0))
+		if tour.time >= 7.0: countdown()
 		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
@@ -322,12 +367,12 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 	if absf(elapsed) < 0.00001: elapsed = 0.0
 	player.drive(self,before,dt,steer,gas,brake,slide)
 	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
-	if floor(before) != floor(elapsed) and before < 0: beep(920 if elapsed>=0 else 460)
 	if not trial:
 		for i in 3: pilots[i].drive(self,i,before,dt)
 		separate_karts()
 	grid(dt,steer)
 	var lap := clampi(1+floori(player.progress_m/track.length),1,3)
+	if ui.sound and elapsed >= 0 and lap > score.lap: score.advance(lap)
 	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else "")
 	ui.update_hud(lap,rank,player.speed*3.6,maxf(0,elapsed),player.charge,minf(1,player.boost/1.7),msg)
 	if player.progress_m>=3*track.length:
