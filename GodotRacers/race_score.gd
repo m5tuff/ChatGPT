@@ -6,7 +6,7 @@ const SONGS := [
 	preload("res://soundtrack/lap3.ogg")
 ]
 const FADE := 0.5
-const LEVEL := 0.38
+const LEVEL := 0.45
 var lap := 0
 var decks: Array[AudioStreamPlayer] = []
 var signal_player := AudioStreamPlayer.new()
@@ -21,7 +21,7 @@ func _ready():
 		deck.stream = song
 		add_child(deck)
 		decks.append(deck)
-	signal_player.volume_db = -6
+	signal_player.volume_db = -4.5
 	add_child(signal_player)
 
 func reset():

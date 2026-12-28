@@ -1,0 +1,292 @@
+"""Generate Sunset Drive, the Deco waterfront and amusement pier with Blender 5.3."""
+from math import sin,cos,tau,pi
+from pathlib import Path
+import json, random, tempfile
+import bpy
+import numpy as np
+from PIL import Image,ImageDraw,ImageFont
+
+root=Path(__file__).resolve().parents[1]/'GodotRacers'
+P=np.array(json.loads((root/'road/path.json').read_text()))
+up=np.array([0.,1.,0.])
+F=np.roll(P,-1,0)-np.roll(P,1,0)
+F[:,1]=0
+F/=np.linalg.norm(F,axis=1)[:,None]
+R=np.cross(F,up)
+rng=random.Random(1412)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+# One atlas shared by all district blocks. Keep a gutter around each sprite.
+palette=dict(white='fff9ed',cream='ffe5a8',lemon='ffc226',honey='e49841',coral='ff505b',
+             mint='29d9bf',ocean='138dc1',blue='3257be',plum='9045b2',rose='ed4381',
+             slate='294766',ink='16233e',wood='ad674a',cedar='804036',fern='25834c',
+             spring='6dbf4a',lime='a6d649',stone='e5e0d6',sand='ffda91',foam='c5fff9',
+             reef='10b6bc',aqua='57e1d5',sea='129eba',sky='95ddf1',blush='ffafa0',
+             melon='ff9770',lilac='c3b9fb',seafoam='99ead1',sun='ffcf65',peach='ffd3b4')
+paints=['coral','ocean','mint','plum','rose','blue','lemon']
+shops=['GELATO','SPLASH','MOJITO','MARINA','ALOHA','ARCADE','SUNSET','HOTEL']
+sheet=Image.new('RGB',(2048,1024))
+draw=ImageDraw.Draw(sheet)
+regions={}
+for j,(name,hexcode) in enumerate(palette.items()):
+    x=j*64
+    draw.rectangle((x,0,x+63,63),'#'+hexcode)
+    regions[name]=(x+14,14,36,36)
+for j,name in enumerate(shops):
+    x,y=j%4*512,64+j//4*128
+    draw.rectangle((x,y,x+511,y+127),'#'+palette[paints[j%7]])
+    draw.rounded_rectangle((x+10,y+9,x+502,y+119),20,outline='#fffbe9',width=4)
+    font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',79)
+    draw.text((x+256,y+64),name,font=font,fill='#fffbe9',anchor='mm')
+    regions[name]=(x+3,y+3,506,122)
+for j in range(4):
+    x=j*512
+    # Long strips of shaded glazing with blinds, ribs and glints.
+    regions[j]=(x+3,323,506,330)
+    for k in range(6):
+        for row in range(4):
+            a,b=x+k*85,320+84*row
+            draw.rectangle((a,b,a+86,b+84),'#2f4961')
+            base=[(35,119,150),(27,80,124),(37,123,136),(56,73,125)][j]
+            for t in range(76):
+                draw.line((a+3,b+t+3,a+81,b+t+3),tuple(v+int(.63*t) for v in base))
+            draw.polygon([(a+4,b+5),(a+29,b+5),(a+80,b+56),(a+80,b+77),(a+76,b+77)],fill='#80bacb')
+            draw.line((a+43,b,a+43,b+84),'#335876',width=4)
+            if (k+2*row+j)%4==0:
+                for t in range(4,37,5):
+                    draw.line((a+4,b+t,a+80,b+t),'#ddebea',width=4)
+            if (k+row+j)%5==0: draw.line((a+8,b+9,a+34,b+9),'#ffdf95',5)
+            draw.rectangle((a,b+80,a+86,b+84),'#f4e3d2')
+# Sand, paving and rippled shallows.
+for n,name in enumerate(['sand','stone','reef','sea']):
+    x=n*512
+    draw.rectangle((x,660,x+511,1023),'#'+palette[name])
+    regions[name]=(x+3,663,506,358)
+    if name=='stone':
+        for a in range(0,512,64): draw.line((x+a,660,x+a,1023),'#bfb9ab',2)
+        for a in range(660,1023,60): draw.line((x,a,x+511,a),'#bfb9ab',2)
+    elif name=='sand':
+        for _ in range(11000):
+            a,b=rng.randrange(510),rng.randrange(660,1022)
+            draw.rectangle((x+a,b,x+a+1,b+1),rng.choice(['#f8cb7d','#ffe8b6']))
+    else:
+        for _ in range(310):
+            a,b=rng.randrange(451),rng.randrange(660,1022)
+            draw.line((x+a,b,x+a+rng.randrange(5,60),b),rng.choice(['#61d6d1','#96efe0','#188fac']),2)
+
+tmp=tempfile.TemporaryDirectory()
+atlas=Path(tmp.name)/'boardwalk.png'
+sheet.save(atlas)
+mat=bpy.data.materials.new('Sunset')
+mat.use_nodes=True
+nodes=mat.node_tree.nodes
+tex=nodes.new('ShaderNodeTexImage')
+tex.image=bpy.data.images.load(str(atlas))
+shader=nodes.get('Principled BSDF')
+shader.inputs['Roughness'].default_value=.65
+mat.node_tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
+verts,faces,uv=[],[],[]
+boxes=[]
+def face(c,points,flip=False):
+    x,y,w,h=regions[c]
+    n=len(verts)
+    idx=tuple(range(n,n+len(points)))
+    faces.append(idx[::-1] if flip else idx)
+    for (a,b,d),(u,v) in zip(points,[(0,1),(1,1),(1,0),(0,0)]):
+        verts.append((a,-d,b))
+        uv.append(((x+w*u)/2048,1-(y+h*v)/1024))
+def save(name):
+    if not verts: return
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.materials.append(mat)
+    mesh.uv_layers.new().data.foreach_set('uv',np.asarray(uv,dtype='f').ravel())
+    bpy.context.collection.objects.link(bpy.data.objects.new(name,mesh))
+    verts.clear()
+    faces.clear()
+    uv.clear()
+def frame(p,front):
+    global O,X,Z
+    O=p
+    Z=front
+    X=np.cross(up,Z)
+def pt(x,y,z):
+    return O+X*x+up*y+Z*z
+def panel(c,x,y,z,w,h):
+    face(c,[pt(x+a*w,y+b*h,z) for a,b in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]])
+def box(c,x,y,z,w,h,d):
+    p=pt(x,y,z)
+    q=[p+X*i*w*.5+up*j*h*.5+Z*k*d*.5 for k in [1,-1] for j in [-1,1] for i in [-1,1]]
+    for ids in [(0,1,3,2),(5,4,6,7),(4,0,2,6),(1,5,7,3),(2,3,7,6),(4,5,1,0)]:
+        face(c,[q[k] for k in ids])
+def beam(c,start,end,r,s=None,n=6):
+    axis=end-start
+    axis/=np.linalg.norm(axis)
+    a=np.cross(axis,up if abs(axis[1])<.9 else X)
+    a/=np.linalg.norm(a)
+    b=np.cross(axis,a)
+    ring=[a*cos(t*tau/n)+b*sin(t*tau/n) for t in range(n+1)]
+    for p,q in zip(ring,ring[1:]):
+        face(c,[start+p*r,start+q*r,end+q*(s or r),end+p*(s or r)])
+def hotel(name,w,floors,style):
+    color=paints[shops.index(name)%7]
+    plaster=rng.choice(['blush','peach','seafoam','lilac','sun','white'])
+    h=5+3.45*floors
+    d=13
+    box(plaster,0,h/2-2,-d/2,w,h+4,d)
+    boxes.append([pt(0,h/2-2,-d/2).round(3).tolist(),Z.round(5).tolist(),[w-.6,h+3,d-.6]])
+    panel(1,0,1.9,.05,w-.65,3.8)
+    for side in (-1,1):
+        box('white',side*w*.43,2,.29,.45,4,.65)
+        # Recessed windows continue around both side walls.
+        face(style,[pt(side*(w*.5+.03),y,z) for y,z in [(4,-.6),(4,-d+.6),(h-.4,-d+.6),(h-.4,-.6)]],side<0)
+    box('white',0,4,.4,w+.7,.35,2.4)
+    box(color,0,4.35,.97,w+.72,.37,1.3)
+    panel(name,0,4.65,1.65,min(7.5,w*.8),1.81)
+    for f in range(0,floors,3):
+        high=min(floors-f,3)*3.45
+        panel(style,0,5+f*3.45+high*.5,.1,w-1.6,high-.6)
+    if style in (0,2):
+        for f in range(floors+1):
+            box('white',0,5+3.45*f,.46,w+.1,.33,1.41)
+            if f<floors:
+                box(color if f%2 else 'sky',0,5.57+3.45*f,1.05,w-.65,.77,.13)
+    else:
+        for a in range(5): box('white',w*(a-2)*.23,h*.5+2.6,.45,.43,h-4,.96)
+    box('white',0,h,-d/2,w+.9,.5,d+1)
+    if style==2:
+        for i in range(3): box(color if i%2 else 'cream',0,h+.5+i*.67,-d/2,w-i*2,.7,d-.4*i)
+        box('lemon',0,h+2.4,-d*.5,.32,5,.32)
+    elif style==1:
+        box(plaster,0,h+2,-d/2,w*.68,4,d*.66)
+        box(color,0,h+4,-d/2,w*.71,.35,d*.7)
+    else:
+        box('fern',0,h+.57,-d*.5,w*.89,.64,d*.75)
+        box('white',-w*.31,h*.5+3,.89,1.65,h-1,1.17)
+        box(color,-w*.31,h*.5+3,1.55,.56,h-2,.09)
+def parasol(i,d):
+    frame(P[i]+R[i]*d-up*(.34+.055*(d-15)), -R[i])
+    paint=rng.choice(paints)
+    r=rng.uniform(1.7,2.4)
+    h=rng.uniform(2.2,2.7)
+    beam('cream',pt(0,-.45,0),pt(0,h,0),.065,n=4)
+    for n in range(10):
+        a,b=[j*tau/10 for j in (n,n+1)]
+        p,q=[pt(r*cos(t),h-.71,r*sin(t)) for t in (a,b)]
+        c=paint if n%2 else 'white'
+        face(c,[pt(0,h,0),q,p])
+        face(c,[p,q,(p+q)*.5-up*.23])
+    for s in (-1,1):
+        box('white',s*.81,.38,0,1,.13,2.28)
+        box(paint,s*.81,.46,0,.8,.04,2.1)
+def station():
+    for a in [-1,1]:
+        for b in [-1,1]: box('white',1.45*a,.69,1.45*b,.21,3.9,.21)
+    box('coral',0,2.64,0,4.8,.32,4.8)
+    box('white',0,3.41,0,3.7,1.23,3.7)
+    box('ocean',0,4.42,0,3.7,.98,3.7)
+    box('coral',0,5,0,4.66,.25,4.66)
+    box('coral',0,3.41,1.91,.26,.91,.06)
+    box('coral',0,3.41,1.91,.91,.26,.06)
+    box('white',0,6,0,.09,2.3,.09)
+    box('lemon',.82,6.6,0,1.6,.89,.06)
+def edge(i,s,d,h):
+    return P[i]+R[i]*s*d+up*h
+def ground(i,s):
+    beach=s==1 and i>=1350
+    profile=[(9.34,.04,'stone'),(14,.04,'stone')]
+    if beach:
+        profile+=[(15.1,.035,'sand'),(24,-.58,'sand'),(32,-2,'foam'),(33.1,-2.14,'reef'),(41,-2.65,'sea'),(52,-2.84,'sea')]
+    else:
+        profile+=[(20,.04,'stone'),(32,-.62,'fern'),(39,-7,'fern')]
+    for (a,y,c),(b,h,_) in zip(profile,profile[1:]):
+        face(c,[edge(k,s,d,t) for k,d,t in [(i,a,y),(i,b,h),(i+1,b,h),(i+1,a,y)]],s<0)
+    if i==1350 and s==1:
+        face('sand',[edge(i,s,d,t) for d,t in [(14,.04),(32,-.62),(32,-3),(14,-3)]])
+def yacht(i,d):
+    p=P[i]+R[i]*d
+    p[1]=-3
+    frame(p,-R[i])
+    a=rng.choice(paints)
+    box(a,0,.64,0,11,1.65,3.85)
+    box('white',0,1.54,0,11.38,.33,4.06)
+    box('cream',0,8,0,.18,14,.18)
+    for sign in (-1,1):
+        peak=pt(0,15,0)
+        left=pt(0,2.05,0)
+        right=pt(sign*5.2,2.05,0)
+        for t,u,c in [(0,.2,'white'),(.2,.33,a),(.33,.38,'white'),(.38,.47,a),(.47,.99,'cream')]:
+            face(c,[p*(1-r)+peak*r for p,r in [(left,t),(right,t),(right,u),(left,u)]])
+    box(a,1,14.55,0,2,.8,.12)
+def pier(i):
+    # A cantilevered boardwalk and a sixteen-car observation wheel.
+    frame(P[i]+R[i]*38, F[i]*-.8-R[i]*.6)
+    box('wood',0,0,0,34,.76,14)
+    for x in range(-16,17,4):
+        for z in (-6,6):
+            box('cedar',x,-2,z,.49,5,.49)
+            box('white',x,.92,z,.23,1.57,.23)
+    for z in (-6,6): box('white',0,1.61,z,34,.18,.18)
+    center=pt(0,18,0)
+    for s in (-1,1):
+        for x in (-8,8):
+            beam('ocean',pt(x,0,4.6*s),pt(0,18,s),.76,.38,n=8)
+        prev=None
+        for j in range(33):
+            a=j*tau/32
+            curr=pt(14*cos(a),18+14*sin(a),s)
+            if prev is not None: beam('white',prev,curr,.29,n=5)
+            if j%2==1:
+                beam('cream',center,curr,.12,n=4)
+                if s==1:
+                    x=14*cos(a)
+                    y=18+14*sin(a)
+                    c=paints[(j//2)%7]
+                    box(c,x,y-1.42,0,2.39,1.26,2.81)
+                    box('sky',x,y-.45,0,2.28,.97,2.56)
+                    box(c,x,y+.09,0,2.61,.3,2.84)
+            prev=curr
+        box('lemon',0,18,s*1.35,3.6,3.6,1.1)
+        box('coral',0,18,s*1.94,1.9,1.9,.14)
+    save('Pier')
+
+assert len(P)==1800
+for start in range(960,1750,60):
+    end=min(start+60,1750)
+    for s in (-1,1):
+        for i in range(start,end):
+            ground(i,s)
+            # Facades follow the local tangent. Scale to fit on inside bends.
+            if i%20==10 and not (s==1 and i>=1350):
+                p=P[i]+R[i]*s*18
+                span=np.linalg.norm(P[i+10]+R[i+10]*s*28-P[i-10]-R[i-10]*s*28)
+                w=min(20,span*.86)
+                if w>8 and min(np.linalg.norm(P[:,[0,2]]-(p+R[i]*s*9)[[0,2]],axis=1))>23:
+                    frame(p,-R[i]*s)
+                    hotel(shops[(i//20+3*s)%8],w,rng.choice([2,3,4,6,8]),rng.randrange(4))
+            if i%14==(2 if s>0 else 8):
+                # Palms now share island.py canopy batches. Preserve facade seeds.
+                for _ in range(12): rng.random()
+    save('Sunset '+str(start))
+    for i in range(start,end):
+        for s in [-1,1]:
+            if i%18==6:
+                frame(P[i]+R[i]*s*10.6,-R[i]*s)
+                box('slate',0,2.7,0,.16,5.5,.16)
+                box('slate',0,5.5,.65,.31,.2,1.69)
+                box('cream',0,5.38,1.14,.32,.13,.86)
+                box('lemon',0,1.05,0,.2,.29,.2)
+                box(paints[(i//18)%7],.78,3.43,0,1.28,1.83,.07)
+                box('white',.78,2.8,0,1.31,.16,.08)
+        if i>=1350:
+            if i%43==9:
+                frame(P[i]+R[i]*20,-R[i])
+                station()
+            elif i%43 not in range(4,15) and i%7==1:
+                parasol(i,rng.uniform(18,23))
+    save('Promenade '+str(start))
+for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(61,95))
+save('Regatta Sunset')
+pier(1574)
+(root/'road/coast_boxes.json').write_text(json.dumps(boxes))
+print(len(boxes),'buildings',sum(len(o.data.polygons) for o in bpy.context.scene.objects),'polygons')
+bpy.ops.export_scene.gltf(filepath=str(root/'coast.glb'),export_format='GLB',export_yup=True)

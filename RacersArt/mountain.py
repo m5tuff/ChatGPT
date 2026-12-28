@@ -8,6 +8,7 @@ from PIL import Image,ImageDraw
 
 root=Path(__file__).resolve().parents[1]/'GodotRacers'
 P=np.array(json.loads((root/'road/path.json').read_text()))
+widths=np.array(json.loads((root/'road/widths.json').read_text()))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng=np.random.default_rng(128)
 tmp=tempfile.TemporaryDirectory()
@@ -79,6 +80,7 @@ F[:,1]=0
 F/=np.linalg.norm(F,axis=1)[:,None]
 R=np.cross(F,up)
 def at(i,x,y,d=0):
+    x += np.sign(x)*(widths[i]-7)
     return P[i]+R[i]*x+up*y+F[i]*d
 
 first,last=443,505

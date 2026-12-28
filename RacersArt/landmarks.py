@@ -7,6 +7,7 @@ import numpy as np
 
 out = Path(__file__).resolve().parents[1] / "GodotRacers"
 path = np.array(json.loads((out / 'road/path.json').read_text()))
+widths=np.array(json.loads((out/'road/widths.json').read_text()))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 colors = dict(red='ee4038', scarlet='bd3030', cream='fff1cc', white='fffdf0',
               wood='924632', beam='522d34', iron='263956', glass='2092bb',
@@ -191,15 +192,16 @@ def local(i):
     frame(path[i],atan2(dx,dz))
 
 local(320)
+support=11.7+widths[320]-7
 def rise(x):
     return 8.6-.015*x*x
 for s in (-1,1):
     for j in range(13):
         for k in range(3):
-            box(s*11.7, j*.69-2, (k-1)*1.6, 3.28, .67, 1.58, rng.choice(['stone','rock','sand']))
-    box(s*11.7,6.1,0,3.8,.56,5.15,'cream')
+            box(s*support, j*.69-2, (k-1)*1.6, 3.28, .67, 1.58, rng.choice(['stone','rock','sand']))
+    box(s*support,6.1,0,3.8,.56,5.15,'cream')
     for z in (-1.88,1.88):
-        beam((s*11.7,5.9,z),(s*6.9,7.89,z),.51,'beam')
+        beam((s*support,5.9,z),(s*6.9,7.89,z),.51,'beam')
 for j in range(-27,27):
     x = j*.6
     beam((x,rise(x),0),(x+.58,rise(x+.58),0),.29,'wood' if j%3 else 'sand',4)
@@ -224,7 +226,7 @@ def transform(i):
     rot=np.array([[cos(yaw),0,sin(yaw)],[0,1,0],[-sin(yaw),0,cos(yaw)]])
 
 def bench(s):
-    x=s*11.7
+    x=s*support
     for z in (-1,1):
         for a in (-.22,.22):
             box(x+a,.36,z,.09,.55,.09,'iron')
@@ -289,8 +291,8 @@ tex.image=bpy.data.images.load(str(file))
 cloth.node_tree.links.new(tex.outputs['Color'],cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
 materials['cloth']=cloth
 
-def banner(s):
-    x=s*11.1
+def banner(s,extra=0):
+    x=s*(11.1+extra)
     beam((x,-2,0),(x,6.42,0),.16,'iron',sides=8)
     for y in (.22,.74,5.75,6.24):
         beam((x,y,0),(x,y+.14,0),.27,'sun',sides=8)
@@ -322,6 +324,6 @@ for start in range(666,954,36):
 for i in (288,311,344,369,407,541,585,616):
     local(i)
     for s in (-1,1):
-        banner(s)
+        banner(s,widths[i]-7)
     save('Rally '+str(i))
 bpy.ops.export_scene.gltf(filepath=str(out/'landmarks.glb'),export_format='GLB',export_yup=True)

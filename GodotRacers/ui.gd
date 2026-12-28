@@ -17,6 +17,8 @@ const WHITE := Color.WHITE
 
 var hud := Control.new()
 var minimap := preload("res://minimap.gd").new()
+var pause_overlay := ColorRect.new()
+var resume: Button
 var results := Control.new()
 var rank_label: Label
 var lap_label: Label
@@ -33,6 +35,7 @@ var italic := FontVariation.new()
 var tweens := {}
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	bold.base_font = ThemeDB.fallback_font
 	bold.variation_embolden = 1.15
 	italic.base_font = bold.base_font
@@ -44,6 +47,7 @@ func _ready() -> void:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_hud()
 	_build_results()
+	_build_pause()
 	add_child(tour_bar)
 	tour_bar.color = Color("101739ed")
 	tour_bar.position.y = 635
@@ -156,8 +160,10 @@ func update_hud(lap: int, position_rank: int, speed: float, time: float, charge:
 	lap_label.text = "LAP %d / 3" % clampi(lap,1,3)
 	time_label.text = "%02d:%02d.%02d" % [int(time/60),int(time)%60,int(time*100)%100]
 	speed_label.text = str(roundi(absf(speed)))
-	meter_label.text = "" if boost > 0 else ("RELEASE!" if charge >= 1 else "DRIFT")
-	meter.color = YELLOW if boost > 0 else MINT
+	var stage := preload("res://racer.gd").tier(charge)
+	meter_label.text = "" if boost > 0 else ["DRIFT","DRIFT  I","DRIFT  II","DRIFT  III   RELEASE!"][stage]
+	meter.color = YELLOW if boost > 0 else [MINT,SKY,YELLOW,PINK][stage]
+	meter_label.add_theme_color_override("font_color",meter.color)
 	meter.size.x = 227*clampf(boost if boost>0 else charge,0,1)
 	message_label.text = message
 
@@ -175,3 +181,27 @@ func finish(result: String) -> void:
 	results.show()
 	result_label.text = result
 	retry.grab_focus()
+
+func _build_pause() -> void:
+	add_child(pause_overlay)
+	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.color = Color("080e3099")
+	var card := _panel(pause_overlay,Rect2(418,182,444,356))
+	_text(card,"PAUSED",Rect2(0,12,444,106),60,YELLOW,true,true)
+	resume = _button(card,"RESUME",126,MINT,set_paused.bind(false))
+	_button(card,"EXIT RACE",224,PINK,_exit_race)
+	pause_overlay.hide()
+
+func set_paused(active: bool) -> void:
+	pause_overlay.visible = active
+	get_tree().paused = active
+	if active: resume.grab_focus()
+
+func _exit_race() -> void:
+	set_paused(false)
+	menu_requested.emit()
+
+func _input(event: InputEvent) -> void:
+	if get_parent().state == "race" and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		set_paused(not pause_overlay.visible)

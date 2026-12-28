@@ -9,7 +9,7 @@ var time := 0.0
 func _ready():
 	cue.stream = preload("res://soundtrack/tour.ogg")
 	cue.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-	cue.volume_db = -9
+	cue.volume_db = -7.5
 	add_child(cue)
 	for sample in [preload("res://shore.ogg"), preload("res://grove.ogg"), preload("res://avenue.ogg")]:
 		var bed := AudioStreamPlayer.new()
@@ -19,10 +19,9 @@ func _ready():
 		add_child(bed)
 		beds.append(bed)
 
-func mix_region(delta: float, fraction: float, intro: bool, audible: bool):
-	var p := fposmod(fraction, 1.0)*1200
-	var sea := 1.0 - smoothstep(128, 200, p) + smoothstep(1080, 1150, p)
-	var city := smoothstep(620, 684, p) - smoothstep(935, 994, p)
+func mix_region(delta: float, p: float, intro: bool, audible: bool):
+	var sea := 1.0 - smoothstep(128, 200, p) + 0.56*smoothstep(1290, 1420, p)+0.44*smoothstep(1680,1780,p)
+	var city := smoothstep(620, 684, p) - 0.56*smoothstep(1290,1420,p)-0.44*smoothstep(1680,1780,p)
 	var weights := [sea, 1.0-sea-city, city]
 	for i in beds.size():
 		var bed := beds[i]
@@ -48,8 +47,8 @@ func shot(camera: Camera3D, track, ui):
 			eye = Vector3(84,46,-46).lerp(Vector3(105,40,-54),u)
 			focus = Vector3(117,22,-104)
 		2:
-			eye = track.sample((752+16*u)/1200.0)+Vector3.UP*5
-			focus = track.sample(790.0/1200)+Vector3.UP*6
+			eye = track.sample((752+16*u)/track.sample_count)+Vector3.UP*5
+			focus = track.sample(790.0/track.sample_count)+Vector3.UP*6
 		_:
 			eye = Vector3(19,5,164).lerp(Vector3(11,2,168),u)
 			focus = Vector3(-2,3.8,170)

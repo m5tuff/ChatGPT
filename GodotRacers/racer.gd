@@ -7,7 +7,9 @@ var heading := Vector3.FORWARD
 var speed := 0.0
 var charge := 0.0
 var boost := 0.0
-const HOP := 0.36
+const HOP := 0.25
+const DRIFT_RATE := 0.465
+const DRIFT_REWARDS := [0.0, 0.9, 1.3, 1.7]
 var launch_start := 0.0
 const SPIN_TIME := 0.5
 var spin := 0.0
@@ -17,6 +19,7 @@ var drift_side := 0.0
 var slip := 0.0
 var drift := false
 
+var wall_cooldown := 0.0
 var steer := 0.0
 var car: Node3D
 var human: bool
@@ -43,6 +46,12 @@ func update_launch(game, before: float, gas: bool):
 		boost = 1.45
 		speed = 19.0
 
+static func tier(value: float) -> int:
+	if value >= 1.0: return 3
+	if value >= 0.66: return 2
+	if value >= 0.32: return 1
+	return 0
+
 func update_slide(game, dt: float, held: bool):
 	if held and not space_down and air <= 0 and speed > 0.1:
 		air = HOP
@@ -51,19 +60,22 @@ func update_slide(game, dt: float, held: bool):
 	space_down = held
 	if air > 0:
 		if drift_side == 0: drift_side = signf(steer)
-		air = maxf(0, air - dt)
-		if air == 0 and human and game.ui.sound: game.engine.bounce(false)
-		if air == 0 and held and drift_side != 0 and speed > 0.1:
-			drift = true
+		air -= dt
+		if air < 0.00001:
+			air = 0
+			car.land_glitter()
+			if human and game.ui.sound: game.engine.bounce(false)
+			drift = held and drift_side != 0 and speed > 0.1
 	if drift and (not held or speed <= 0.1):
 		drift = false
-		if charge >= 0.32:
-			boost = maxf(boost, 0.55 + charge * 1.15)
+		var stage := tier(charge)
+		if stage > 0:
+			boost = maxf(boost, DRIFT_REWARDS[stage])
 			if human: game.beep(1300)
 		charge = 0
 	var target := 0.0
 	if drift:
-		charge = minf(1, charge + dt * 0.93)
+		charge = minf(1, charge + dt * DRIFT_RATE)
 		target = drift_side * (0.39 + 0.25 * steer * drift_side)
 	slip = lerpf(slip, target, 1.0 - exp(-6.0 * dt))
 
@@ -73,6 +85,7 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 	steer = turn
 	update_launch(game, before, gas)
 	if game.elapsed >= 0:
+		wall_cooldown = maxf(0,wall_cooldown-dt)
 		boost = maxf(0,boost-dt)
 		if spin > 0:
 			spin = maxf(0, spin - dt)
@@ -89,7 +102,7 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
 		var t:float = progress_m/track.length
 		# Steering changes world heading. The spline measures progress and wall clearance only.
-		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < 6.0 else signf(speed) * 1.85)
+		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < track.half_width(t)-1.0 else signf(speed) * 1.85)
 		var steering := steer
 		if drift and steer * drift_side < 0:
 			# Countersteering opens the arc without switching drift sides.
@@ -105,12 +118,31 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		next.y = track.sample(fraction).y
 		lateral = (next - track.sample(fraction)).dot(right)
 		car.position = next
-		if absf(lateral)>6.15:
-			lateral = signf(lateral)*6.12
+		var limit: float = track.half_width(fraction)-0.85
+		if absf(lateral)>limit:
+			var side := signf(lateral)
+			lateral = side*(limit-0.01)
 			car.position = track.sample(fraction) + right*lateral
-			speed *= 0.78
+			glance(right,side,dt)
 		for pad in track.pads:
 			var center:float = (floor(t)+pad)*track.length
 			if t*track.length < center and progress_m>=center:
 				boost = 1.4
 				if human: game.beep(1050)
+
+func glance(right: Vector3, side: float, dt: float):
+	# A wall only corrects outward motion. Stop steering as soon as the
+	# wheels clear the edge. Respect reverse gear and wrong-way driving.
+	var outward := right*side
+	if heading.dot(outward)*speed <= 0: return
+	var along := Vector3.UP.cross(right)
+	if wall_cooldown <= 0:
+		speed *= 0.92
+		car.bonk(side if heading.dot(along) >= 0 else -side)
+	wall_cooldown = 0.45
+	if heading.dot(along) < -0.001: along = -along
+	var target := (along-outward*signf(speed)*tan(deg_to_rad(5))).normalized()
+	var angle := heading.signed_angle_to(target,Vector3.UP)
+	var turn := minf(absf(angle),dt*4.8)
+	if absf(angle)-turn < deg_to_rad(5): turn = absf(angle)
+	heading = heading.rotated(Vector3.UP,signf(angle)*turn).normalized()

@@ -37,6 +37,10 @@ for period,depth in [(78,38),(37,22),(16,13),(8,6),(4,2.7)]:
 h=np.maximum(h,65-np.abs(crest-346)*.82+noise(x,z,66)*28+noise(x,z,23)*17+noise(x,z,8)*8)
 h-=np.maximum(308-r,0)*2.8+np.maximum(r-589,0)*3
 h-=np.maximum(np.abs(angle-3.16)-1.77,0)*920
+# Leave a low, open bay west of the original island for the new district.
+# Move the western ridge as one continuous surface, fading toward the north.
+west=np.clip((-x-140)/122,0,1)*np.clip((z+250)/210,0,1)
+x=x-336*west**2*(3-2*west)
 points=np.stack([x,h,z],axis=-1)
 dr,da=np.gradient(points,axis=(0,1))
 normal=np.cross(dr,da)

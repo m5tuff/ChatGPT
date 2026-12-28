@@ -27,7 +27,13 @@ func run():
 	game.ui.sound = false
 	game.persist_records = false
 	assert(game.state == "menu")
-	assert(game.track.length > 1343 and game.track.length < 1345)
+	assert(absf(game.track.length - 2016.0) < 1)
+	assert(game.track.pads.size() == 5)
+	assert(game.track.half_width(258.0/1800) == 10.0)
+	for i in range(1800):
+		var w: float = game.track.widths[i]
+		assert(w >= 7.0 and w <= 10.0 and absf(w-game.track.widths[i-1]) < 0.12)
+		if i >= 668 or (i >= 433 and i <= 515): assert(w == 7.0)
 	for part in ["Shoulder", "Cedar"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var surface = game.track.find_child("Tarmac", true, false).material_override
@@ -57,12 +63,16 @@ func run():
 	for driver in 4:
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
+	var threshold: float = root.mesh_lod_threshold
+	var distance: float = game.sun.directional_shadow_max_distance
 	game.begin_tour(false)
+	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
 	for shot in 4:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		game._process(3.75)
 	assert(game.state == "driver")
-	game._process(5)
+	assert(root.mesh_lod_threshold == threshold and game.sun.directional_shadow_max_distance == distance)
+	game._process(2)
 	var settled: Vector3 = game.cam.position
 	game._process(1.99)
 	assert(game.state == "driver" and game.cam.position.is_equal_approx(settled))
@@ -71,9 +81,19 @@ func run():
 	var minimap = game.ui.minimap
 	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
 	assert(minimap.point_at(-0.25).is_equal_approx(minimap.point_at(0.75)))
-	for i in 4:
-		for j in i:
-			assert(minimap.icons[i].distance_to(minimap.icons[j]) >= 26)
+	assert(minimap.draw_order == [3,2,1,0])
+	assert(minimap.icons[0].distance_to(minimap.icons[1]) < 1)
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	game.ui._input(escape)
+	assert(paused and game.ui.pause_overlay.visible and not game.can_process())
+	game.ui.resume.pressed.emit()
+	assert(not paused and game.state == "race")
+	game.ui._input(escape)
+	game.ui._exit_race()
+	assert(not paused and game.state == "menu")
+	game.start(false)
 	for i in 3: game.pilots[i].press_at = [-1.6,-0.6,-2.3][i]
 	game.ui.sound = true
 	for frame in 180: game.step(1.0/60,0,frame>=84,false,false)
@@ -97,6 +117,7 @@ func run():
 	print("Tour, score and rival launch checks passed")
 	check_driver(game)
 	check_moves(game)
+	check_impacts_and_rewards(game)
 	for i in 1000:
 		var fraction := i / 1000.0
 		var dist:float = game.track.closest_meters(game.track.sample(fraction))
@@ -118,7 +139,7 @@ func run():
 	game.start(true)
 	game.elapsed = 0
 	game.player.speed = 21
-	for i in 49: game.step(1.0/60,1,true,false,true)
+	for i in 68: game.step(1.0/60,1,true,false,true)
 	assert(game.player.charge>0.4)
 	game.step(1.0/60,0,true,false,false)
 	assert(game.player.boost>0 and not game.player.drift)
@@ -140,13 +161,14 @@ func run():
 			var steering := clampf(-game.player.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
 			game.step(1.0/60,steering,true,false,false)
 			assert(absf(game.cars[0].position.y-game.track.sample(game.player.progress_m/game.track.length).y)<0.02)
-			assert(absf(game.player.lateral)<6.2)
+			assert(absf(game.player.lateral)<game.track.half_width(game.player.progress_m/game.track.length)-0.8)
 			if frame % 60 == 0:
 				for i in minimap.icons.size():
-					for j in i:
-						assert(minimap.icons[i].distance_to(minimap.icons[j]) >= 31.9)
+					assert(minimap.draw_order.back() == 0)
+					if i > 0 and i < minimap.draw_order.size()-1:
+						assert(game.racers[minimap.draw_order[i-1]].progress_m <= game.racers[minimap.draw_order[i]].progress_m)
 					var fraction: float = game.racers[i].progress_m / game.track.length
-					assert(minimap.anchors[i].is_equal_approx(minimap.point_at(fraction)))
+					assert(minimap.icons[i].is_equal_approx(minimap.point_at(fraction)))
 			if game.state=="finish": break
 		assert(game.state=="finish" and game.ui.results.visible)
 		print("Trial=",trial," time=",game.elapsed," place=",game.rank)
@@ -220,11 +242,12 @@ func check_moves(game):
 		game.step(dt, 0, true, false, true)
 		assert(game.player.air > 0 and not game.player.drift)
 		assert(game.engine.suspension.stream == preload("res://hop.wav"))
-		for i in 24: game.step(dt, 0, true, false, false)
+		for i in 14: game.step(dt, 0, true, false, false)
+		assert(game.cars[0]._glitter.visible)
 		assert(game.player.air == 0 and not game.player.drift)
 		assert(game.engine.suspension.stream == preload("res://land.wav"))
 	game.ui.sound = false
-	for i in 21: game.step(dt, 1, true, false, true)
+	for i in 14: game.step(dt, 1, true, false, true)
 	assert(game.player.air > 0 and not game.player.drift)
 	game.step(dt, 1, true, false, true)
 	assert(game.player.drift and game.player.slip > 0 and game.player.slip < 0.1)
@@ -233,6 +256,34 @@ func check_moves(game):
 	for i in 12: game.step(dt, -1, true, false, true)
 	assert(game.player.drift and game.player.slip > 0 and game.player.slip < wide)
 	assert(game.marks.multimesh.visible_instance_count >= 4)
+	for i in 22: game.player.update_slide(game,dt,true)
 	game.step(dt, 0, true, false, false)
 	assert(not game.player.drift and game.player.boost > 0)
 	print("Launch, hop, skid and countersteer checks passed")
+
+func check_impacts_and_rewards(game):
+	var dt := 1.0/60
+	game.start(false)
+	var a = game.player
+	var b = game.racers[1]
+	a.speed = 25
+	b.speed = 23
+	b.lateral = a.lateral
+	var first: Vector3 = a.heading
+	var second: Vector3 = b.heading
+	game.separate_karts()
+	assert(a.heading == first and b.heading == second and a.speed == 25 and b.speed == 23)
+	assert(a.car._glitter.visible and b.car._glitter.visible)
+	assert(is_equal_approx(absf(a.lateral-b.lateral),1.6))
+	a.heading = Vector3.RIGHT
+	for i in 30: a.glance(Vector3.RIGHT,1,dt)
+	assert(is_equal_approx(a.speed,23) and is_equal_approx(a.heading.x,-sin(deg_to_rad(5))))
+	for ticks in [41,42,85,86,129,130]:
+		game.start(true)
+		var r = game.player
+		r.speed = 21
+		r.steer = 1
+		for i in ticks+14: r.update_slide(game,dt,true)
+		r.update_slide(game,dt,false)
+		assert(r.boost == {41:0,42:0.9,85:0.9,86:1.3,129:1.3,130:1.7}[ticks])
+	print("Contact and drift rewards passed")

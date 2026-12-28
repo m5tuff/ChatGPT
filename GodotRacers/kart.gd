@@ -21,6 +21,11 @@ var _look_back := 0.0
 var _wheels: Array[MeshInstance3D] = []
 var _jets: MeshInstance3D
 var _sparks: MeshInstance3D
+const BONK_TIME := 0.44
+var _bonk_age := BONK_TIME
+var _bonk_side := 1.0
+var _glitter := MultiMeshInstance3D.new()
+var _suspension := Node3D.new()
 var _clock := 0.0
 var _roll := 0.0
 var _lean := 0.0
@@ -34,7 +39,8 @@ var _indices := PackedInt32Array()
 
 func _ready() -> void:
 	model = MODELS[driver].instantiate()
-	add_child(model)
+	add_child(_suspension)
+	_suspension.add_child(model)
 	if driver == 0:
 		finish_paint(model.get_node("Kart/Chassis"))
 		_rig = model.get_node("Pilot/Skeleton3D")
@@ -61,9 +67,98 @@ func _ready() -> void:
 	_sparks = _finish(true)
 	_sparks.position.z = 0.78
 	_sparks.hide()
+	_build_glitter()
+
+
+func _build_glitter() -> void:
+	# A faceted four-point sparkle. All particles share one draw per impact.
+	var vertices := PackedVector3Array([Vector3(0,0,0.22)])
+	var colors := PackedColorArray([WHITE])
+	var faces := PackedInt32Array()
+	for i in 8:
+		var radius := 1.0 if i%2 == 0 else 0.26
+		vertices.append(Vector3.UP.rotated(Vector3.BACK, i*TAU/8)*radius)
+		colors.append(WHITE if i%2 == 0 else GOLD)
+		faces.append_array(PackedInt32Array([0, (i+1)%8+1, i+1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var star := ArrayMesh.new()
+	star.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	star.surface_set_material(0, mat)
+	var burst := MultiMesh.new()
+	burst.transform_format = MultiMesh.TRANSFORM_3D
+	burst.use_colors = true
+	burst.mesh = star
+	burst.instance_count = 18
+	for i in burst.instance_count:
+		burst.set_instance_color(i, [WHITE, GOLD, WHITE, AQUA][i%4])
+	_glitter.multimesh = burst
+	_glitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glitter.hide()
+	add_child(_glitter)
+
+
+func bonk(side: float) -> void:
+	# Ignore sustained contact until the current spring response has settled.
+	if _bonk_age < BONK_TIME and _bonk_side != 0: return
+	_burst(signf(side))
+
+
+func land_glitter() -> void:
+	_burst(0.0)
+
+
+func _burst(side: float) -> void:
+	_bonk_age = 0.0
+	_bonk_side = side
+	_glitter.show()
+	_update_bonk(0.0)
+	_glitter.reset_physics_interpolation()
+
+
+func reset_bonk() -> void:
+	_bonk_age = BONK_TIME
+	_suspension.transform = Transform3D.IDENTITY
+	_glitter.hide()
+
+
+func _update_bonk(delta: float) -> void:
+	_bonk_age += delta
+	if _bonk_age >= BONK_TIME:
+		reset_bonk()
+		return
+	var t := _bonk_age/BONK_TIME
+	var kick := 0.0 if _bonk_side == 0 else sin(t*TAU*1.65)*pow(1.0-t, 2.0)
+	# Only move the visual parent. Driver, wheels and frame rock as a unit.
+	_suspension.position = Vector3(-_bonk_side*0.16*kick,absf(kick)*0.20,0)
+	_suspension.rotation.z = _bonk_side*0.19*kick
+	_suspension.scale = Vector3(1+0.07*kick,1-0.13*kick,1)
+	# Touchdowns throw glitter from all four tires without a sideways kick.
+	var landing := _bonk_side == 0
+	for i in _glitter.multimesh.instance_count:
+		var side := (-1.0 if i%2 else 1.0) if landing else _bonk_side
+		var origin := Vector3(side*0.87,model.position.y+0.52,0.18)
+		if landing:
+			origin.y = 0.16
+			origin.z = -0.75 if i%4 < 2 else 0.75
+		var angle := i*2.39996
+		var radial := Vector3(side*cos(angle),0,sin(angle))
+		var velocity := radial*(2.5+i%5)+Vector3(side*1.4,2+i%7,3.8)
+		var pos := origin+radial*0.18+velocity*_bonk_age+Vector3.DOWN*9.8*_bonk_age*_bonk_age
+		var radius := (0.08+0.03*(i%4))*(0.78+0.22*sin(angle+t*23.0))*(1-smoothstep(0.4,1.0,t))
+		var axes := Basis(Vector3.BACK, angle+t*5.0).scaled(Vector3.ONE*radius)
+		_glitter.multimesh.set_instance_transform(i, Transform3D(axes,pos))
 
 
 func animate(speed: float, steer: float, drifting: bool, boosting: bool, delta: float) -> void:
+	if _bonk_age < BONK_TIME: _update_bonk(delta)
 	_clock += delta
 	_roll = fposmod(_roll - speed * delta / 0.312, TAU)
 	_lean = lerpf(_lean, clampf(steer, -1.0, 1.0), 1.0 - exp(-10.0 * delta))
@@ -139,7 +234,7 @@ func _finish(unshaded := false) -> MeshInstance3D:
 
 func motion(rev: float, time: float, hop: float, spin: float):
 	var shake := rev * sin(time * 92.0)
-	var height := 4.0 * hop * (1.0 - hop) * 0.72
+	var height := 4.0 * hop * (1.0 - hop) * 0.36
 	model.position = Vector3(rev * sin(time * 16.0) * 0.068, height + absf(shake) * 0.024, 0)
 	model.rotation = Vector3(shake * 0.019 + sin(-TAU * hop) * 0.10,
 		-TAU * smoothstep(0, 1, spin), shake * 0.015)

@@ -7,9 +7,9 @@ uniform sampler2D indirect : filter_linear, repeat_disable;
 uniform bool baked_bounce;
 
 void fragment() {
-    // The exported strip wraps its albedo 100 times per lap. The light atlas
+    // The exported strip wraps its albedo 150 times per lap. The light atlas
     // spans the full circuit, including the tunnel portals and tree cover.
-    vec2 sample_uv = vec2((UV.x*24.0+0.5)/25.0, (1.0-UV.y)*0.01);
+    vec2 sample_uv = vec2((UV.x*24.0+0.5)/25.0, (1.0-UV.y)/150.0);
     vec3 lighting = texture(indirect,sample_uv).rgb;
     vec3 base = texture(aggregate,UV).rgb;
     float fleck = texture(grain,UV*3.1).r - 0.5;

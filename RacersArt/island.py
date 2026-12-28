@@ -6,6 +6,7 @@ from math import sin,cos,tau
 from PIL import Image
 root=Path(__file__).resolve().parents[1]/'GodotRacers'
 path=np.array(json.loads((root/'road/path.json').read_text()))
+widths=np.array(json.loads((root/'road/widths.json').read_text()))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng=random.Random(437)
 rand=rng.uniform
@@ -101,35 +102,67 @@ def bark(x,y,z,sections,tile,n=7):
 def palm(x,y,z,s,r):
     a=r.uniform(0,tau)
     dx,dz=cos(a)*s,sin(a)*s
+    bend=r.uniform(.65,1.77)
+    height=r.uniform(5.5,6.8)
     spine=[]
-    for j in range(7):
-        t=j/6
-        lean=1.48*t*t
-        spine.append((dx*lean,(-1+6.6*t)*s,dz*lean,(.29-.133*t+.067*t**9)*s))
-    bark(x,y,z,spine,14,9)
-    x+=dx*lean
-    z+=dz*lean
-    y+=5.6*s
-    for j in range(4):
-        bush(x+.21*s*cos(j*1.57),y-.44*s,z+.21*s*sin(j*1.57),.22*s,'89462e')
-    v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
-    # Twice-curved fronds. Each leaf bends from the midrib down toward
-    # either edge as well as over its length.
-    for j in range(15):
-        angle=a+j*2.4
-        reach=r.uniform(3.65,4.65)*s
-        pitch=.25+1.18*j/14
-        for row in range(6):
-            t=row/5
-            d=reach*(sin(pitch)-sin(pitch-1.6*t))/1.6
-            h=reach*(cos(pitch-1.6*t)-cos(pitch))/1.6
-            for col in range(3):
-                w=(col-1)*1.05*s
+    # Bow towards the water, taper through the shaft, flare under the crown.
+    for j in range(13):
+        t=j/12
+        lean=bend*(t*t+.14*sin(t*tau))
+        rad=.33-.16*t+.12*t**10+.095*(1-t)**14+.016*(j%2)
+        spine.append((dx*lean,(-1+(height+1)*t)*s,dz*lean,rad*s))
+    if distant:
+        v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
+        # Keep the trunk bent when the camera crosses a visibility boundary.
+        for j in range(0,13,4):
+            px,h,pz,rad=spine[j]
+            for k in range(7):
                 i=len(v)
-                v.append((x+d*cos(angle)-w*sin(angle),-z-d*sin(angle)-w*cos(angle),y+h-.41*abs(w)))
-                normals.append((d*cos(angle)-w*sin(angle),-d*sin(angle)-w*cos(angle),1.6*s+h))
-                u.append(((.005+.495*col)/4,(2.005+.99*t)/4))
-                if row*col: f.append((i-4,i-3,i,i-1))
+                t=k*tau/6
+                v.append((x+px+rad*cos(t),-z-pz-rad*sin(t),y+h))
+                normals.append((cos(t),-sin(t),.1))
+                u.append(((2.03+.94*k/6)/4,(.025+.95*j/12)/4))
+                if j*k: f.append((i-7,i-8,i-1,i))
+    else:
+        bark(x,y,z,spine,14,9)
+    x+=dx*bend
+    z+=dz*bend
+    y+=height*s
+    if not distant:
+        for j in range(5):
+            angle=a+j*tau/5
+            size=s*(.21+.035*sin(3*j))
+            bark(x+.29*s*cos(angle),y-(.39+.13*cos(3*j))*s,z+.29*s*sin(angle),
+                 [(0,h*size,0,w*size) for h,w in [(-1.25,0),(-.76,.86),(.35,1),(1.2,0)]],12,5)
+    v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
+    # Golden-angle spiral, mature outer fronds weeping below new upright growth.
+    # Near ribbons have folded blades with varying roll and a twisting central rib.
+    for j in range(18):
+        t=j/17
+        angle=a+j*2.4+r.uniform(-.11,.11)
+        reach=r.uniform(3.9,4.8)*s*(1-.39*t**6)
+        pitch=.17+1.39*t+r.uniform(-.12,.12)
+        bend=r.uniform(1.62,2.1)-.97*t**5
+        twist=r.uniform(-.51,.51)
+        width=s*r.uniform(.88,1.14)*(1-.29*t**4)
+        if distant and j in (2,6,9,13,16): continue
+        rows,cols=(3,1) if distant else (7,2)
+        for row in range(rows+1):
+            t=row/rows
+            d=reach*(sin(pitch)-sin(pitch-bend*t))/bend
+            h=reach*(cos(pitch-bend*t)-cos(pitch))/bend
+            for col in range(cols+1):
+                w=(2*col/cols-1)*width
+                roll=twist*(t-.2)
+                drop=(.48*abs(w) if not distant else .18*width)*sin(t*3.14)
+                side=w*cos(roll)+.45*twist*d*t
+                px=d*cos(angle)-side*sin(angle)
+                pz=-d*sin(angle)-side*cos(angle)
+                i=len(v)
+                v.append((x+px,-z+pz,y+h-drop+w*sin(roll)))
+                normals.append((px-.9*w*sin(angle),pz-.9*w*cos(angle),2.6*s+h*.65))
+                u.append(((.005+.99*col/cols)/4,(2.005+.99*t)/4))
+                if row*col: f.append((i-cols-2,i-cols-1,i,i-1))
 
 roots=[]
 def tree(x,y,z,s,kind):
@@ -205,7 +238,7 @@ def tower(x,z,w,floors,style):
     # Offset endcaps, stepped setbacks and paired fins give each block a
     # different silhouette at speed. Glass uses the shared Bay facade.
     d=np.hypot(path[:,0]-x,path[:,2]-z)
-    assert 650<=d.argmin()<=960 and d.min()>50+w*.75,(x,z,d.argmin(),d.min())
+    assert 650<=d.argmin()<=1200 and d.min()>26+w*.75,(x,z,d.argmin(),d.min())
     assert x-w*.75>-169 or z+w*.75<-103 or z-w*.75>-5
     rim=['fff7e2','d0d6ed','f4c18b','fff1cd','abd6ee'][style]
     col='376085'
@@ -257,6 +290,8 @@ def ground(x,z):
     ds=(path[:,0]-x)**2+(path[:,2]-z)**2
     i=ds.argmin()
     d=ds[i]**.5
+    if 960<i<1750:
+        return path[i,1]-.65-max(0,z-180)*.94
     if 810<=i<=875 and x<path[i,0] and d>13:
         return path[i,1]-.65
     if 660<=i<=960 and d<=35:
@@ -287,13 +322,14 @@ for _ in range(54*3): rng.random()
 for i in range(125):
     box(rand(-220,335),-2.97,rand(196,346),rand(1,8),.04,.24,'3ec4d9')
 for i in range(0,len(path),3):
-    if 441<=i<=507: continue
+    if 441<=i<=507 or 960<=i<=1750: continue
     p=path[i]
     tangent=path[(i+1)%len(path)]-p
     tangent/=np.linalg.norm(tangent[[0,2]])
     city=663<i<960
     for side in (-1,1):
         def at(d):
+            d+=widths[i]-7
             x,z=p[0]-side*d*tangent[2],p[2]+side*d*tangent[0]
             return x,ground(x,z),z
         x,y,z=at(rand(10.3,12.4))
@@ -318,6 +354,15 @@ for i in range(0,len(path),3):
                     tree(x+rand(-5,5),y-2,z+rand(-4,4),rand(1.2,2.2),'pine' if i<680 and rng.random()<.75 else 'maple')
                 if 220<i<650:
                     rng.random()  # Preserve the layout after retiring the old rock columns.
+# Waterfront palms share the same canopy shader and near/far batches.
+for i in range(960,1750):
+    direction=path[i+1]-path[i-1]
+    right=np.cross(direction,[0,1,0])
+    right/=np.linalg.norm(right)
+    for side in (-1,1):
+        if i%14==(2 if side>0 else 8):
+            x,y,z=path[i]+right*side*12.3
+            tree(x,y,z,rand(.87,1.46),'palm')
 # Northwest financial district, bayside campus and two quieter clusters.
 for spec in [
     (-229,-133,16,12,1),(-225,-161,15,21,0),(-224,-188,19,29,2),

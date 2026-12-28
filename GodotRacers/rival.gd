@@ -1,4 +1,5 @@
 extends RefCounted
+const Racer := preload("res://racer.gd")
 ## Pure pursuit controller. Only the shared racer simulation moves the kart.
 # Sample throttle timing once per grid. Racer judges the hold at GO.
 var press_at := randf_range(-2.4, -0.4)
@@ -18,10 +19,10 @@ func drive(game, i: int, before: float, dt: float):
 	var steer := clampf(-r.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
 	var hold: bool = r.air>0 or r.drift
 	if hold:
-		hold = steer*r.drift_side >= -0.08 and (r.charge < 0.36 or bend*r.drift_side > 0.12)
+		hold = steer*r.drift_side >= -0.08 and (Racer.tier(r.charge) == 0 or bend*r.drift_side > 0.12)
 	elif not r.space_down:
 		hold = r.speed>16 and absf(steer)>0.09 and bend*steer>0 and absf(bend)>0.30+i*0.09
-	if not hold and r.charge>=0.32: releases += 1
+	if not hold and Racer.tier(r.charge)>0: releases += 1
 	var gas: bool = before >= press_at and not (absf(bend)>0.78 and r.speed>23)
 	# Accumulate short taps so we only issue keyboard-equivalent inputs.
 	steering_error += steer

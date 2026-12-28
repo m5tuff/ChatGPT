@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 
 root = Path(__file__).resolve().parents[1] / 'GodotRacers'
 path = np.array(json.loads((root / 'road/path.json').read_text()))
+widths=np.array(json.loads((root/'road/widths.json').read_text()))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = Random(213)
 rand = rng.uniform
@@ -194,14 +195,15 @@ def ground(x, z):
     return path[i,1]-.55+max(0,d-12)*(.14+.13*sin(x*.13)*cos(z*.1)) - coast*.94
 
 
-for i in range(28, 1172):
-    if 663 <= i <= 960 or 440 <= i <= 509:
+for i in range(28, len(path)-28):
+    if 663 <= i <= 1750 or 440 <= i <= 509:
         continue
     p = path[i]
     tangent = path[i+1]-path[i-1]
     tangent /= np.linalg.norm(tangent[[0,2]])
     for sign in (-1, 1):
         across = sign*np.array([-tangent[2], 0, tangent[0]])
+        p = path[i]+across*(widths[i]-7)
         # Vary patches over longer distances so the two sides don't mirror each other.
         patch = sin(i*.27+sign*2)+cos(i*.18+sign)
         a = rand(0, tau)
@@ -220,7 +222,7 @@ for i in range(28, 1172):
             for k in range(3):
                 spray(q, a+2.09*k, h*.95, h*rand(.74, 1.06),
                       bloom if k and patch > -.64 else pick([0, 2, 8, 9, 10, 11]), .33)
-        if 160 < i < 653 or 965 < i < 1110:
+        if 160 < i < 653:
             q = p+across*rand(14, 23)
             q[1] = ground(q[0], q[2])-.24
             if q[1] < -2:

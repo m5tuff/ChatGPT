@@ -12,6 +12,8 @@ var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
 var ui = preload("res://ui.gd").new()
 var cam := Camera3D.new()
+var sun := DirectionalLight3D.new()
+var race_lod := 1.0
 var cars: Array[Node3D] = []
 var leaves = preload("res://breeze.gd").new()
 var marks = preload("res://skid_marks.gd").new()
@@ -90,10 +92,18 @@ func _ready():
 		env.fog_density = 0.0015
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	race_lod = get_viewport().mesh_lod_threshold
 	sun.rotation_degrees = Vector3(-33, 54, 0)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 82
+	# Keep detail around the kart and include the uphill shell of the
+	# tunnel in the nearest cascade even when its roof is behind the eye.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1 = 0.065
+	sun.directional_shadow_split_2 = 0.20
+	sun.directional_shadow_split_3 = 0.48
+	sun.directional_shadow_pancake_size = 80.0
+	sun.directional_shadow_fade_start = 0.75
+	sun.directional_shadow_max_distance = 180.0
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_blur = 1.35
 	sun.light_angular_distance = 0.7 if renderer == "forward_plus" else 0.0
@@ -110,13 +120,13 @@ func _ready():
 	# Pool light under alternating pairs of recessed ceiling fixtures.
 	for i in range(447,505,14):
 		var lamp := OmniLight3D.new()
-		lamp.position = track.sample(i / 1200.0) + Vector3.UP * 6.5
+		lamp.position = track.sample(float(i) / track.sample_count) + Vector3.UP * 6.5
 		lamp.light_color = Color("ffbf70")
 		lamp.omni_range = 11
 		lamp.omni_attenuation = 0.6
 		lamp.light_energy = 1.2
 		track.add_child(lamp)
-	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb"), preload("res://mountain.glb"), preload("res://alpine.glb"), preload("res://verge.glb"), preload("res://park.glb"), preload("res://cars.glb"), preload("res://boulevard.glb")]:
+	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb"), preload("res://mountain.glb"), preload("res://alpine.glb"), preload("res://verge.glb"), preload("res://park.glb"), preload("res://cars.glb"), preload("res://boulevard.glb"), preload("res://coast.glb")]:
 		track.add_child(scenery.instantiate())
 	var foliage := ShaderMaterial.new()
 	foliage.shader = preload("res://canopy.gdshader")
@@ -172,6 +182,7 @@ func _ready():
 
 func beep(hz:int):
 	if not ui.sound: return
+	note.volume_db = -5 if hz in [1050,1300] else 0
 	note.stream = tones[hz]
 	note.play()
 
@@ -215,10 +226,18 @@ func warm_effects():
 	strip.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	batch.add_child(strip)
+	cars[0].bonk(1.0)
 	await RenderingServer.frame_post_draw
+	cars[0].reset_bonk()
 	batch.queue_free()
 
+func set_flythrough(enabled: bool):
+	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
+	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
+	scenery.set_flythrough(enabled)
+
 func end_tour():
+	set_flythrough(false)
 	tour.cue.stop()
 	ui.tour_bar.hide()
 	leaves.visible = true
@@ -236,6 +255,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
 	leaves.hide()
+	set_flythrough(true)
 	ui.tour_bar.show()
 	var count: int = tour.TITLES.size()
 	# Visit shots in reverse order so the final frame is the opening view.
@@ -249,6 +269,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 
 func begin_tour(is_trial: bool):
 	if state != "loading": start(is_trial, true)
+	set_flythrough(true)
 	state = "intro"
 	tour.time = 0
 	ui.results.hide()
@@ -295,6 +316,7 @@ func start(is_trial:bool, touring := false):
 	pilots = [Rival.new(),Rival.new(),Rival.new()]
 	racers.clear()
 	for i in 4:
+		cars[i].reset_bonk()
 		racers.append(Racer.new(self,i,[0.0,-0.5,-4.5,-5.0][i],[0.0 if trial else -1.65,2.4,-3.0,0.1][i]))
 	player = racers[0]
 	for i in 3: cars[i+1].visible = not trial
@@ -309,7 +331,7 @@ func _input(event):
 		countdown()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("ui_cancel") and state != "menu": menu()
+	if event.is_action_pressed("ui_cancel") and state not in ["menu","race"]: menu()
 
 func _process(delta):
 	_update_view(delta)
@@ -317,12 +339,13 @@ func _process(delta):
 
 func _update_view(delta):
 	if state == "loading": return
-	tour.mix_region(delta, player.progress_m/track.length if player else 0.0, state == "intro", ui.sound and state in ["intro","race"])
+	tour.mix_region(delta, fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
 		if tour.time >= tour.SECONDS * tour.TITLES.size():
 			tour.cue.stop()
 			ui.tour_bar.hide()
+			set_flythrough(false)
 			state = "driver"
 			tour.time = 0.0
 			driver_view(0)
@@ -332,8 +355,8 @@ func _update_view(delta):
 		return
 	if state == "driver":
 		tour.time += delta
-		driver_view(minf(1.0,tour.time/5.0))
-		if tour.time >= 7.0: countdown()
+		driver_view(minf(1.0,tour.time/2.0))
+		if tour.time >= 4.0: countdown()
 		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
@@ -379,10 +402,10 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		state = "finish"
 		var result := "PLACE %d / 4" % rank
 		if trial:
-			var best:float = record.get_value("trial","alpine_best",INF)
+			var best:float = record.get_value("trial","sunset_best",INF)
 			result = "NEW BEST!" if elapsed<best else "BEST %.2f s" % best
 			if elapsed<best and persist_records:
-				record.set_value("trial","alpine_best",elapsed)
+				record.set_value("trial","sunset_best",elapsed)
 				record.save("user://sunberry_gp.cfg")
 		ui.finish("%s   •   %.2f s" % [result,elapsed])
 		beep(1300)
@@ -393,14 +416,20 @@ func separate_karts():
 		for j in range(i+1,4):
 			var a := racers[i]
 			var b := racers[j]
-			if absf(a.progress_m-b.progress_m) >= 2.45: continue
+			if absf(wrapf(a.progress_m-b.progress_m,-track.length*0.5,track.length*0.5)) >= 2.45: continue
 			var gap := a.lateral-b.lateral
 			if absf(gap) >= 1.6: continue
 			var push := (1.6-absf(gap))*0.5*(1 if gap >= 0 else -1)
-			a.lateral = clampf(a.lateral+push,-6.12,6.12)
-			b.lateral = clampf(b.lateral-push,-6.12,6.12)
-			place(a.car,a.progress_m,a.lateral,0)
-			place(b.car,b.progress_m,b.lateral,0)
+			var limit_a: float = track.half_width(a.progress_m/track.length)-0.88
+			var limit_b: float = track.half_width(b.progress_m/track.length)-0.88
+			a.lateral = clampf(a.lateral+push,-limit_a,limit_a)
+			b.lateral = clampf(b.lateral-push,-limit_b,limit_b)
+			# Separate positions only. Never feed an impact into steering or throttle.
+			a.car.bonk(-signf(push))
+			b.car.bonk(signf(push))
+			for r in [a,b]:
+				var t: float = r.progress_m/track.length
+				r.car.position = track.sample(t)+forward(t).cross(Vector3.UP).normalized()*r.lateral
 
 func grid(dt: float, _steer: float):
 	rank = 1

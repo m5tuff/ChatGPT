@@ -11,7 +11,7 @@ func _ready():
 	add_child(suspension)
 	add_child(spin_sound)
 	spin_sound.stream = preload("res://spin.wav")
-	suspension.volume_db = -11
+	suspension.volume_db = -15
 	setup(motor, preload("res://motor.wav"))
 	setup(tires, preload("res://tire.wav"))
 
@@ -42,7 +42,7 @@ func drive(dt: float, speed: float, throttle: bool, charging: bool, boosting: bo
 		target = 1.0
 	rpm = lerpf(rpm, target, 1.0 - exp(-dt * (10.0 if charging else 5.0)))
 	motor.pitch_scale = 0.53 + 1.85 * rpm
-	motor.volume_db = -23 + 6 * rpm + (5 if throttle or boosting else 0)
+	motor.volume_db = -28 + 6 * rpm + (5 if throttle or boosting else 0)
 	scrub = lerpf(scrub, slide, 1.0 - exp(-dt * 14.0))
 	tires.volume_db = linear_to_db(maxf(0.0001, scrub * 0.32))
 	tires.pitch_scale = 0.84 + 0.27 * load_factor + sin(time * 19.0) * 0.03

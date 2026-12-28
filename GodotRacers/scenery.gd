@@ -1,6 +1,9 @@
 extends RefCounted
 
 const TREE_SWITCH := 85.0
+var distant: Array[MeshInstance3D] = []
+var verge: Array[MeshInstance3D] = []
+var street: Array[MeshInstance3D] = []
 var blockers: Array[Transform3D] = []
 var targets: Array[MeshInstance3D] = []
 var bounds: Array[AABB] = []
@@ -17,11 +20,17 @@ func configure(track: Node3D):
 			mesh.visibility_range_end = TREE_SWITCH
 			mesh.visibility_range_end_margin = 5
 		elif id.begins_with("Verge_"):
-			mesh.visibility_range_end = 96
+			verge.append(mesh)
 			mesh.visibility_range_end_margin = 8
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif id.begins_with("Avenue "):
-			mesh.visibility_range_end = 165
+		elif id == "Basalt":
+			# The vault is a single skin with inward-facing triangles.
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			mesh.ignore_occlusion_culling = true
+		elif id.begins_with("Sunset "):
+			mesh.lod_bias = 0.7
+		elif id.begins_with("Promenade ") or id.begins_with("Avenue "):
+			street.append(mesh)
 			mesh.visibility_range_end_margin = 10
 			mesh.lod_bias = 0.6
 		elif id in ["Granite","Meadow"] or id.begins_with("Alpine ridge "):
@@ -29,23 +38,31 @@ func configure(track: Node3D):
 	for far_tree: MeshInstance3D in track.find_children("Distant_*","MeshInstance3D",true,false):
 		var near_tree: MeshInstance3D = cells[far_tree.name.trim_prefix("Distant_")]
 		far_tree.material_override = near_tree.material_override
-		far_tree.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		distant.append(far_tree)
 		far_tree.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		# A visibility parent handles the switch with hysteresis even when
 		# the two bounds differ. The parent is the lower-detail mesh.
-		far_tree.visibility_range_begin = TREE_SWITCH
 		far_tree.visibility_range_begin_margin = 5
-		far_tree.visibility_range_end = 315
 		far_tree.visibility_range_end_margin = 12
 		near_tree.visibility_range_end = 0
 		near_tree.visibility_parent = near_tree.get_path_to(far_tree)
+	set_flythrough(false)
 	_occluders(track)
 	if web:
 		for mesh: MeshInstance3D in track.find_children("*","MeshInstance3D",true,false):
 			var box := mesh.global_transform * mesh.get_aabb()
-			if box.get_longest_axis_size() < 150:
+			if not mesh.ignore_occlusion_culling and box.get_longest_axis_size() < 150:
 				bounds.append(box)
 				targets.append(mesh)
+
+func set_flythrough(enabled: bool):
+	for tree in distant:
+		tree.visibility_range_begin = 155.0 if enabled else TREE_SWITCH
+		tree.visibility_range_end = 420.0 if enabled else 315.0
+	for mesh in verge:
+		mesh.visibility_range_end = 168.0 if enabled else 96.0
+	for mesh in street:
+		mesh.visibility_range_end = 310.0 if enabled else 165.0
 
 func _box(track: Node3D, center: Vector3, direction: Vector3, size: Vector3):
 	var frame := Transform3D(Basis.looking_at(direction),center)
@@ -60,6 +77,13 @@ func _box(track: Node3D, center: Vector3, direction: Vector3, size: Vector3):
 	track.add_child(node)
 
 func _occluders(track):
+	# Generated alongside the solid facades of Sunset Drive.
+	var district: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/coast_boxes.json"))
+	for entry in district:
+		var vectors: Array[Vector3] = []
+		for v in entry:
+			vectors.append(Vector3(v[0],v[1],v[2]))
+		_box(track,vectors[0],vectors[1].normalized(),vectors[2])
 	# Interior volumes from RacersArt/boulevard.py. Keep the park gap open.
 	for side in [-1,1]:
 		var n := -1
@@ -118,4 +142,9 @@ func cull(eye: Vector3):
 	for i in targets.size():
 		var hidden := best >= 0 and blocked(bounds[i],blockers[best],eye)
 		if not hidden and second >= 0: hidden = blocked(bounds[i],blockers[second],eye)
-		if targets[i].visible == hidden: targets[i].visible = not hidden
+		# Occlusion from the camera does not mean occlusion from the sun.
+		var mesh := targets[i]
+		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			if mesh.visible == hidden: mesh.visible = not hidden
+		elif hidden != (mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY):
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hidden else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

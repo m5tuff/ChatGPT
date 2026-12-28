@@ -9,17 +9,46 @@ K = np.array([(0,0,170),(70,0,170),(121,1,162),(170,6,116),(162,11,42),
               (104,15,-32),(111,17,-79),(153,20,-131),(142,22,-185),(89,21,-208),(26,16,-166),(-12,10,-152),
               (-94,4,-168),(-166,1,-116),(-154,0,-36),(-72,6,26),
               (-126,7,124),(-88,1,168),(-45,0,170)],float)
-u = np.linspace(0,1,400,endpoint=False)[:,None]
-curve = []
-for i in range(len(K)):
-    a,b,c,d = K[(np.arange(i-1,i+3))%len(K)]
-    curve.extend(b+.5*u*((c-a)+u*((2*a-5*b+4*c-d)+u*(3*b-3*c+d-a))))
-curve = np.array(curve+[K[0]])
-s = np.r_[0,np.cumsum(np.linalg.norm(np.diff(curve,axis=0),axis=1))]
-N = 1200
-P = np.array([np.interp(np.linspace(0,s[-1],N,endpoint=False),s,col) for col in curve.T]).T
+def resample(knots, count):
+    """Catmull-Rom with one control handle at each end, spaced by arc length."""
+    u = np.linspace(0,1,400,endpoint=False)[:,None]
+    pieces = []
+    for a,b,c,d in zip(knots,knots[1:],knots[2:],knots[3:]):
+        pieces.append(b+.5*u*((c-a)+u*((2*a-5*b+4*c-d)+u*(3*b-3*c+d-a))))
+    samples = np.vstack([*pieces,knots[-2]])
+    dist = np.r_[0,np.cumsum(np.linalg.norm(np.diff(samples,axis=0),axis=1))]
+    targets = np.linspace(0,dist[-1],count,endpoint=False)
+    return np.column_stack([np.interp(targets,dist,col) for col in samples.T])
+
+# Replace the old return bend with the western district and beachfront.
+# Preserve original sample indices through the existing city. Reflect control
+# handles along the old road tangents so the new bend meets both ends smoothly.
+P = resample(np.vstack([K[-1],K,K[:2]]),1200)
+first,last = 960,1150
+x = -403.32
+stops = np.array([P[first],(-95,8,79),(-160,7,97),(-232,4,91),(-296,1,48),
+                  (-355,1,46),(x,1,61),(x-31,1,91),(x-34,1,131),(x-6,0,163),
+                  (x+45,0,174),(-295,0,152),(-198,1,175),(-112,0,174),P[last]])
+def handle(i,adj,sign):
+    v = P[i+1]-P[i-1]
+    return adj+v/np.linalg.norm(v)*np.linalg.norm(adj-P[i])*2*sign
+
+knots = np.vstack([handle(first,stops[1],-1),stops,handle(last,stops[-2],1)])
+P = np.vstack([P[:first],resample(knots,last-first+600),P[last:]])
+N = len(P)
 (OUT/'path.json').write_text(json.dumps(P.round(5).tolist()))
-print(s[-1])
+print("Circuit length:",np.linalg.norm(np.roll(P,-1,0)-P,axis=1).sum())
+
+# Vary the width through open bends with gentle, tangent-continuous tapers.
+# Retain clearance for the gantry, Cedar Crossing, rock walls and city curbs.
+anchors = [(0,7),(28,7),(82,9.3),(118,8.2),(167,10),(205,8.6),
+           (258,10),(317,7),(323,7),(360,9.4),(401,7),(560,7),
+           (614,10),(668,7),(N,7)]
+widths = np.empty(N)
+for (i,a),(j,b) in zip(anchors, anchors[1:]):
+    t = np.arange(j-i)/(j-i)
+    widths[i:j] = a+(b-a)*t*t*(3-2*t)
+(OUT/'widths.json').write_text(json.dumps(widths.round(5).tolist()))
 
 import bpy
 import tempfile
@@ -121,6 +150,10 @@ def box(mat,p,axis,w,h,d):
         face(mat,[i,j,j+t,i+t])
 
 def at(i,d,h):
+    # All outer features move with the edge. Lane centres and centre dashes
+    # keep their lateral coordinates, while kerbs and rails keep their width.
+    if abs(d) >= 6:
+        d += np.sign(d)*(widths[i%N]-7)
     return P[i%N] + R[i%N]*d + h*up
 
 def strip(mat,i,l,r,h=0,k=None):
@@ -139,7 +172,7 @@ for i in range(N):
             else:
                 strip(mat,i,-b,-a,h if k is None else k,h)
         forest = 231 <= i < 652
-        city = 669 <= i < 950
+        city = 669 <= i < 1750
         if forest:
             for a,b,h,k in [(7.0,8.6,0,0),(8.6,10.7,0,-.8)]:
                 corners=[(i,a,h),(i,b,k),(i+1,b,k),(i+1,a,h)][::side]
@@ -153,7 +186,7 @@ for i in range(N):
             lane('paving' if city else 'verge',7.53,9.25,.105,0)
             lane('wall',9.25,10,0,-.8)
             lane('wall',10,10,-.8,-25)
-        if city or i < 28 or i > 1172:
+        if city or i < 28 or i > N-28:
             lane(('violet' if city else 'red') if i%8<4 else 'cream',9,9,0,.86)
             lane('cream',9,9.44,.86,.86)
             lane('ink',9.44,9.44,.86,-.25)
@@ -196,7 +229,7 @@ for side,starts in [(-1,[248,299,381,420,548,617]),(1,[270,337,403,531,580,632])
                     box('Cedar',(prev+end)/2,(end-prev)/np.linalg.norm(end-prev),np.linalg.norm(end-prev)+.05,.2,.16)
 
 # Each pad follows the actual gradient and curvature.
-for pad in (156,516,912):
+for pad in (156,516,912,1176,1488):
     for i in range(pad-3,pad+3):
         strip('mint',i,-6.8,6.8,.034)
         strip('blue',i,-6.53,6.53,.042)

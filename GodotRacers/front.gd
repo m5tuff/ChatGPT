@@ -71,8 +71,10 @@ func _ready():
 	add_child(music)
 	music.stream = preload("res://soundtrack/lobby.ogg")
 	music.stream.loop = true
-	music.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-	music.volume_db = -8
+	# On the single-threaded web build, stream mixing stalls during imports
+	# and shader compilation. Web Audio can loop this sample independently.
+	music.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if OS.has_feature("web") else AudioServer.PLAYBACK_TYPE_STREAM
+	music.volume_db = -6.5
 	if DisplayServer.get_name() != "headless": music.play()
 	splash()
 
@@ -182,6 +184,7 @@ func menu(options := false):
 				if i == 0:
 					sound = not sound
 					music.stream_paused = not sound
+					if sound and not music.playing: music.play()
 				else: shake = not shake
 				value.text = "On" if (sound if i == 0 else shake) else "Off"
 				value.reset_size()
@@ -211,13 +214,58 @@ func menu(options := false):
 		btn.scale = Vector2.ONE*0.55
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
-	text(screen,"W / S    Drive & brake       A / D    Steer       Space    Hop & drift       Esc    Menu",Vector2(640,656),24,INK)
+	text(screen,"W / S    Drive & brake       A / D    Steer       Space    Hop & drift       Esc    Pause",Vector2(640,656),24,INK)
+
+class LoadingWheel extends Node2D:
+	const ART := """
+	<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+		<circle cx="28" cy="28" r="26" fill="#152045" stroke="white" stroke-width="3"/>
+		<circle cx="28" cy="28" r="17" fill="#1680f8" stroke="#394673" stroke-width="2"/>
+		<path d="M28 11 V45 M13 19 L43 37 M13 37 L43 19" stroke="white" stroke-width="5"/>
+		<circle cx="28" cy="28" r="7" fill="#ffdc30" stroke="#152045" stroke-width="3"/>
+		<path d="M13 13 Q24 3 37 9" stroke="#ffdc30" stroke-width="4" fill="none" stroke-linecap="round"/>
+	</svg>
+	"""
+	var overlay: JavaScriptObject
+
+	func _ready():
+		position = Vector2(557,447)
+		# A compositor animation can keep turning when WebGL blocks the
+		# main thread. Match the game's centered, letterboxed 1280x720 canvas.
+		if OS.has_feature("web"):
+			var document := JavaScriptBridge.get_interface("document")
+			overlay = document.createElement("img")
+			overlay.alt = "Loading"
+			overlay.src = "data:image/svg+xml;base64," + Marshalls.utf8_to_base64(ART)
+			overlay.style.cssText = "position:fixed;pointer-events:none;z-index:10;will-change:transform;" + \
+				"font-size:min(0.078125vw,0.138889vh);width:56em;height:56em;" + \
+				"left:calc(50vw - 111em);top:calc(50vh + 59em)"
+			document.body.appendChild(overlay)
+			var frames: JavaScriptObject = JavaScriptBridge.create_object("Object")
+			frames.transform = JavaScriptBridge.create_object("Array","rotate(0turn)","rotate(1turn)")
+			var timing: JavaScriptObject = JavaScriptBridge.create_object("Object")
+			timing.duration = 900
+			timing.iterations = INF
+			overlay.animate(frames,timing)
+			return
+		var art := Image.new()
+		art.load_svg_from_string(ART,2)
+		var wheel := Sprite2D.new()
+		wheel.texture = ImageTexture.create_from_image(art)
+		wheel.scale = Vector2.ONE*0.5
+		add_child(wheel)
+		create_tween().set_loops().tween_property(self,"rotation",TAU,0.9).from(0.0)
+
+	func _exit_tree():
+		if overlay: overlay.remove()
 
 func launch(trial: bool):
 	if page != "menu": return
 	clear("loading")
 	logo(260,0.87)
-	caption = text(screen,"Loading",Vector2(640,447),40,INK)
+	caption = text(screen,"Loading",Vector2(679,447),40,INK)
+	var wheel := LoadingWheel.new()
+	screen.add_child(wheel)
 	progress = ProgressBar.new()
 	progress.position = Vector2(370,495)
 	progress.size = Vector2(540,24)
@@ -233,7 +281,7 @@ func launch(trial: bool):
 	# The single-threaded web export needs a draw opportunity between imports.
 	# Hold the resources until the race script's preloads take ownership.
 	if not packed_track:
-		var pieces := ["road/circuit","island","landmarks","mountain","alpine","verge","park","cars","boulevard","karts/gear","karts/bird","karts/fox","karts/turtle"]
+		var pieces := ["road/circuit","island","landmarks","mountain","alpine","verge","park","cars","boulevard","coast","karts/gear","karts/bird","karts/fox","karts/turtle"]
 		var assets := []
 		for part in pieces:
 			var asset := load("res://%s.glb" % part)
@@ -256,13 +304,16 @@ func launch(trial: bool):
 	add_child(game)
 	progress.value = 70
 	await game.prepare_tour(trial,progress)
+	screen.remove_child(wheel)
+	wheel.queue_free()
 	music.stop()
 	screen.hide()
 	page = "playing"
 	game.begin_tour(trial)
 
 func load_failed():
-	caption.text = "Track unavailable"
+	clear("failed")
+	caption = text(screen,"Track unavailable",Vector2(640,447),40,INK)
 	await get_tree().create_timer(2).timeout
 	menu()
 
