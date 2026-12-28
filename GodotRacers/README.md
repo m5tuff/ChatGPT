@@ -2,11 +2,15 @@
 
 Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
+Press Enter or click to open the 2D menu. Race and Time Trial load the track in stages. The menu uses Lilita One under the SIL Open Font License (type/OFL.txt).
+
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart in place for half a second at GO. Rivals use the same controls and launch rules, with independent throttle timing. Press Space to skip the opening track tour. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release after the meter has filled at least a third for a boost. Cross a boost strip for immediate acceleration. Esc returns to the menu.
 
-Drive the blue Godot kart against a bird, fox and turtle. The 1.248 km circuit passes the lighthouse, alpine windmills and city skybridge. Best times use a separate record file for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
+Drive the blue Godot kart against a bird, fox and turtle. The 1.344 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel and city skybridge. Best times use a separate record key for the new route. Options controls sound (including the original loop Sunberry Sprint) and camera shake.
 
-Desktop Forward+ uses SDFGI, ambient occlusion, HDR rendering, ACES tone mapping and bloom. For GitHub Pages the Compatibility renderer uses sky lighting and sun shadows instead of dynamic SDFGI. Both paths use the same Blender meshes and physically based materials. The display output is tone-mapped SDR.
+The white minimap follows the circuit with a gold rim around your driver. Nearby rivals fan out at the start. Time Trial shows only your kart.
+
+Both renderers use ACES tone mapping, ambient occlusion, filtered sun shadows and backlit foliage. Desktop Forward+ adds HDR rendering, SDFGI, screen-space indirect lighting and reflections, and thin volumetric fog. The WebGL build uses a cool ambient fill and approximates bounced light on asphalt with a texture baked from the track scenery. Display output is tone-mapped SDR. Regenerate the road lighting after changing the route or scenery, before reimporting in Godot.
 
 ## Rebuild art
 
@@ -14,8 +18,16 @@ The exported assets are checked in. Regeneration is optional. From the repositor
 
 ```sh
 python RacersArt/road.py
+python RacersArt/mountain.py
+python RacersArt/alpine.py
+python RacersArt/sky.py
 python RacersArt/island.py
 python RacersArt/landmarks.py
+python RacersArt/verge.py
+python RacersArt/park.py
+python RacersArt/cars.py
+python RacersArt/boulevard.py
+python RacersArt/road_light.py
 python RacersArt/karts.py
 python RacersArt/godot_driver.py
 python RacersArt/kart_sfx.py

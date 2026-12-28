@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 384 96">
+<defs>
+ <linearGradient id="gear" x2="0" y2="1"><stop stop-color="#57d2ff"/><stop offset="1" stop-color="#2441c4"/></linearGradient>
+ <linearGradient id="bird" x2="0" y2="1"><stop stop-color="#8baaff"/><stop offset="1" stop-color="#4650d3"/></linearGradient>
+ <linearGradient id="fox" x2="0" y2="1"><stop stop-color="#ffc24e"/><stop offset="1" stop-color="#ee481d"/></linearGradient>
+ <linearGradient id="shell" x2="0" y2="1"><stop stop-color="#d5ef76"/><stop offset="1" stop-color="#65b932"/></linearGradient>
+</defs>
+<g stroke="#111937" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+ <path fill="url(#gear)" d="M37 18V8H59V18L70 23L78 17L89 31L82 39L83 47H91V64H82Q79 85 48 85T14 64H5V47H13L14 39L7 31L18 17L26 23Z"/>
+ <path stroke="white" fill="none" stroke-width="5" d="M15 61H24L27 68H40V62H56V68H69L72 61H81M48 47V51"/>
+ <circle cx="32" cy="45" r="8" fill="#12152e" stroke="white"/>
+ <circle cx="64" cy="45" r="8" fill="#12152e" stroke="white"/>
+ <g transform="translate(96)">
+ <path fill="url(#bird)" d="M39 22Q16 3 43 12Q52 0 56 21Q84 25 86 55Q86 85 48 85T10 55Q12 29 39 22Z"/>
+ <path fill="#fffffa" stroke="none" d="M48 46Q30 24 19 54Q13 78 48 80Q83 78 77 54Q66 24 48 46"/>
+ <ellipse cx="32" cy="53" rx="4" ry="6"/><ellipse cx="64" cy="53" rx="4" ry="6"/>
+ <path fill="#ffb31e" d="M36 64Q48 48 60 64Q48 80 36 64Z"/>
+ </g>
+ <g transform="translate(192)">
+ <path fill="url(#fox)" d="M10 44Q4 27 11 8Q22 10 34 25Q48 20 62 25Q74 10 85 8Q92 27 86 44L92 62Q48 106 4 62Z"/>
+ <path fill="#ffcfca" stroke="none" d="M16 19L27 30L15 38ZM80 19L69 30L81 38Z"/>
+ <path fill="white" stroke="none" d="M9 61Q26 57 48 66Q70 57 87 61Q48 102 9 61"/>
+ <path d="M26 43L35 47M70 43L61 47"/>
+ <ellipse cx="32" cy="51" rx="4" ry="5"/><ellipse cx="64" cy="51" rx="4" ry="5"/>
+ <path d="M41 65Q48 61 55 65L48 71Z"/>
+ </g>
+ <g transform="translate(288)">
+ <path fill="url(#shell)" d="M12 46Q12 17 48 17T84 46Q96 84 48 85T12 46"/>
+ <ellipse fill="white" cx="30" cy="47" rx="9" ry="11"/><ellipse fill="white" cx="66" cy="47" rx="9" ry="11"/>
+ <ellipse cx="32" cy="48" rx="3" ry="5"/><ellipse cx="64" cy="48" rx="3" ry="5"/>
+ <path fill="#cded6a" stroke="none" d="M13 58Q48 45 83 58Q86 81 48 82Q10 80 13 58"/>
+ <path fill="none" d="M25 67Q48 78 71 67M42 59H43M53 59H54"/>
+ <path stroke="#6d3f27" stroke-width="10" d="M13 35Q48 5 83 35"/>
+ <ellipse transform="rotate(-20 30 23)" fill="#8fe9fc" stroke="#764221" stroke-width="6" cx="30" cy="23" rx="14" ry="9"/>
+ <ellipse transform="rotate(20 66 23)" fill="#8fe9fc" stroke="#764221" stroke-width="6" cx="66" cy="23" rx="14" ry="9"/>
+ </g>
+</g>
+</svg>

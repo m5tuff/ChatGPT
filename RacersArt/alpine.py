@@ -1,0 +1,96 @@
+"""Blender 5.3: continuous eroded ridgelines beyond Sunberry Bay."""
+from pathlib import Path
+import bpy
+import numpy as np
+
+out=Path(__file__).resolve().parents[1]/'GodotRacers'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+rng=np.random.default_rng(815)
+
+def noise(x,z,period):
+    x,z=x/period,z/period
+    i,j=np.floor(x).astype(int),np.floor(z).astype(int)
+    a,b=x-i,z-j
+    a,b=a*a*(3-2*a),b*b*(3-2*b)
+    grid=rng.uniform(-1,1,(256,256))
+    def row(k):return (1-a)*grid[i%256,k%256]+a*grid[(i+1)%256,k%256]
+    return (1-b)*row(j)+b*row(j+1)
+
+def blend(c,d,w):
+    return c+(np.array(d)-c)*np.clip(w,0,1)[...,None]
+
+# Angular sampling keeps the ridges equally detailed across the horizon.
+angle,r=np.meshgrid(np.linspace(1.13,5.19,861),np.linspace(274,649,99))
+x,z=r*np.sin(angle),r*np.cos(angle)
+s=angle*465
+warp=s+noise(x,z,94)*27+noise(x,z,33)*6
+crest=r+noise(x,z,115)*32
+h=np.zeros_like(x)-15
+for i in range(34):
+    mid=520+i*56+rng.uniform(-19,19)
+    ridge=rng.uniform(442,532)
+    height=rng.uniform(136,204)
+    h=np.maximum(h,height-np.hypot((warp-mid)*rng.uniform(.72,1.22),(crest-ridge)*.95))
+# Spurs run down from the crest. Carve progressively finer branching gullies.
+for period,depth in [(78,38),(37,22),(16,13),(8,6),(4,2.7)]:
+    h+=depth*(.33-np.abs(noise(warp,crest*.69,period)))
+h=np.maximum(h,65-np.abs(crest-346)*.82+noise(x,z,66)*28+noise(x,z,23)*17+noise(x,z,8)*8)
+h-=np.maximum(308-r,0)*2.8+np.maximum(r-589,0)*3
+h-=np.maximum(np.abs(angle-3.16)-1.77,0)*920
+points=np.stack([x,h,z],axis=-1)
+dr,da=np.gradient(points,axis=(0,1))
+normal=np.cross(dr,da)
+normal/=np.linalg.norm(normal,axis=2,keepdims=True)
+slope=normal[:,:,1]
+# Snow sits in bowls, exposing the steep faces and knife edges.
+crags=noise(x,z,13)
+snow=(h-119)/98+(slope-.75)*2.95+crags*.48
+rock=blend(np.array([.061,.094,.17]),[.24,.28,.39],slope+.21*crags)
+green=blend(np.array([.024,.083,.086]),[.15,.26,.092],slope+crags*.29)
+stone=blend(green,rock,(h-70)/37+(.64-slope)*1.7)
+color=blend(stone,[.75,.87,1],snow*3.4)
+# Baked lateral sunlight and occlusion from neighbouring spurs.
+shade=np.clip(.54+.49*normal[:,:,0]-.21*normal[:,:,2]+.23*slope,.32,1.28)
+for offset in (3,7,14,24):
+    obstruction=np.roll(h,-offset,axis=1)-h-offset*1.1
+    shade*=np.clip(1-obstruction*.013,.77,1)
+
+for k in [1,3,7]:
+    valley=(np.roll(h,k,1)+np.roll(h,-k,1)-2*h)/k
+    shade*=np.clip(1-valley*.047,.67,1.05)
+color=np.clip(color*shade[...,None],0,1)
+# Finer surface detail in UV space avoids adding distant geometry.
+tex=np.repeat(np.repeat(color,6,axis=0),3,axis=1)
+from PIL import Image
+import tempfile
+w,l=tex.shape[:2]
+surface=np.array(Image.fromarray((color*255).astype('uint8')).resize((l,w),Image.Resampling.BICUBIC),float)
+i,j=np.mgrid[:w,:l]
+detail=noise(j,i,11)*.19+noise(j,i,4)*.21+noise(j,i,1.6)*.13
+surface*=1+detail[:,:,None]
+tmp=tempfile.TemporaryDirectory()
+filename=Path(tmp.name)/'Summits.png'
+Image.fromarray(np.clip(surface[::-1],0,255).astype('uint8')).save(filename)
+mat=bpy.data.materials.new('Snowfields')
+mat.use_nodes=True
+nodes=mat.node_tree.nodes
+bsdf=nodes.get('Principled BSDF')
+bsdf.inputs['Roughness'].default_value=.94
+attr=nodes.new('ShaderNodeTexImage')
+attr.image=bpy.data.images.load(str(filename))
+mat.node_tree.links.new(attr.outputs['Color'],bsdf.inputs['Base Color'])
+for n in range(10):
+    sl=slice(86*n,86*n+87)
+    mesh=bpy.data.meshes.new(f'Alpine ridge {n}')
+    p=points[:,sl].reshape(-1,3)
+    a=np.arange(len(p)).reshape(-1,87)[:-1,:-1].ravel()
+    faces=np.vstack([np.stack([a,a+87,a+88],1),np.stack([a,a+88,a+1],1)])
+    mesh.from_pydata((p[:,[0,2,1]]*[1,-1,1]).tolist(),[],faces.tolist())
+    mesh.shade_smooth()
+    normals=normal[:,sl].reshape(-1,3)
+    mesh.normals_split_custom_set_from_vertices((normals[:,[0,2,1]]*[1,-1,1]).tolist())
+    uv=np.stack([(angle-1.13)/4.06,(r-274)/375],axis=-1)[:,sl].reshape(-1,2)
+    mesh.uv_layers.new().data.foreach_set('uv',uv[faces].astype('f').ravel())
+    mesh.materials.append(mat)
+    bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
+bpy.ops.export_scene.gltf(filepath=str(out/'alpine.glb'),export_format='GLB',export_yup=True)

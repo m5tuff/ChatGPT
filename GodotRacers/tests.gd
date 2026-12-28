@@ -4,21 +4,63 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	var front = load("res://front.tscn").instantiate()
+	root.add_child(front)
+	assert(front.page == "splash" and front.game == null)
+	front.menu(true)
+	front.screen.get_child(2).pressed.emit()
+	assert(not front.sound)
+	front.menu()
+	for solo in [true,false]:
+		front.launch(solo)
+		assert(front.page == "loading" and front.caption.text == "Loading")
+		while front.page == "loading": await process_frame
+		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
+		front.game.menu()
+		await process_frame
+		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
+	front.queue_free()
+	await process_frame
+	print("Menu and loading checks passed")
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.ui.sound = false
 	game.persist_records = false
 	assert(game.state == "menu")
-	assert(game.track.length > 1200 and game.track.length < 1300)
+	assert(game.track.length > 1343 and game.track.length < 1345)
+	for part in ["Shoulder", "Cedar"]:
+		assert(game.track.find_child(part, true, false) is MeshInstance3D)
+	var surface = game.track.find_child("Tarmac", true, false).material_override
+	assert(surface.shader == preload("res://road/asphalt.gdshader"))
+	assert(surface.get_shader_parameter("indirect") is Texture2D)
+	assert(surface.get_shader_parameter("baked_bounce") == (RenderingServer.get_current_rendering_method() != "forward_plus"))
+	var ridges: Array = game.track.find_children("Alpine ridge *","MeshInstance3D",true,false)
+	assert(ridges.size() == 10)
+	for ridge in ridges:
+		assert(ridge.material_override.shader == preload("res://alpine.gdshader"))
+		assert(ridge.material_override.get_shader_parameter("summits") is Texture2D)
+	assert(game.track.find_child("Granite", true, false).material_override.shader == preload("res://outcrop.gdshader"))
+	var crowns: Array = game.track.find_children("Canopy_*", "MeshInstance3D", true, false)
+	assert(not crowns.is_empty())
+	for group in Array(crowns) + [game.track.find_child("Spruce",true,false),game.track.find_child("Garden foliage",true,false)]:
+		assert(group.material_override is ShaderMaterial)
+		assert(group.material_override.shader == preload("res://canopy.gdshader"))
+		assert(group.material_override.get_shader_parameter("boughs") is Texture2D)
 	assert(game.music.stream.loop and game.music.stream.get_length() > 60)
 	for driver in 4:
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
 	game.begin_tour(false)
 	for shot in 4:
-		assert(game.state == "intro" and not game.ui.menu.visible and game.elapsed == -3)
+		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		game._process(3.0)
 	assert(game.state == "race" and game.elapsed == -3)
+	var minimap = game.ui.minimap
+	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
+	assert(minimap.point_at(-0.25).is_equal_approx(minimap.point_at(0.75)))
+	for i in 4:
+		for j in i:
+			assert(minimap.icons[i].distance_to(minimap.icons[j]) >= 26)
 	for i in 3: game.pilots[i].press_at = [-1.6,-0.6,-2.3][i]
 	game.ui.sound = true
 	for frame in 180: game.step(1.0/60,0,frame>=84,false,false)
@@ -71,6 +113,7 @@ func run():
 	for trial in [true,false]:
 		game.start(trial)
 		assert(game.cars[1].visible != trial)
+		assert(minimap.icons.size() == (1 if trial else 4))
 		for frame in 16000:
 			var target:Vector3 = game.track.sample((game.player.progress_m+10)/game.track.length)
 			var direction:Vector3 = (target-game.cars[0].position).normalized()
@@ -78,6 +121,12 @@ func run():
 			game.step(1.0/60,steering,true,false,false)
 			assert(absf(game.cars[0].position.y-game.track.sample(game.player.progress_m/game.track.length).y)<0.02)
 			assert(absf(game.player.lateral)<6.2)
+			if frame % 60 == 0:
+				for i in minimap.icons.size():
+					for j in i:
+						assert(minimap.icons[i].distance_to(minimap.icons[j]) >= 31.9)
+					var fraction: float = game.racers[i].progress_m / game.track.length
+					assert(minimap.anchors[i].is_equal_approx(minimap.point_at(fraction)))
 			if game.state=="finish": break
 		assert(game.state=="finish" and game.ui.results.visible)
 		print("Trial=",trial," time=",game.elapsed," place=",game.rank)
@@ -86,7 +135,7 @@ func run():
 				print("Drift boosts earned ", pilot.releases)
 				assert(pilot.releases > 0)
 		game.menu()
-		assert(game.ui.menu.visible)
+		assert(game.state == "menu" and not game.ui.results.visible)
 	print("Race checks passed")
 	quit()
 

@@ -6,7 +6,7 @@ import numpy as np
 OUT = Path(__file__).resolve().parents[1] / 'GodotRacers' / 'road'
 OUT.mkdir(exist_ok=True)
 K = np.array([(0,0,170),(70,0,170),(121,1,162),(170,6,116),(162,11,42),
-              (98,15,-42),(116,18,-126),(68,17,-176),(-12,10,-152),
+              (104,15,-32),(111,17,-79),(153,20,-131),(142,22,-185),(89,21,-208),(26,16,-166),(-12,10,-152),
               (-94,4,-168),(-166,1,-116),(-154,0,-36),(-72,6,26),
               (-126,7,124),(-88,1,168),(-45,0,170)],float)
 u = np.linspace(0,1,400,endpoint=False)[:,None]
@@ -61,8 +61,8 @@ rng = np.random.default_rng(116)
 grain = rng.normal(0,1,(1024,1024))
 x = np.arange(1024)
 wear = sum(np.exp(-((x-i)/31)**2) for i in [180,290,730,840])
-noise = grain*13 - wear*11 + rng.normal(0,2,(1,1024))
-rgb = np.clip(noise[:,:,None]+[84,88,103],0,255).astype('uint8')
+noise = grain*19 - wear*15 + rng.normal(0,2,(1,1024))
+rgb = np.clip(noise[:,:,None]+[77,76,85],0,255).astype('uint8')
 normal = np.stack([np.roll(grain,1,i)-grain for i in (0,1)]+[grain*0+8],axis=2)
 normal = (127.5+127.5*normal/np.linalg.norm(normal,axis=2,keepdims=True)).astype('uint8')
 paint('Tarmac','ffffff',.87,Image.fromarray(rgb),Image.fromarray(normal))
@@ -71,9 +71,22 @@ draw = ImageDraw.Draw(banner)
 font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',198)
 for y,c in [(171,'#031d70'),(158,'#fffdf0')]:
     draw.text((1024,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
+# Broken gravel edge fades into meadow beyond the asphalt.
+y,x=np.mgrid[:1024,:256]
+chip=rng.normal(0,1,x.shape)
+edge=x/256+.024*chip+.038*np.sin(y*np.pi/128)+.014*np.cos(y*np.pi/32)
+mix=np.clip((edge-.04)*7,0,1)[:,:,None]
+turf=np.clip((edge-.18)*6,0,1)[:,:,None]
+rgb=(1-mix)*[78,76,84]+mix*((1-turf)*[158,133,98]+turf*[93,145,48])
+rgb*=1+.133*chip[:,:,None]+.045*np.sin(x*.37+y*.17)[:,:,None]
+paint('Shoulder','ffffff',.94,Image.fromarray(rgb.clip(0,255).astype('uint8')))
+grain=rng.normal(0,6,(256,256))+rng.normal(0,10,(256,1))+7*np.sin(y[:256]*.35+np.cos(x[:256]*.047))
+paint('Cedar','ffffff',.78,Image.fromarray((grain[:,:,None]+[143,85,46]).clip(0,255).astype('uint8')))
+paint('Endgrain','b78756')
+paint('Bolt','475260',.32)
 paint('Title','ffffff',image=banner)
 for name,hexcode in dict(cream='fffdf1',red='f32248',ink='162645',blue='1045ca',
-                         wall='627088',gold='ffaf05',verge='28c2aa',steel='bcd3ec').items():
+                         wall='627088',gold='ffaf05',verge='8db643',violet='8040cf',rail='8696ad',paving='bcb2ac',steel='bcd3ec').items():
     paint(name,hexcode)
 paint('mint','34fff8',glow=.8)
 paint('light','ffed64',glow=.7)
@@ -125,19 +138,36 @@ for i in range(N):
                 strip(mat,i,a,b,h,k)
             else:
                 strip(mat,i,-b,-a,h if k is None else k,h)
-        lane('cream',6.32,6.51,.013)
-        lane('red' if i%4<2 else 'cream',6.67,7.68,.016,.105)
-        lane('verge',7.68,9.25,.105,0)
-        lane('wall',9.25,10,0,-.8)
-        lane('wall',10,10,-.8,-25)
-        lane('red' if i%8<4 else 'cream',9,9,0,.92)
-        lane('steel',9,9.44,.92,.92)
-        lane('ink',9.44,9.44,.92,-.25)
-        if i%5==0:
-            box('ink',at(i,9.22*side,.6),F[i],.19,1.26,.5)
-            box('light',at(i,9.22*side,1.23),F[i],.2,.15,.54)
+        forest = 231 <= i < 652
+        city = 669 <= i < 950
+        if forest:
+            for a,b,h,k in [(7.0,8.6,0,0),(8.6,10.7,0,-.8)]:
+                corners=[(i,a,h),(i,b,k),(i+1,b,k),(i+1,a,h)][::side]
+                face('Shoulder',[at(j,d*side,y) for j,d,y in corners],
+                     [(.026+.948*(d-7)/3.7,j/12) for j,d,y in corners])
+            if not 443 <= i < 505:
+                continue
+        else:
+            lane('cream',6.32,6.51,.013)
+            lane('red' if i%4<2 else 'cream',6.67,7.53,.016,.105)
+            lane('paving' if city else 'verge',7.53,9.25,.105,0)
+            lane('wall',9.25,10,0,-.8)
+            lane('wall',10,10,-.8,-25)
+        if city or i < 28 or i > 1172:
+            lane(('violet' if city else 'red') if i%8<4 else 'cream',9,9,0,.86)
+            lane('cream',9,9.44,.86,.86)
+            lane('ink',9.44,9.44,.86,-.25)
+        else:
+            # Folded metal crash rail with a recessed centre and reflective studs.
+            lane('ink',9.14,8.96,.43,.53)
+            lane('rail',8.96,9.09,.53,.68)
+            lane('wall',9.09,8.96,.68,.83)
+            lane('steel',8.96,9.14,.83,.93)
+            if i%4==0:
+                box('wall',at(i,9.25*side,.44),F[i],.18,1.08,.22)
+                box('gold',at(i,8.94*side,.76),F[i],.22,.13,.06)
     bend = np.dot(F[(i+7)%N]-F[i-7],R[i])
-    if abs(bend)>.27 and i%14==0:
+    if abs(bend)>.235 and i%14==0 and not 437<i<510:
         side = -np.sign(bend)
         axis = F[i]*.80 + R[i]*side*.6
         right = np.cross(axis,up)*(-side)
@@ -149,6 +179,21 @@ for i in range(N):
             for sign in (-1,1):
                 a,b = q+sign*.71*up,q+.56*right
                 face('light',[a,b,b+.54*right,a+.54*right])
+
+# Split rails along selected bends, following the local slope at each post.
+for side,starts in [(-1,[248,299,381,420,548,617]),(1,[270,337,403,531,580,632])]:
+    for start in starts:
+        for j in range(5+start%3):
+            i=start+3*j
+            center=at(i,9.23*side,0)
+            box('Cedar',center-.08*up,F[i],.29,2.25,.3)
+            box('Endgrain',center+1.06*up,F[i],.30,.06,.31)
+            for h in (.28,.82):
+                end=at(i,9.05*side,h)
+                box('Bolt',end-R[i]*side*.09,F[i],.075,.075,.05)
+                if j:
+                    prev=at(i-3,9.05*side,h)
+                    box('Cedar',(prev+end)/2,(end-prev)/np.linalg.norm(end-prev),np.linalg.norm(end-prev)+.05,.2,.16)
 
 # Each pad follows the actual gradient and curvature.
 for pad in (156,516,912):
@@ -180,6 +225,7 @@ box('ink',at(0,0,7.5),F[0],1.45,3.35,18)
 box('gold',at(0,0,9.19),F[0],1.64,.18,18.33)
 box('mint',at(0,0,5.85),F[0],1.54,.12,18.33)
 face('Title',[at(0,r,h)-F[0]*.78 for r,h in [(-6.3,6.05),(6.3,6.05),(6.3,8.95),(-6.3,8.95)]])
+face('Title',[at(0,r,h)+F[0]*.78 for r,h in [(6.3,6.05),(-6.3,6.05),(-6.3,8.95),(6.3,8.95)]])
 for x in [-2,-1,0,1,2]:
     box('ink',at(0,x,5.51),F[0],.8,.75,.9)
     box('light',at(0,x,5.5)-F[0]*.42,F[0],.12,.44,.53)

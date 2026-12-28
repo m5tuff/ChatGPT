@@ -37,6 +37,12 @@ def save(name):
         mesh.materials.append(materials[color])
     for f, m in zip(mesh.polygons,slots):
         f.material_index = mesh.materials.find(m)
+    if 'cloth' in slots:
+        uv=mesh.uv_layers.new()
+        for f,m in zip(mesh.polygons,slots):
+            if m=='cloth':
+                for idx,pt in zip(f.loop_indices,[(0,0),(1,0),(1,1),(0,1)]):
+                    uv.data[idx].uv=pt
     assert not mesh.validate(), name
     obj = bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(obj)
@@ -109,7 +115,7 @@ drum(38.6,2,.24,'iron',n=8)
 box(1.6,40,0,3,.95,.1,'sun')
 save('Beacon Island')
 
-for k,(x,z,yaw) in enumerate([(60,-120,1.4),(135,-95,-1.85)]):
+for k,(x,z,yaw) in enumerate([(78,-92,1.4),(144,-81,-1.85)]):
     frame((x,14,z),yaw)
     drum(-8,9,7,'stone',6)
     drum(1,5,6,'cream',5)
@@ -179,4 +185,143 @@ for z in (-2.45,2.45):
         beam((x,9,z*1.04),(x+2,12,z*1.04),.26,'cream')
         beam((x+2,12,z*1.04),(x+4,9,z*1.04),.26,'cream')
 save('Bay Walk')
+# Cedar arch footbridge. Supports are beyond both guardrails.
+def local(i):
+    dx,_,dz = path[i+1]-path[i-1]
+    frame(path[i],atan2(dx,dz))
+
+local(320)
+def rise(x):
+    return 8.6-.015*x*x
+for s in (-1,1):
+    for j in range(13):
+        for k in range(3):
+            box(s*11.7, j*.69-2, (k-1)*1.6, 3.28, .67, 1.58, rng.choice(['stone','rock','sand']))
+    box(s*11.7,6.1,0,3.8,.56,5.15,'cream')
+    for z in (-1.88,1.88):
+        beam((s*11.7,5.9,z),(s*6.9,7.89,z),.51,'beam')
+for j in range(-27,27):
+    x = j*.6
+    beam((x,rise(x),0),(x+.58,rise(x+.58),0),.29,'wood' if j%3 else 'sand',4)
+for z in (-1.88,1.88):
+    for j in range(-9,10):
+        x=j*1.8
+        h=rise(x)
+        box(x,h+.55,z,.31,2.1,.31,'wood')
+        box(x,h+1.51,z,.37,.09,.37,'sun')
+        box(x,h+1.62,z,.34,.15,.34,'beam')
+        if j<9:
+            for dy,w,c in [(-.42,.58,'beam'),(-.25,.36,'wood'),(.43,.17,'wood'),(1.3,.24,'wood')]:
+                beam((x,h+dy,z),(x+1.8,rise(x+1.8)+dy,z),w,c,.42)
+save('Cedar crossing')
+
+# Batch street furniture by neighbourhood, retaining frustum culling.
+def transform(i):
+    global rot, origin
+    dx,_,dz = path[i+1]-path[i-1]
+    yaw=atan2(dx,dz)
+    origin=path[i]
+    rot=np.array([[cos(yaw),0,sin(yaw)],[0,1,0],[-sin(yaw),0,cos(yaw)]])
+
+def bench(s):
+    x=s*11.7
+    for z in (-1,1):
+        for a in (-.22,.22):
+            box(x+a,.36,z,.09,.55,.09,'iron')
+        box(x,.62,z,.79,.11,.14,'iron')
+        box(x+s*.36,1,z,.1,.98,.14,'iron')
+    for j in range(4):
+        box(x+.18*j-.25,.71,0,.169,.085,2.64,'wood')
+        box(x+s*.26,1+j*.15,0,.11,.13,2.64,'sand')
+
+def cafe(s):
+    x=s*12
+    beam((x,.1,0),(x,3.43,0),.072,'beam',sides=6)
+    beam((x,1.1,0),(x,1.2,0),1.46,'cream',sides=12)
+    for z in (-1.1,1.1):
+        box(x,.64,z,.64,.14,.62,'wood')
+        box(x,.35,z,.12,.55,.12,'iron')
+        box(x,1,1.22*z,.64,.7,.09,'scarlet')
+    for k in range(12):
+        def rim(j,h):
+            return (x+2.06*sin(j*pi/6),h,2.06*cos(j*pi/6))
+        m='red' if k%2==0 else 'cream'
+        shape([(x,3.37,0),rim(k,2.74),rim(k+1,2.74),rim(k+1,2.51),rim(k,2.51)],
+              [(0,1,2),(1,4,3,2)],m)
+
+def garden(s):
+    x=s*11.24
+    box(x,.47,0,1.56,.74,4.52,'stone')
+    box(x,.87,0,1.7,.18,4.64,'cream')
+    box(x,.98,0,1.46,.11,4.32,'beam')
+    for k in range(11):
+        z=.37*(k-5)
+        for t in (-1,1):
+            a=x+t*.36
+            beam((a,1,z),(a,1.36,z),.74,'moss',sides=6,top=.46)
+            b=a+rng.uniform(-.17,.17)
+            beam((b,1.28,z),(b,rng.uniform(1.46,1.65),z),.38,rng.choice(['sun','cream','plum','red']),sides=5,top=.25)
+
+# Mascot street flags with stitched edges and a checkerboard hem.
+from PIL import Image,ImageDraw
+from tempfile import TemporaryDirectory
+cache=TemporaryDirectory()
+canvas=Image.new('RGB',(256,512),'#244fc4')
+brush=ImageDraw.Draw(canvas)
+for j in range(8):
+    for y in (0,480):
+        if j%2==0:
+            brush.rectangle((32*j,y,32*j+31,y+31),fill='#72bafa')
+brush.rounded_rectangle((40,169,216,325),63,fill='white')
+for j in range(5):
+    a=j*pi/4
+    brush.polygon([(128+u*cos(a)+v*sin(a),249+u*sin(a)-v*cos(a)) for u,v in
+                   [(-19,61),(19,61),(16,100),(-16,100)]],fill='white')
+for x in (93,163):
+    brush.ellipse((x-15,225,x+15,255),fill='#244fc4')
+brush.line([(40,275),(70,275),(70,288),(110,288),(110,275),(146,275),(146,288),(186,288),(186,275),(216,275)],fill='#244fc4',width=7)
+file=Path(cache.name)/'bay_flags.png'
+canvas.save(file)
+cloth=bpy.data.materials.new('cloth')
+cloth.use_nodes=True
+tex=cloth.node_tree.nodes.new('ShaderNodeTexImage')
+tex.image=bpy.data.images.load(str(file))
+cloth.node_tree.links.new(tex.outputs['Color'],cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+materials['cloth']=cloth
+
+def banner(s):
+    x=s*11.1
+    beam((x,-2,0),(x,6.42,0),.16,'iron',sides=8)
+    for y in (.22,.74,5.75,6.24):
+        beam((x,y,0),(x,y+.14,0),.27,'sun',sides=8)
+    box(x-s*.92,6,0,2.12,.09,.1,'iron')
+    a,b=x-s*.18,x-s*1.82
+    shape([(a,2.64,0),(b,2.64,0),(b,5.94,0),(a,5.94,0)],[(0,1,2,3)],'cloth')
+
+for start in range(666,954,36):
+    frame((0,0,0))
+    for i in range(start,start+36):
+        transform(i)
+        k=len(vertices)
+        for s in (-1,1):
+            if i%2==0:
+                def curb(j,d):
+                    vec=path[j+1]-path[j-1]
+                    offset=np.array([vec[2],0,-vec[0]])
+                    return path[j]+offset*d*s/np.linalg.norm(offset)
+                # Constant-radius pavements, with contrasting edging.
+                for d,e,h,c in [(9.46,18,.1,'stone' if i%4 else 'sand'),(9.46,9.87,.13,'cream')]:
+                    v=[curb(j,l)+[0,h,0] for j,l in [(i,d),(i,e),(i+2,e),(i+2,d)]]
+                    shape([(p-origin) @ rot for p in v],[(0,3,2,1) if s>0 else (0,1,2,3)],c)
+            if i%6==0:
+                [garden,bench,garden,cafe,garden,banner][((i-start)//6 + (3 if s>0 else 0))%6](s)
+        vertices[k:] = list(np.array(vertices[k:]) @ rot.T + origin) if len(vertices)>k else []
+    origin=np.zeros(3)
+    rot=np.eye(3)
+    save('Avenue '+str(start))
+for i in (288,311,344,369,407,541,585,616):
+    local(i)
+    for s in (-1,1):
+        banner(s)
+    save('Rally '+str(i))
 bpy.ops.export_scene.gltf(filepath=str(out/'landmarks.glb'),export_format='GLB',export_yup=True)

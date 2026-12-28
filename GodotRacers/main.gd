@@ -1,5 +1,7 @@
 extends Node3D
 
+signal return_requested
+
 const Kart = preload("res://kart.gd")
 const Racer = preload("res://racer.gd")
 var racers: Array[Racer] = []
@@ -34,71 +36,126 @@ func _ready():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("2398ff")
-	sky.sky_horizon_color = Color("92d4ff")
-	sky.sky_curve = 0.09
-	sky.ground_bottom_color = Color("695444")
-	sky.ground_horizon_color = Color("bad8ff")
-	sky.sun_angle_max = 9.0
+	var sky := PanoramaSkyMaterial.new()
+	sky.panorama = preload("res://summer.jpg")
 	env.sky.sky_material = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.05
 	env.glow_enabled = true
-	env.glow_bloom = 0.065
+	env.glow_bloom = 0.025
 	env.glow_intensity = 0.68
 	env.glow_hdr_threshold = 1.18
 	env.fog_enabled = true
-	env.fog_light_color = Color("bedaff")
-	env.fog_density = 0.0026
+	env.fog_light_color = Color("b6d2fb")
+	env.fog_sun_scatter = 0.14
+	env.fog_density = 0.0021
 	env.fog_sky_affect = 0.12
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
+	var renderer := RenderingServer.get_current_rendering_method()
+	env.ssao_enabled = renderer in ["forward_plus","gl_compatibility"]
+	env.ssao_radius = 1.18
+	env.ssao_intensity = 1.65
+	env.ssao_detail = 0.65
+	env.ssao_light_affect = 0.21
+	if renderer == "forward_plus":
 		env.sdfgi_enabled = true
 		env.sdfgi_use_occlusion = true
 		env.sdfgi_bounce_feedback = 0.62
 		env.sdfgi_min_cell_size = 0.55
 		env.sdfgi_cascades = 4
-		env.ssao_enabled = true
-		env.ssao_radius = 1.4
-		env.ssao_intensity = 1.25
+		env.ssil_enabled = true
+		env.ssil_radius = 2.3
+		env.ssil_intensity = 0.64
+		env.ssr_enabled = true
+		env.ssr_max_steps = 40
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = 0.00055
+		env.volumetric_fog_length = 84.0
+		env.fog_density = 0.00155
 	else:
 		# Compatibility processes lighting in a narrower range than Forward+.
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_sky_contribution = 0.42
-		env.ambient_light_color = Color("e2ecff")
-		env.ambient_light_energy = 0.41
-		env.tonemap_exposure = 0.87
-		env.glow_intensity = 0.27
+		env.ambient_light_color = Color("bccfed")
+		env.ambient_light_energy = 0.28
+		env.tonemap_exposure = 0.82
+		env.glow_intensity = 0.19
 		env.fog_density = 0.0015
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-33, 54, 0)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 55
-	sun.light_color = Color("ffe2b7")
-	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.84
+	sun.directional_shadow_max_distance = 82
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 1.35
+	sun.light_angular_distance = 0.7 if renderer == "forward_plus" else 0.0
+	sun.light_color = Color("ffdfb0")
+	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.66
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -126, 0)
 	fill.light_color = Color("b0d7ff")
-	fill.light_energy = 0.38 if env.sdfgi_enabled else 0.19
+	fill.light_energy = 0.38 if env.sdfgi_enabled else 0.09
 	fill.light_specular = 0.55
 	add_child(fill)
 	add_child(track)
-	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb")]:
+	# Pool light under alternating pairs of recessed ceiling fixtures.
+	for i in range(447,505,14):
+		var lamp := OmniLight3D.new()
+		lamp.position = track.sample(i / 1200.0) + Vector3.UP * 6.5
+		lamp.light_color = Color("ffbf70")
+		lamp.omni_range = 11
+		lamp.omni_attenuation = 0.6
+		lamp.light_energy = 1.2
+		track.add_child(lamp)
+	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb"), preload("res://mountain.glb"), preload("res://alpine.glb"), preload("res://verge.glb"), preload("res://park.glb"), preload("res://cars.glb"), preload("res://boulevard.glb")]:
 		track.add_child(scenery.instantiate())
+	var foliage := ShaderMaterial.new()
+	foliage.shader = preload("res://canopy.gdshader")
+	foliage.set_shader_parameter("boughs", preload("res://island_boughs.png"))
+	var skyline := ShaderMaterial.new()
+	skyline.shader = preload("res://alpine.gdshader")
+	skyline.set_shader_parameter("summits", preload("res://alpine_Summits.png"))
+	var cliff := ShaderMaterial.new()
+	cliff.shader = preload("res://outcrop.gdshader")
+	cliff.set_shader_parameter("granite", preload("res://mountain_Granite.png"))
+	cliff.set_shader_parameter("grass", preload("res://mountain_Meadow.png"))
+	var asphalt := ShaderMaterial.new()
+	asphalt.shader = preload("res://road/asphalt.gdshader")
+	asphalt.set_shader_parameter("aggregate", preload("res://road/circuit_TarmacBase Color.png"))
+	asphalt.set_shader_parameter("grain", preload("res://road/circuit_TarmacNormal.png"))
+	asphalt.set_shader_parameter("indirect", preload("res://road/indirect.png"))
+	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		if mesh.name == "Tarmac":
+			mesh.material_override = asphalt
+		elif mesh.name.begins_with("Alpine ridge "):
+			mesh.material_override = skyline
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name == "Granite":
+			mesh.material_override = cliff
+		elif mesh.name.begins_with("Canopy_") or mesh.name == "Garden foliage":
+			mesh.material_override = foliage
+		elif mesh.name == "Spruce":
+			var spruce := foliage.duplicate() as ShaderMaterial
+			spruce.set_shader_parameter("boughs", preload("res://mountain_Spruce.png"))
+			spruce.set_shader_parameter("has_bark", false)
+			mesh.material_override = spruce
 	add_child(engine)
 	add_child(music)
 	music.stream = preload("res://music.ogg")
 	music.stream.loop = true
 	music.volume_db = -8
-	if DisplayServer.get_name() != "headless": music.play()
+	if ui.sound and DisplayServer.get_name() != "headless": music.play()
 	for i in 4:
 		var car = Kart.new()
 		car.driver = i
@@ -113,7 +170,7 @@ func _ready():
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
-	menu()
+	tour.shot(cam,track,ui)
 	if OS.has_feature("web"):
 		warm_effects()
 
@@ -144,7 +201,7 @@ func place(car:Node3D, meters:float, lane:float, angle:float):
 
 func warm_effects():
 	# WebGL compiles variants on draw. Submit real geometry behind the opaque
-	# menu panel, with the same vertex layouts and instancing as during play.
+	# loading screen, with the same vertex layouts and instancing as during play.
 	var batch := Node3D.new()
 	cam.add_child(batch)
 	batch.position = Vector3(-0.49, 0, -1)
@@ -175,7 +232,6 @@ func begin_tour(is_trial: bool):
 	start(is_trial, true)
 	state = "intro"
 	tour.time = 0
-	ui.menu.hide()
 	ui.results.hide()
 	ui.hud.hide()
 	ui.tour_bar.show()
@@ -197,24 +253,10 @@ func countdown():
 
 func menu():
 	end_tour()
-	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	marks.reset()
-	cars[0].motion(0,0,0,0)
 	state = "menu"
-	for car in cars: car.visible = car == cars[0]
-	place(cars[0], 10, 0, 0)
-	cars[0].animate(0,0,false,false,1.0)
-	cars[0].reset_physics_interpolation()
-	ui.show_menu()
-	preview()
-
-func preview():
-	var pos := cars[0].position
-	var dir := -cars[0].basis.z
-	cam.fov = 43
-	cam.position = pos + dir.rotated(Vector3.UP,0.75+0.17*sin(clock*0.52))*5.2 + Vector3.UP*2.15
-	cam.look_at(pos+Vector3.UP*0.86)
-	cam.look_at(pos+Vector3.UP*0.86-cam.basis.x*1.52)
+	ui.results.hide()
+	ui.hud.hide()
+	return_requested.emit()
 
 func start(is_trial:bool, touring := false):
 	trial = is_trial
@@ -250,10 +292,8 @@ func _process(delta):
 		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
-	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * (1.0 if state == "menu" else 10.0) - Vector3.RIGHT*3.0
-	if state == "menu":
-		preview()
-	elif state == "race":
+	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
+	if state == "race":
 		cam.fov = lerpf(cam.fov,62+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading() -> Vector3:
@@ -288,16 +328,16 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		separate_karts()
 	grid(dt,steer)
 	var lap := clampi(1+floori(player.progress_m/track.length),1,3)
-	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if player.boost>0 else ""))
+	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else "")
 	ui.update_hud(lap,rank,player.speed*3.6,maxf(0,elapsed),player.charge,minf(1,player.boost/1.7),msg)
 	if player.progress_m>=3*track.length:
 		state = "finish"
 		var result := "PLACE %d / 4" % rank
 		if trial:
-			var best:float = record.get_value("trial","best",INF)
+			var best:float = record.get_value("trial","alpine_best",INF)
 			result = "NEW BEST!" if elapsed<best else "BEST %.2f s" % best
 			if elapsed<best and persist_records:
-				record.set_value("trial","best",elapsed)
+				record.set_value("trial","alpine_best",elapsed)
 				record.save("user://sunberry_gp.cfg")
 		ui.finish("%s   •   %.2f s" % [result,elapsed])
 		beep(1300)

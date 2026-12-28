@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource path="res://front.gd" type="Script" id="1"]
+
+[node name="Front" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1")
