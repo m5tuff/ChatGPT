@@ -37,6 +37,40 @@ func run() -> void:
         if absf(p.position.y - point.y) > 0.025:
             fail("Step down %s" % p.position)
             return
+    var q = scene.get_node("Quest")
+    for i in 24:
+        q.complete_task()
+    if not q.finished or q.cleared!=0 or not q.seated or not q.result.begins_with("Work complete"):
+        fail("Work-only route")
+        return
+    q.finished = false
+    q.work = 3
+    q.tick_clock(51.0)
+    if not q.finished or not q.result.begins_with("Fired"):
+        fail("Overtime failure")
+        return
+    q.finished = false
+    q.pressure = 0.0
+    q.stage = 3
+    q.seated = false
+    p.position = q.SCRUM
+    q.interact()
+    if q.seconds != 70:
+        fail("Time request")
+        return
+    for i in 3:
+        p.position = q.SOURCES[i]
+        q.interact()
+        if q.cleared != i+1:
+            fail("Source interaction")
+            return
+        if i<2:
+            p.position = q.BOSS
+            q.interact()
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.kit!=2:
+        fail("Silence route")
+        return
+    print("Both victories, permits, purchases and overtime checked")
     print("Office checks passed")
     quit()
 

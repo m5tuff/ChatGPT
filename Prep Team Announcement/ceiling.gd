@@ -86,11 +86,16 @@ func lamp(x: float, z: float, height := 3.09) -> void:
     piece("diffuser",Vector3(x,height-0.058,z),Vector3(2.35,0.03,0.213))
 
 func _ready() -> void:
+    var carpet := ShaderMaterial.new()
+    carpet.shader = preload("res://carpet.gdshader")
+    carpet.set_shader_parameter("irradiance",preload("res://irradiance.png"))
     var concrete := finish("deck")
     var white := finish("paint")
     for item in $"../Office".get_children():
         if item is MeshInstance3D and str(item.name).begins_with("office_"):
             var id := str(item.name).trim_prefix("office_")
+            if id in ["7","17","19"]:
+                item.material_override = carpet
             if not id.is_valid_int() or int(id) in [2,7,15,16,17,19]:
                 continue
             item.material_override = concrete if int(id) in [11,30] else white
@@ -118,7 +123,7 @@ func _ready() -> void:
         var sky := OmniLight3D.new()
         sky.position = Vector3(p.x,2.39,p.y)
         sky.light_color = Color("e0efff")
-        sky.light_energy = 1.15
+        sky.light_energy = 1.28
         sky.omni_range = 9.0
         sky.omni_attenuation = 0.75
         add_child(sky)
@@ -130,6 +135,6 @@ func _ready() -> void:
         light.spot_angle = 72
         light.spot_range = 6.7
         light.spot_attenuation = 0.6
-        light.light_energy = 0.54
+        light.light_energy = 0.68
         light.light_color = Color("fff0d6")
         add_child(light)

@@ -16,7 +16,7 @@ func _ready() -> void:
             door = part
         if part.name in [&"office_2", &"office_16", &"office_15"]:
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        if str(part.name).begins_with("Window_") or str(part.name).begins_with("White_vertical"):
+        if str(part.name).begins_with("Window_"):
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if str(part.name).begins_with("White_vertical") or part.name == &"office_12":
             continue
@@ -44,6 +44,8 @@ func _ready() -> void:
     print("Office ready: ", solids, " collision meshes")
 
 func _input(event: InputEvent) -> void:
+    if $Quest.seated or $Quest.finished:
+        return
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     if event.is_action_pressed("ui_cancel"):
@@ -53,6 +55,9 @@ func _input(event: InputEvent) -> void:
         eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * 0.0024, -1.5, 1.5)
 
 func _physics_process(delta: float) -> void:
+    if $Quest.seated or $Quest.finished:
+        hint.hide()
+        return
     hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
     var axis := Vector3.ZERO
     if not hint.visible:

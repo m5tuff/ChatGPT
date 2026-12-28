@@ -1,6 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://walk.gd" id="1"]
+[ext_resource type="Script" path="res://quest.gd" id="4"]
 [ext_resource type="Script" path="res://ceiling.gd" id="3"]
 [ext_resource type="PackedScene" path="res://Office.glb" id="2"]
 
@@ -13,7 +14,7 @@ background_mode = 1
 background_color = Color(0.65, 0.82, 0.97, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.95, 0.97, 1, 1)
-ambient_light_energy = 0.41
+ambient_light_energy = 0.31
 
 [sub_resource type="StyleBoxFlat" id="Panel"]
 bg_color = Color(0.035, 0.085, 0.1, 0.92)
@@ -35,9 +36,9 @@ script = ExtResource("1")
 environment = SubResource("Sky")
 
 [node name="Daylight" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-19, -128, 0)
+rotation_degrees = Vector3(-22, -121, 0)
 light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 1.55
+light_energy = 2.45
 shadow_enabled = true
 directional_shadow_max_distance = 36.0
 
@@ -70,8 +71,11 @@ grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/normal = SubResource("Panel")
 theme_override_font_sizes/font_size = 18
-text = "Click to enter   ·   WASD to walk   ·   Mouse to look   ·   Esc to release"
+text = "Click to resume"
 horizontal_alignment = 1
 
 [node name="IndustrialCeiling" type="Node3D" parent="."]
 script = ExtResource("3")
+
+[node name="Quest" type="Node3D" parent="."]
+script = ExtResource("4")
