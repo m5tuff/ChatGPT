@@ -1,0 +1,117 @@
+extends RefCounted
+const CRUISE := 26.0
+const BOOST_SPEED := 38.0
+var progress_m := 0.0
+var lateral := 0.0
+var heading := Vector3.FORWARD
+var speed := 0.0
+var charge := 0.0
+var boost := 0.0
+const HOP := 0.36
+var launch_start := 0.0
+const SPIN_TIME := 0.5
+var spin := 0.0
+var air := 0.0
+var space_down := false
+var drift_side := 0.0
+var slip := 0.0
+var drift := false
+
+var steer := 0.0
+var car: Node3D
+var human: bool
+
+func _init(game, index: int, meters: float, lane: float):
+	car = game.cars[index]
+	human = index == 0
+	progress_m = meters
+	lateral = lane
+	game.place(car, meters, lane, 0)
+	heading = game.forward(meters/game.track.length).slide(Vector3.UP).normalized()
+
+func update_launch(game, before: float, gas: bool):
+	if before >= 0: return
+	if not gas:
+		launch_start = 0.0
+	elif launch_start == 0.0:
+		launch_start = -before
+	if game.elapsed < 0: return
+	if launch_start > 2.00001:
+		spin = SPIN_TIME
+		if game.ui.sound: game.engine.spin_out(human)
+	elif launch_start > 1.00001:
+		boost = 1.45
+		speed = 19.0
+		if human: game.beep(1100)
+
+func update_slide(game, dt: float, held: bool):
+	if held and not space_down and air <= 0 and speed > 0.1:
+		air = HOP
+		if human and game.ui.sound: game.engine.bounce(true)
+		drift_side = signf(steer)
+	space_down = held
+	if air > 0:
+		if drift_side == 0: drift_side = signf(steer)
+		air = maxf(0, air - dt)
+		if air == 0 and human and game.ui.sound: game.engine.bounce(false)
+		if air == 0 and held and drift_side != 0 and speed > 0.1:
+			drift = true
+	if drift and (not held or speed <= 0.1):
+		drift = false
+		if charge >= 0.32:
+			boost = maxf(boost, 0.55 + charge * 1.15)
+			if human: game.beep(1300)
+		charge = 0
+	var target := 0.0
+	if drift:
+		charge = minf(1, charge + dt * 0.93)
+		target = drift_side * (0.39 + 0.25 * steer * drift_side)
+	slip = lerpf(slip, target, 1.0 - exp(-6.0 * dt))
+
+
+func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, slide: bool):
+	var track = game.track
+	steer = turn
+	update_launch(game, before, gas)
+	if game.elapsed >= 0:
+		boost = maxf(0,boost-dt)
+		if spin > 0:
+			spin = maxf(0, spin - dt)
+			if spin < 0.00001: spin = 0
+			speed = 0
+			return
+		update_slide(game, dt, slide)
+		var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
+		if brake:
+			# Stop before engaging reverse. Cancel boost so releasing the
+			# brake cannot launch the kart forward again.
+			boost = 0.0
+			goal = 0.0 if speed>0 or gas else -7.0
+		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
+		var t:float = progress_m/track.length
+		# Steering changes world heading. The spline measures progress and wall clearance only.
+		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < 6.0 else signf(speed) * 1.85)
+		var steering := steer
+		if drift and steer * drift_side < 0:
+			# Countersteering opens the arc without switching drift sides.
+			steering = drift_side * 0.18
+		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
+		var next: Vector3 = car.position + heading * speed * dt
+		var length_m:float = track.length
+		var offset:float = track.closest_meters(next)
+		# Unwrap the start line in both directions so reversing cannot add laps.
+		progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
+		var fraction := offset / length_m
+		var right: Vector3 = game.forward(fraction).cross(Vector3.UP).normalized()
+		next.y = track.sample(fraction).y
+		lateral = (next - track.sample(fraction)).dot(right)
+		car.position = next
+		if absf(lateral)>6.15:
+			lateral = signf(lateral)*6.12
+			car.position = track.sample(fraction) + right*lateral
+			speed *= 0.78
+		for pad in track.pads:
+			var center:float = (floor(t)+pad)*track.length
+			if t*track.length < center and progress_m>=center:
+				boost = 1.4
+				if human: game.beep(1050)

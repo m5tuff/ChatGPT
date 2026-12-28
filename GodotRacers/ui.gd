@@ -3,6 +3,8 @@ extends CanvasLayer
 signal start(trial: bool)
 signal menu_requested
 
+var tour_bar := ColorRect.new()
+var tour_title: Label
 var camera_shake := true
 var sound := true
 const NAVY := Color("#121942")
@@ -103,6 +105,13 @@ func _ready() -> void:
 	_text(menu,"SPACE   Jump · Hold to drift    ESC   Menu",Rect2(50,639,380,31),17,WHITE)
 	_build_hud()
 	_build_results()
+	add_child(tour_bar)
+	tour_bar.color = Color("101739ed")
+	tour_bar.position.y = 635
+	tour_bar.size = Vector2(1280,85)
+	tour_title = _text(tour_bar,"",Rect2(42,0,750,85),34,YELLOW,true)
+	_text(tour_bar,"SPACE    Skip tour",Rect2(1020,0,250,85),21,WHITE)
+	tour_bar.hide()
 	show_menu()
 
 func _text(parent: Control, content: String, box: Rect2, px: int, color: Color, slanted := false, centered := false) -> Label:

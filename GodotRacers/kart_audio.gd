@@ -2,12 +2,15 @@ extends Node
 ## Seamless samples keep synthesis off the web audio thread.
 var motor := AudioStreamPlayer.new()
 var tires := AudioStreamPlayer.new()
+var spin_sound := AudioStreamPlayer.new()
 var suspension := AudioStreamPlayer.new()
 var rpm := 0.0
 var scrub := 0.0
 
 func _ready():
 	add_child(suspension)
+	add_child(spin_sound)
+	spin_sound.stream = preload("res://spin.wav")
 	suspension.volume_db = -11
 	setup(motor, preload("res://motor.wav"))
 	setup(tires, preload("res://tire.wav"))
@@ -26,6 +29,7 @@ func active(enabled: bool):
 			player.stop()
 	if not enabled:
 		suspension.stop()
+		spin_sound.stop()
 		rpm = 0
 		scrub = 0
 
@@ -46,3 +50,10 @@ func drive(dt: float, speed: float, throttle: bool, charging: bool, boosting: bo
 func bounce(takeoff: bool):
 	suspension.stream = preload("res://hop.wav") if takeoff else preload("res://land.wav")
 	suspension.play()
+
+func spin_out(human: bool):
+	# Simultaneous failures share one cue. Prioritize the player's spin.
+	if not human and spin_sound.playing: return
+	spin_sound.volume_db = -6 if human else -13
+	spin_sound.pitch_scale = 1.0 if human else 0.9
+	spin_sound.play()

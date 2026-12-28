@@ -1,34 +1,26 @@
 extends Node3D
 
 const Kart = preload("res://kart.gd")
+const Racer = preload("res://racer.gd")
+var racers: Array[Racer] = []
+var player: Racer
+const Rival = preload("res://rival.gd")
+var pilots := []
+var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
 var ui = preload("res://ui.gd").new()
 var cam := Camera3D.new()
 var cars: Array[Node3D] = []
-var progress_m := 0.0
-var lateral := 0.0
-var heading := Vector3.FORWARD
-var speed := 0.0
-var charge := 0.0
-var boost := 0.0
-const HOP := 0.36
 var leaves = preload("res://breeze.gd").new()
 var marks = preload("res://skid_marks.gd").new()
-var launch_start := 0.0
-var spin := 0.0
-var air := 0.0
-var space_down := false
-var drift_side := 0.0
-var slip := 0.0
-var drift := false
 var trial := false
 var elapsed := 0.0
 var state := "menu"
 var timer := 0.0
 var rank := 1
-var rivals := [0.0, 0.0, 0.0]
 var engine = preload("res://kart_audio.gd").new()
 var music := AudioStreamPlayer.new()
+var tones := {}
 var note := AudioStreamPlayer.new()
 var record := ConfigFile.new()
 var persist_records := true
@@ -36,6 +28,7 @@ var clock := 0.0
 
 func _ready():
 	add_child(marks)
+	leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(leaves)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
@@ -113,14 +106,23 @@ func _ready():
 		cars.append(car)
 	add_child(cam)
 	add_child(note)
+	for hz in [460, 920, 1050, 1100, 1300]:
+		tones[hz] = make_tone(hz)
 	add_child(ui)
-	ui.start.connect(start)
+	add_child(tour)
+	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
 	menu()
+	if OS.has_feature("web"):
+		warm_effects()
 
-func beep(hz:float):
+func beep(hz:int):
 	if not ui.sound: return
+	note.stream = tones[hz]
+	note.play()
+
+func make_tone(hz: int) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = 22050
@@ -129,8 +131,7 @@ func beep(hz:float):
 	for i in 3300:
 		bytes.encode_s16(i*2, int(5500*sin(TAU*hz*i/22050.0)*(1.0-i/3300.0)))
 	wav.data = bytes
-	note.stream = wav
-	note.play()
+	return wav
 
 func forward(t:float) -> Vector3:
 	return (track.sample(t+0.001)-track.sample(t-0.001)).normalized()
@@ -141,13 +142,69 @@ func place(car:Node3D, meters:float, lane:float, angle:float):
 	car.position = track.sample(t) + dir.cross(Vector3.UP).normalized()*lane
 	car.look_at(car.position+dir.rotated(Vector3.UP,-angle))
 
+func warm_effects():
+	# WebGL compiles variants on draw. Submit real geometry behind the opaque
+	# menu panel, with the same vertex layouts and instancing as during play.
+	var batch := Node3D.new()
+	cam.add_child(batch)
+	batch.position = Vector3(-0.49, 0, -1)
+	batch.scale = Vector3.ONE * 0.035
+	for effect in [cars[0]._jets, cars[0]._sparks]:
+		var copy := MeshInstance3D.new()
+		copy.mesh = effect.mesh
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.add_child(copy)
+	var strip := MultiMeshInstance3D.new()
+	strip.multimesh = MultiMesh.new()
+	strip.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	strip.multimesh.mesh = marks.multimesh.mesh
+	strip.multimesh.instance_count = 1
+	strip.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.add_child(strip)
+	await RenderingServer.frame_post_draw
+	batch.queue_free()
+
+func end_tour():
+	tour.cue.stop()
+	ui.tour_bar.hide()
+	leaves.visible = true
+	music.stream_paused = not ui.sound
+
+func begin_tour(is_trial: bool):
+	start(is_trial, true)
+	state = "intro"
+	tour.time = 0
+	ui.menu.hide()
+	ui.results.hide()
+	ui.hud.hide()
+	ui.tour_bar.show()
+	leaves.visible = false
+	music.stream_paused = true
+	if ui.sound: tour.cue.play()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	tour.shot(cam,track,ui)
+
+func countdown():
+	end_tour()
+	state = "race"
+	ui.show_race(trial)
+	beep(460)
+	cam.fov = 62
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	chase(1.0)
+	cam.reset_physics_interpolation()
+
 func menu():
+	end_tour()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	marks.reset()
 	cars[0].motion(0,0,0,0)
 	state = "menu"
 	for car in cars: car.visible = car == cars[0]
 	place(cars[0], 10, 0, 0)
 	cars[0].animate(0,0,false,false,1.0)
+	cars[0].reset_physics_interpolation()
 	ui.show_menu()
 	preview()
 
@@ -159,150 +216,81 @@ func preview():
 	cam.look_at(pos+Vector3.UP*0.86)
 	cam.look_at(pos+Vector3.UP*0.86-cam.basis.x*1.52)
 
-func start(is_trial:bool):
+func start(is_trial:bool, touring := false):
 	trial = is_trial
 	state = "race"
 	elapsed = -3.0
-	progress_m = 0
-	lateral = 0 if trial else -1.65
-	heading = forward(0).slide(Vector3.UP).normalized()
-	speed = 0
-	charge = 0
-	boost = 0
-	drift = false
 	marks.reset()
-	launch_start = 0
-	spin = 0
-	air = 0
-	space_down = false
-	slip = 0
-	rivals = [-0.5,-4.5,-5.0]
+	pilots = [Rival.new(),Rival.new(),Rival.new()]
+	racers.clear()
+	for i in 4:
+		racers.append(Racer.new(self,i,[0.0,-0.5,-4.5,-5.0][i],[0.0 if trial else -1.65,2.4,-3.0,0.1][i]))
+	player = racers[0]
 	for i in 3: cars[i+1].visible = not trial
-	ui.show_race(trial)
-	beep(460)
 	grid(0,0)
-	chase(1.0)
+	for car in cars: car.reset_physics_interpolation()
+	if not touring: countdown()
 
 func _input(event):
+	if state == "intro" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+		countdown()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") and state != "menu": menu()
 
 func _process(delta):
-	music.stream_paused = not ui.sound
+	music.stream_paused = not ui.sound or state == "intro"
+	tour.mix_region(delta, player.progress_m/track.length if player else 0.0, state == "intro", ui.sound and state in ["intro","race"])
+	if state == "intro":
+		tour.time += delta
+		if tour.time >= tour.SECONDS * 4:
+			countdown()
+		else:
+			tour.shot(cam,track,ui)
+		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * (1.0 if state == "menu" else 10.0) - Vector3.RIGHT*3.0
 	if state == "menu":
 		preview()
 	elif state == "race":
-		chase(delta)
+		cam.fov = lerpf(cam.fov,62+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading() -> Vector3:
-	var tangent := forward(progress_m/track.length)
+	var tangent := forward(player.progress_m/track.length)
 	var grade := tangent.y / tangent.slide(Vector3.UP).length()
-	return (heading + Vector3.UP*grade*heading.dot(tangent)).normalized()
+	return (player.heading + Vector3.UP*grade*player.heading.dot(tangent)).normalized()
 
 func chase(delta:float):
 	var dir := slope_heading()
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
-	if ui.camera_shake and boost>0: target.y += sin(clock*80)*0.043
+	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
-	cam.fov = lerpf(cam.fov,62+speed*0.38,1-exp(-delta*5))
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
 
 func _physics_process(delta):
 	if state != "race": return
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
 	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE))
-
-func update_launch(before: float, gas: bool):
-	if before >= 0: return
-	if not gas:
-		launch_start = 0.0
-	elif launch_start == 0.0:
-		launch_start = -before
-	if elapsed < 0: return
-	if launch_start > 2.00001:
-		spin = 0.8
-	elif launch_start > 1.00001:
-		boost = 1.45
-		speed = 19.0
-		beep(1100)
-
-func update_slide(dt: float, steer: float, held: bool):
-	if held and not space_down and air <= 0 and speed > 0.1:
-		air = HOP
-		if ui.sound: engine.bounce(true)
-		drift_side = signf(steer)
-	space_down = held
-	if air > 0:
-		if drift_side == 0: drift_side = signf(steer)
-		air = maxf(0, air - dt)
-		if air == 0 and ui.sound: engine.bounce(false)
-		if air == 0 and held and drift_side != 0 and speed > 0.1:
-			drift = true
-	if drift and (not held or speed <= 0.1):
-		drift = false
-		if charge >= 0.32:
-			boost = maxf(boost, 0.55 + charge * 1.15)
-			beep(1300)
-		charge = 0
-	var target := 0.0
-	if drift:
-		charge = minf(1, charge + dt * 0.93)
-		target = drift_side * (0.39 + 0.25 * steer * drift_side)
-	slip = lerpf(slip, target, 1.0 - exp(-6.0 * dt))
+	# Both transforms advance on the same tick and interpolate together.
+	chase(delta)
 
 func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 	var before := elapsed
 	elapsed += dt
 	if absf(elapsed) < 0.00001: elapsed = 0.0
-	update_launch(before, gas)
-	engine.drive(dt, speed, gas, elapsed < 0 and gas, boost > 0, absf(slip) if drift else 0.0, elapsed)
+	player.drive(self,before,dt,steer,gas,brake,slide)
+	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
 	if floor(before) != floor(elapsed) and before < 0: beep(920 if elapsed>=0 else 460)
-	if elapsed >= 0:
-		boost = maxf(0,boost-dt)
-		spin = maxf(0, spin - dt)
-		update_slide(dt, steer, slide)
-		var goal := 46.0 if boost>0 else (31.0 if gas else 0.0)
-		if brake:
-			# Stop before engaging reverse. Cancel boost so releasing the
-			# brake cannot launch the kart forward again.
-			boost = 0.0
-			goal = 0.0 if speed>0 or gas else -7.0
-		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
-		var t:float = progress_m/track.length
-		# Steering changes world heading. The spline measures progress and wall clearance only.
-		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < 6.0 else signf(speed) * 1.85) * (1.22 if drift else 1.0)
-		var steering := steer
-		if drift and steer * drift_side < 0:
-			# Countersteering opens the arc without switching drift sides.
-			steering = drift_side * 0.18
-		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
-		var next := cars[0].position + heading * speed * dt
-		var length_m:float = track.length
-		var offset:float = track.closest_meters(next)
-		# Unwrap the start line in both directions so reversing cannot add laps.
-		progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
-		var fraction := offset / length_m
-		var right := forward(fraction).cross(Vector3.UP).normalized()
-		next.y = track.sample(fraction).y
-		lateral = (next - track.sample(fraction)).dot(right)
-		cars[0].position = next
-		if absf(lateral)>6.15:
-			lateral = signf(lateral)*6.12
-			cars[0].position = track.sample(fraction) + right*lateral
-			speed *= 0.78
-		for pad in track.pads:
-			var center:float = (floor(t)+pad)*track.length
-			if t*track.length < center and progress_m>=center:
-				boost = 1.4
-				beep(1050)
+	if not trial:
+		for i in 3: pilots[i].drive(self,i,before,dt)
+		separate_karts()
 	grid(dt,steer)
-	var lap := clampi(1+floori(progress_m/track.length),1,3)
-	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if boost>0 else ""))
-	ui.update_hud(lap,rank,speed*3.6,maxf(0,elapsed),charge,minf(1,boost/1.7),msg)
-	if progress_m>=3*track.length:
+	var lap := clampi(1+floori(player.progress_m/track.length),1,3)
+	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else ("BOOST!" if player.boost>0 else ""))
+	ui.update_hud(lap,rank,player.speed*3.6,maxf(0,elapsed),player.charge,minf(1,player.boost/1.7),msg)
+	if player.progress_m>=3*track.length:
 		state = "finish"
 		var result := "PLACE %d / 4" % rank
 		if trial:
@@ -314,22 +302,31 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 		ui.finish("%s   •   %.2f s" % [result,elapsed])
 		beep(1300)
 
-func grid(dt:float,steer:float):
+
+func separate_karts():
+	for i in 4:
+		for j in range(i+1,4):
+			var a := racers[i]
+			var b := racers[j]
+			if absf(a.progress_m-b.progress_m) >= 2.45: continue
+			var gap := a.lateral-b.lateral
+			if absf(gap) >= 1.6: continue
+			var push := (1.6-absf(gap))*0.5*(1 if gap >= 0 else -1)
+			a.lateral = clampf(a.lateral+push,-6.12,6.12)
+			b.lateral = clampf(b.lateral-push,-6.12,6.12)
+			place(a.car,a.progress_m,a.lateral,0)
+			place(b.car,b.progress_m,b.lateral,0)
+
+func grid(dt: float, _steer: float):
 	rank = 1
-	if not trial:
-		for i in 3:
-			var lane:float = [2.4,-3.0,0.1][i]+sin(elapsed*0.8+i)*0.45
-			var ai_speed := minf(maxf(0,elapsed)*11,25.0+i*1.6+sin(elapsed+i))
-			rivals[i] += ai_speed*dt
-			if rivals[i]>progress_m: rank += 1
-			if absf(rivals[i]-progress_m)<2.45 and absf(lane-lateral)<1.6:
-				lateral = lane+1.6*(1 if lateral>=lane else -1)
-				place(cars[0],progress_m,lateral,0)
-			place(cars[i+1],rivals[i],lane,0)
-			cars[i+1].animate(ai_speed,0,false,false,dt)
-	if elapsed < 0: place(cars[0],progress_m,lateral,0)
-	cars[0].look_at(cars[0].position + slope_heading().rotated(Vector3.UP,-slip))
-	var rev := clampf((launch_start + elapsed)*1.5 + 0.2, 0, 1) if elapsed < 0 and launch_start > 0 else 0.0
-	cars[0].motion(rev, elapsed, air/HOP, spin/0.8)
-	cars[0].animate(speed,steer,drift,boost>0,dt)
-	marks.trace(cars[0]._wheels, track, drift and spin == 0)
+	for i in range(1 if trial else 4):
+		var r := racers[i]
+		if r.progress_m > player.progress_m: rank += 1
+		var tangent := forward(r.progress_m/track.length)
+		var grade := tangent.y / tangent.slide(Vector3.UP).length()
+		var dir := r.heading + Vector3.UP*grade*r.heading.dot(tangent)
+		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
+		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
+		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/Racer.SPIN_TIME)
+		r.car.animate(r.speed,r.steer,r.drift,r.boost>0,dt)
+	marks.trace(cars[0]._wheels, track, player.drift and player.spin == 0)

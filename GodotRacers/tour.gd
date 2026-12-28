@@ -1,0 +1,58 @@
+extends Node
+const TITLES := ["Beacon Island", "Pinecrest Mills", "Bay Walk", "Sunberry Grid"]
+const REGIONS := [0, 1, 2, 0]
+const SECONDS := 3.0
+var cue := AudioStreamPlayer.new()
+var beds: Array[AudioStreamPlayer] = []
+var time := 0.0
+
+func _ready():
+	cue.stream = preload("res://overture.ogg")
+	cue.volume_db = -9
+	add_child(cue)
+	for sample in [preload("res://shore.ogg"), preload("res://grove.ogg"), preload("res://avenue.ogg")]:
+		var bed := AudioStreamPlayer.new()
+		sample.loop = true
+		bed.stream = sample
+		bed.volume_db = -80
+		add_child(bed)
+		beds.append(bed)
+
+func mix_region(delta: float, fraction: float, intro: bool, audible: bool):
+	var p := fposmod(fraction, 1.0)*1200
+	var sea := 1.0 - smoothstep(128, 200, p) + smoothstep(1080, 1150, p)
+	var city := smoothstep(620, 684, p) - smoothstep(935, 994, p)
+	var weights := [sea, 1.0-sea-city, city]
+	for i in beds.size():
+		var bed := beds[i]
+		if not audible:
+			bed.stop()
+			bed.volume_db = -80
+			continue
+		if not bed.playing: bed.play()
+		var weight: float = weights[i]
+		if intro: weight = float(REGIONS[mini(3,int(time/SECONDS))] == i)
+		bed.volume_linear = lerpf(bed.volume_linear, 0.085*weight, 1-exp(-delta*3))
+
+func shot(camera: Camera3D, track, ui):
+	var index := mini(3, int(time/SECONDS))
+	var u := clampf(time/SECONDS-index,0,1)
+	var eye: Vector3
+	var focus: Vector3
+	match index:
+		0:
+			eye = Vector3(66,24,150).lerp(Vector3(89,18,151),u)
+			focus = Vector3(149,7,187)
+		1:
+			eye = Vector3(84,46,-46).lerp(Vector3(105,40,-54),u)
+			focus = Vector3(117,22,-104)
+		2:
+			eye = track.sample((752+16*u)/1200.0)+Vector3.UP*5
+			focus = track.sample(790.0/1200)+Vector3.UP*6
+		_:
+			eye = Vector3(19,5,164).lerp(Vector3(11,2,168),u)
+			focus = Vector3(-2,3.8,170)
+	camera.fov = [49,52,54,48][index]
+	camera.position = eye
+	camera.look_at(focus)
+	ui.tour_title.text = "0%d   /   %s" % [index+1, TITLES[index]]
