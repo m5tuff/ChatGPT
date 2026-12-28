@@ -14,7 +14,7 @@ func _ready() -> void:
         var part := item as MeshInstance3D
         if part.name == &"Glass_door":
             door = part
-        if part.name in [&"office_30", &"office_11", &"office_2", &"office_16", &"office_15"]:
+        if part.name in [&"office_2", &"office_16", &"office_15"]:
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if str(part.name).begins_with("Window_") or str(part.name).begins_with("White_vertical"):
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
