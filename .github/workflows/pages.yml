@@ -89,10 +89,25 @@ jobs:
           racers --export-release Web "$GITHUB_WORKSPACE/site/GodotRacers/index.html"
           cd "$GITHUB_WORKSPACE"
           for ext in html wasm pck; do test -s "site/GodotRacers/index.$ext"; done
+      - name: Check and export Prep Team Announcement
+        run: |
+          set -eo pipefail
+          mkdir -p site/PrepTeamAnnouncement
+          cd "$GITHUB_WORKSPACE/Prep Team Announcement"
+          office() {
+            "$RUNNER_TEMP/racers-engine/Godot_v4.8-stable_linux.x86_64" --headless "$@" 2>&1 | tee /tmp/office.log
+            if grep -E 'SCRIPT ERROR|ERROR:' /tmp/office.log; then exit 1; fi
+          }
+          office --editor --import
+          office --script checks.gd --quit-after 600
+          grep -q 'Office checks passed' /tmp/office.log
+          office --quit-after 15
+          office --export-release Web "$GITHUB_WORKSPACE/site/PrepTeamAnnouncement/index.html"
+          for ext in html wasm pck js; do test -s "$GITHUB_WORKSPACE/site/PrepTeamAnnouncement/index.$ext"; done
       - name: Assemble Pages site
         run: |
           mkdir -p site
-          rsync -a --exclude='/RacersArt/' --exclude='/GodotRacers/' --exclude='.git' --exclude='site' --exclude='.github' ./ site/
+          rsync -a --exclude='/Prep Team Announcement/' --exclude='/RacersArt/' --exclude='/GodotRacers/' --exclude='.git' --exclude='site' --exclude='.github' ./ site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
