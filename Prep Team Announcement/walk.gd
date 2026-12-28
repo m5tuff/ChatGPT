@@ -2,7 +2,7 @@ extends Node3D
 
 @onready var player: CharacterBody3D = $Player
 @onready var eyes: Camera3D = $Player/Eyes
-@onready var hint: Label = $HUD/Hint
+
 var door: MeshInstance3D
 var solids := 0
 var climbing := 0.0
@@ -43,24 +43,11 @@ func _ready() -> void:
         door.rotation.y += deg_to_rad(90)
     print("Office ready: ", solids, " collision meshes")
 
-func _input(event: InputEvent) -> void:
-    if $Quest.seated or $Quest.finished:
-        return
-    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-    if event.is_action_pressed("ui_cancel"):
-        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-    if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        player.rotate_y(-event.relative.x * 0.0024)
-        eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * 0.0024, -1.5, 1.5)
-
 func _physics_process(delta: float) -> void:
-    if $Quest.seated or $Quest.finished:
-        hint.hide()
+    if $Quest.seated or $Quest.finished or $Quest.moving:
         return
-    hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
     var axis := Vector3.ZERO
-    if not hint.visible:
+    if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         axis.x = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
         axis.z = float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
     walk(axis, delta)

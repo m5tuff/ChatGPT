@@ -38,6 +38,17 @@ func run() -> void:
             fail("Step down %s" % p.position)
             return
     var q = scene.get_node("Quest")
+    if not q.aims_at(q.button.position,q.PIN):
+        fail("Initial task aim")
+        return
+    q.stage = 1
+    q.left_down = true
+    q.update_hold("headphones",1.0)
+    q.update_hold("",0.1)
+    if q.held != 0 or q.removing:
+        fail("Interrupted hold")
+        return
+    q.left_down = false
     for i in 24:
         q.complete_task()
     if not q.finished or q.cleared!=0 or not q.seated or not q.result.begins_with("Work complete"):
