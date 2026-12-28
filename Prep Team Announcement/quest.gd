@@ -105,11 +105,12 @@ func _ready() -> void:
     seat.rotation = Vector3(-.14,PI,0)
     seat.current = true
     seat.near = .035
-    SONG.loop = true
-    phones.stream = SONG
+    var track := SONG.duplicate() as AudioStreamOggVorbis
+    track.loop = true
+    phones.stream = track
     phones.volume_db = -10
     add_child(phones)
-    source.stream = SONG
+    source.stream = track
     source.unit_size = 3.2
     source.volume_db = -6
     source.panning_strength = 1.6
@@ -307,12 +308,12 @@ func _process(delta: float) -> void:
         tick_clock(delta)
 
 func tick_clock(delta: float) -> void:
-        if seconds > 0:
-            seconds = maxf(0,seconds-delta)
-        else:
-            pressure = minf(100,pressure+delta*2)
-            if pressure >= 100:
-                end_shift("Fired for unauthorised audio research.")
+    if seconds > 0:
+        seconds = maxf(0,seconds-delta)
+    else:
+        pressure = minf(100,pressure+delta*2)
+        if pressure >= 100:
+            end_shift("Fired for unauthorised audio research.")
 
 func panel(x: float,y: float,w: float,h: float,color: Color) -> void:
     var box := StyleBoxFlat.new()
