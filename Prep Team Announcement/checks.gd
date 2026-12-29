@@ -78,47 +78,104 @@ func run() -> void:
     print("Laptop position ",q.laptop.global_position)
     q.seat.look_at(q.SCREEN)
     print("Headset placed and retained through standing, walking and sitting")
+    q.tick_audio(q.remaining-.1)
+    if q.source.playing:
+        fail("Laptop started before the end of the gap")
+        return
+    q.tick_audio(.2)
+    if not q.source.playing or q.laptop_pending:
+        fail("Laptop music did not start")
+        return
+    q.mute_laptop()
+    if q.remaining<5 or q.remaining>10 or q.source.playing:
+        fail("Laptop mute did not give a quiet gap")
+        return
+    q.tick_audio(10.1)
+    if q.stage!=3 or not q.source.playing:
+        fail("Office hunt did not start")
+        return
     q.points = 0
-    q.stage = 3
     q.seated = false
     p.position = q.manager(0)
     if q.phones.stream.loop_offset != 22.0 or q.phones.stream.get_length()<216:
         fail("Opening music or repeat cue")
         return
-    q.left_down = true
-    q.update_hold("scrum",.7)
-    if q.seconds != 70 or q.sources.size()!=10:
+    q.press_primary("scrum")
+    q.update_hold("scrum",4.9)
+    if q.seconds>0 or q.held<.97:
+        fail("Scrum approved early")
+        return
+    q.update_hold("",.2)
+    q.update_hold("scrum",.1)
+    if q.seconds>0 or q.held>.021:
+        fail("Interrupted Scrum request")
+        return
+    q.update_hold("scrum",4.9)
+    if q.seconds != 70 or q.sources.size()!=25:
         fail("Time request or source count")
         return
-    q.left_down = true
-    q.update_hold("boss",.7)
-    q.left_down = true
-    q.update_hold("buy0",.7)
+    q.press_primary("boss")
+    if not q.shopping or q.left_down:
+        fail("Immediate shop opening")
+        return
+    q.pointer = Vector2(500,225)
+    q.press_primary(q.shop_focus())
     if not q.shopping or q.owned[0] or q.points!=0:
         fail("Shop affordability")
         return
-    q.shopping = false
-    for i in 10:
+    q.pointer = Vector2(500,505)
+    q.press_primary(q.shop_focus())
+    if q.shopping or q.left_down:
+        fail("Immediate close")
+        return
+    for i in 25:
         p.position = q.sources[i]
+        if i>0:
+            if q.remaining<5 or q.remaining>10 or q.source.playing or q.leds[i].visible:
+                fail("Break after source %d" % i)
+                return
+            q.silence()
+            if q.cleared!=i:
+                fail("Inactive source interacted")
+                return
+            q.tick_audio(q.remaining-.1)
+            if q.source.playing:
+                fail("Next song early")
+                return
+            q.tick_audio(.2)
+        if not q.source.playing or q.source.position!=q.sources[i]:
+            fail("Missing directional audio %d" % i)
+            return
+        if i in [6,13]:
+            q.silence()
+            if q.cleared!=i:
+                fail("Equipment gate")
+                return
+            q.press_primary("boss")
+            var item := 1 if i==6 else 2
+            for duplicate in 2:
+                q.press_primary("buy"+str(item))
+            if q.points!=0 or not q.owned[item]:
+                fail("Equipment affordability or duplicate charge")
+                return
+            q.press_primary("close")
         q.left_down = true
         q.update_hold("device",2.01)
         if q.cleared != i+1:
             fail("Source interaction %d" % i)
             return
-        if i==2:
-            q.shopping = true
-            for k in [0,0,1,2]:
-                q.left_down = true
-                q.update_hold("buy"+str(k),.72)
-            if q.points != 0 or q.owned.has(false):
+        if i==1:
+            q.press_primary("boss")
+            for k in [0,0]:
+                q.press_primary("buy"+str(k))
+            if q.points != 0 or not q.owned[0]:
                 fail("Equipment purchase or duplicate charge")
                 return
-            q.left_down = true
-            q.update_hold("close",.7)
-    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=21:
+            q.press_primary("close")
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=36:
         fail("Silence route")
         return
-    print("All ten sources, loop offset, both wins, permits, purchases and overtime checked")
+    print("Five-second Scrum, one-click shop, 25 sources, 5-10 second gaps, loop offset, both wins, permits, purchases and overtime checked")
     if not q.headset.visible or q.headset.position != q.REST:
         fail("Headset disappeared before the end of the shift")
         return
@@ -232,7 +289,7 @@ func check_headset(q) -> bool:
         return false
     removal.custom_step(1.3)
     var placed: Transform3D = q.headset.global_transform
-    if q.stage != 2 or not q.laptop_pending or q.remaining != 5 or placed.origin != q.REST:
+    if q.stage != 2 or not q.laptop_pending or (q.remaining < 5 or q.remaining > 10) or placed.origin != q.REST:
         return false
     var ray := PhysicsRayQueryParameters3D.create(placed.origin,placed.origin+Vector3.DOWN*.1)
     var hit := root.world_3d.direct_space_state.intersect_ray(ray)
