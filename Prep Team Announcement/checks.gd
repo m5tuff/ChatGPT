@@ -131,12 +131,11 @@ func fail(reason: String) -> void:
 
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
-    if plans.size()!=50 or q.people.size()!=50: return false
+    if plans.size()!=50 or q.people.size()!=25 or q.staff.actors.size()!=25: return false
     var seen := {}
     var tablets := 0
     var shirts := {}
-    for worker in q.people:
-        var id: int = worker.home
+    for id in plans:
         var layout: Array = plans[id]
         var signature := str(layout)
         if seen.has(signature): return false
@@ -145,6 +144,8 @@ func check_visits(q) -> bool:
         if "PenMount" in props:
             if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas")): return false
             tablets += 1
+    for worker in q.people:
+        var id: int = worker.home
         var model = worker.find_child("Worker_body_low*",true,false)
         shirts[model.material_override.get_shader_parameter("dye")] = true
         var rig: Skeleton3D = worker.find_child("Skeleton3D",true,false)
@@ -152,8 +153,8 @@ func check_visits(q) -> bool:
         if hand.distance_to(worker.base*Vector3(.36,.71,.16))>.115:
             print("Hand off mouse ",id,hand)
             return false
-    if tablets!=8 or shirts.size()!=50: return false
-    print("50 unique desks, eight mounted pen displays and 50 dressed rigs")
+    if tablets!=8 or shirts.size()!=25: return false
+    print("50 unique desks, eight mounted pen displays and 25 dressed rigs")
     var world = q.get_world_3d().direct_space_state
     var sampled := {}
     for worker in q.people:
@@ -165,14 +166,17 @@ func check_visits(q) -> bool:
         for other in q.people:
             if other==worker: continue
             var path = q.staff.route(worker,other)
-            if path.is_empty(): return false
+            if path.is_empty():
+                print("Missing route ",worker.home," -> ",other.home)
+                return false
             for point in path:
                 if sampled.has(point): continue
                 sampled[point] = true
                 probe.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*1.)
                 if not world.intersect_shape(probe,1).is_empty():
-                    print("Blocked route ",point)
+                    print("Blocked route ",point,world.intersect_shape(probe,1)[0].collider.get_parent().name)
                     return false
+    for worker in q.people:
         worker.remaining=0
         worker.advance(.03)
         if worker.state!=worker.State.LEAVE: return false
@@ -207,7 +211,7 @@ func check_visits(q) -> bool:
             if worker.state==worker.State.WORK: break
         if not yielded or heard.size()!=2 or worker.state!=worker.State.WORK: return false
         if not worker.position.is_equal_approx(worker.seat) or worker.speech.visible: return false
-    print("2450 directed routes, ",sampled.size()," waypoints and 50 return visits checked")
+    print("600 directed routes, ",sampled.size()," waypoints and 25 return visits checked")
     return q.staff.occupied.is_empty() and q.staff.reservations.is_empty()
 
 func check_headset(q) -> bool:

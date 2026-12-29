@@ -2,9 +2,9 @@ extends RefCounted
 const ACTOR := preload("res://visits.gd")
 # Colleagues in the same row share an unobstructed aisle, including the
 # sideways bank in the north wing. One walker per shared aisle at a time.
-const ROWS := [[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19],
-    [21,22],[23,24],[25,26],[27,28],[29,30,31],[32,33,34],[35,36,37],
-    [38,39,40],[41,42],[43,44],[45,46],[47,48],[49,50]]
+const ROWS := [[0,1],[3],[6],[9,10],[12,14],[15],[19],
+    [21],[24],[26],[27],[29,31],[34],[35,37],
+    [39],[42],[44],[46],[48],[50]]
 const LANES := [0,1,1,2,2,3,3,4,5,5,6,7,8,8,9,10,11,12,10,11]
 var actors := {}
 var occupied := {}
@@ -49,6 +49,13 @@ func populate(quest,office: Node3D) -> void:
             worker.base = desk.transform.rotated_local(Vector3.UP,PI)
             quest.add_child(worker)
             actors[id] = worker
+    # Push unused chairs under the cutouts, keeping the shared aisles clear.
+    for id in 51:
+        if id==20 or actors.has(id): continue
+        var desk := office.get_node("desk" if id==0 else "desk_%03d"%id) as Node3D
+        var chair := office.get_node("Task_chair_"+str(desk.name)) as Node3D
+        chair.position = desk.transform*Vector3(0,0,-.648)
+        chair.scale.y = .87
     quest.people.assign([actors[14],actors[9]])
     for id in actors:
         if id not in [14,9]:
@@ -99,8 +106,9 @@ func book(worker) -> bool:
     if occupied.has(worker.lane) or worker.guest:
         return false
     var choices: Array = ROWS[worker.row].duplicate()
-    if randf()<.46:
-        choices = actors.keys().filter(func(id):return actors[id].position.distance_to(worker.position)<(7.0 if worker.home in [9,14] else 35.))
+    if choices.size()==1 or randf()<.46:
+        var nearby: bool = randf()<.7 or worker.home in [9,14]
+        choices = actors.keys().filter(func(id):return actors[id].position.distance_to(worker.position)<(8. if nearby else 35.))
     choices.erase(worker.home)
     choices.shuffle()
     for id in choices:
