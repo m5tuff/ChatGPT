@@ -361,8 +361,8 @@ for i in range(960,1750):
     right/=np.linalg.norm(right)
     for side in (-1,1):
         if i%14==(2 if side>0 else 8):
-            if side==1 and i in (1388,1402):
-                # Leave the bridge entrance clear, retaining later palette seeds.
+            if side==1 and i in (1388,1402,1500,1514,1528,1542,1640,1654):
+                # Leave the harbor approaches clear, retaining later palette seeds.
                 for _ in range(14): rng.random()
                 continue
             x,y,z=path[i]+right*side*12.3

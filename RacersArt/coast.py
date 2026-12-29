@@ -86,6 +86,16 @@ for j in range(5):
 regions['PIER']=(771,906,250,56)
 draw.rectangle((768,889,1023,984),'#c83355')
 draw.text((897,934),'SUNSET PIER',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',31),fill='#fff5c3',anchor='mm')
+# Narrow strip of mottled rock and turf below the pier sign.
+flecks=random.Random(714)
+for j,(name,rgb) in enumerate([('basalt',(87,93,115)),('shale',(133,133,145)),('granite',(185,175,161)),
+                              ('moss',(72,130,67)),('turf',(133,186,73))]):
+    x=768+j*51
+    regions[name]=(x+3,989,44,31)
+    for a in range(51):
+        for b in range(38):
+            shade=flecks.randrange(-13,14)
+            draw.point((x+a,986+b),tuple(v+shade for v in rgb))
 tmp=tempfile.TemporaryDirectory()
 atlas=Path(tmp.name)/'boardwalk.png'
 sheet.save(atlas)
@@ -211,10 +221,17 @@ def ground(i,s):
         for a,b,c in [(7,12.3,'sand'),(12.3,21,'sand'),(21,29,'sand'),(29,32,'sand'),
                       (32,33.2,'foam'),(33.2,38,'reef'),(38,48,'sea'),(48,53,'sea')]:
             def shore(k,d):
-                weight=max(0,min(1,(d-12.3)/19.7))
+                # Sand meets the deck flush, then descends to the same waterline.
+                lip=quay_width(k) if k>=1492 else 7
+                d=max(lip,d)
+                start=max(12.3,lip)
+                weight=max(0,min(1,(d-start)/(32-start)))
                 y=(-2.82-P[k,1])*weight-.013*max(0,d-32)/2
                 return edge(k,s,d,y)
-            face(c,[shore(i,a),shore(i,b),shore(i+1,b),shore(i+1,a)])
+            corners=[shore(i,a),shore(i,b),shore(i+1,b),shore(i+1,a)]
+            if np.array_equal(corners[2],corners[3]): corners.pop()
+            if np.array_equal(corners[0],corners[1]): corners.pop(0)
+            if len(corners)>=3: face(c,corners)
         return
     if beach:
         profile+=[(15.1,.035,'sand'),(24,-.58,'sand'),(32,-2,'foam'),(33.1,-2.14,'reef'),(41,-2.65,'sea'),(52,-2.84,'sea')]
@@ -283,12 +300,14 @@ def midway():
         return P[i]+R[i]*d+up*y
     def rim(i,y=0):
         return mark(i,width(i),y)
-    for i in range(1542,1640):
+    for i in range(1492,1664):
         # Planked deck over the water, with a turquoise inlay along the road.
         for j in range(12):
             def deck(k,d):
                 return mark(k,7+(width(k)-7)*d/12)
             face('plank',[deck(i,j),deck(i,j+1),deck(i+1,j+1),deck(i+1,j)])
+        # No fence between the sand and the timber approach.
+        if i<1542: continue
         a,b=rim(i),rim(i+1)
         face('cedar',[a,b,b-6*up,a-6*up])
         if 1556<=i<1564: continue
@@ -389,7 +408,9 @@ def smooth(t):
 
 def quay_width(i):
     # Race edge curves inland past the wheel, leaving space for the fair.
-    return 7+(59-27*smooth((i-1564)/58))*smooth(min((i-1542)/22,(1640-i)/20))
+    if i<=1542: return 7+15*smooth((i-1492)/50)
+    if i<=1564: return 22+44*smooth((i-1542)/22)
+    return 7+(59-27*smooth((i-1564)/58))*smooth((1664-i)/42)
 
 def terrace(i,d):
     return edge(i,1,quay_width(i)+d,.08)
@@ -417,11 +438,11 @@ def harbor():
     def cubic(a,b,c,d,steps):
         return [(1-t)**3*a+3*t*(1-t)**2*b+3*t*t*(1-t)*c+t**3*d
                 for t in np.arange(steps)/steps]
-    a=edge(1386,1,6.8,.07)
+    a=edge(1386,1,6.8,.16)
     m=np.array([-409.,-.47,212.])
     n=np.array([-332.,-.47,219.])
     z=edge(1564,1,58,.045)
-    path=np.array(cubic(a,np.array([-448.,.3,171]),np.array([-443.,-.47,205]),m,46)
+    path=np.array(cubic(a,np.array([-448.,1.02,171]),np.array([-443.,-.47,205]),m,46)
                   +cubic(m,np.array([-388.,-.47,217]),np.array([-355.,-.47,219]),n,39)
                   +cubic(n,np.array([-309.,-.47,217]),z-F[1564]*13,z,28)+[z])
     (root/'road/bridge.json').write_text(json.dumps(path.round(5).tolist(),separators=(',',':')))
@@ -435,8 +456,8 @@ def harbor():
     def strip(i,d1,d2,h,c):
         face(c,[mark(i,d1,h),mark(i,d2,h),mark(i+1,d2,h),mark(i+1,d1,h)])
     for i in range(len(path)-1):
-        for j in range(-8,8,4): strip(i,j,j+4,0,'stone')
-        if i%4<2: strip(i,-.10,.10,.023,'honey')
+        for j in range(-8,8,4): strip(i,j,j+4,0,'plank')
+        if i%4<2: strip(i,-.10,.10,.023,'cream')
         for s in [-1,1]:
             for l,r,c in [(6.6,6.79,'white'),(6.94,7.44,'ocean'),(7.44,8,'cream')]:
                 strip(i,*sorted((s*l,s*r)),.015,c)
@@ -447,22 +468,74 @@ def harbor():
                 beam('lemon' if i%2 else 'ink',a+.72*up,b+.72*up,.19,n=4)
                 if i%4==0: beam('cream',a,a+1.05*up,.19,n=6)
     save('Marina causeway')
-    # Solid outer apron and breakwater. A continuous crash barrier borders it.
-    corner=np.array([-464.,-.5,268.])
-    def outer(i):
-        if i<=29: return np.array([-464.,-.5,155+(i-12)*113/17])
-        return corner+np.array([(i-29)*54/16,0,0])
-    for i in range(12,45):
-        a,b=outer(i),outer(i+1)
-        for j in range(6):
-            def tile(k,t): return mark(k,8)*(1-t/6)+outer(k)*t/6
-            face('stone',[tile(i,j),tile(i,j+1),tile(i+1,j+1),tile(i+1,j)])
-        seawall(a,b)
-        beam('cream',a,b,.45,n=4)
-    seawall(mark(12,8),outer(12))
-    seawall(outer(45),mark(45,8))
+    # Keep the working quay on the sheltered, eastern side of the headland.
+    for i in range(34,45):
+        def cargo(k,d):
+            end=np.array([-450+(k-34)*39/11,-.54,265.])
+            return mark(k,8)*(1-d)+end*d
+        for j in range(9):
+            face('stone',[cargo(i,j/9),cargo(i,(j+1)/9),cargo(i+1,(j+1)/9),cargo(i+1,j/9)])
+        seawall(cargo(i,1),cargo(i+1,1))
+    seawall(cargo(45,1),cargo(45,0))
+    frame(np.array([-424.,-.50,253.]),np.array([0.,0.,1.]))
+    for i in [-1,0,1]:
+        for j in range(3):
+            box(paints[(i+j*3)%7],i*8,1.6,j*4,7,3.2,3.6)
+            for k in range(-3,4): box('cream',i*8+k,1.6,j*4+1.8,.11,3.18,.09)
+        box('honey',i*8,-.01,-8,6,.12,.32)
+    save('Freight wharf')
+
+    # Cross sections from the first promontory out to the beacon plateau.
+    rand=random.Random(9217)
+    noise=rand.uniform
+    contour=np.array([(151,-459,-457,-4),(160,-465,-455,3),(178,-467,-452,7),
+                      (190,-464,-449,5),(202,-468,-444,8),(214,-465,-434,9),
+                      (222,-468,-432,7),(237,-465,-441,11),(244,-469,-442,13),
+                      (257,-467,-443,13),(264,-464,-449,9),(271,-457,-454,-4)])
+    def outcrop(x,y,z,w,h,d,green=False):
+        phase=noise(0,1)
+        n=7
+        axes=[np.array([w*cos(phase+i*tau/n),0,d*sin(phase+i*tau/n)])*noise(.82,1.13) for i in range(n)]
+        base=np.array([x,y,z])
+        dark,mid,light=('fern','spring','lime') if green else ('basalt','shale','granite')
+        for height,radius,c in [(-1,.74,dark),(.21,1,dark),(.81,.8,mid),(1,.49,light)]:
+            ring=[base+a*radius+up*h*(height+noise(-.12,.12)) for a in axes]
+            if height>-1:
+                for i in range(n):
+                    face(c,[last[i-1],ring[i-1],ring[i],last[i]])
+            last=ring
+        for i in range(n):
+            face(light,[base+up*1.12*h,ring[i],ring[i-1]])
+    for z in range(151,272,3):
+        l,r,h=[np.interp(z,contour[:,0],col) for col in contour.T[1:]]
+        l+=noise(-1.3,1.3)
+        r+=noise(-.9,.9)
+        row=[]
+        for t,drop in [(0,18),(.04,4),(.13,1),(.2,0),(.5,0),(.8,0),(.87,1),(.96,4),(1,18)]:
+            row.append(np.array([l+t*(r-l),h-drop+noise(-.33,.33),z+noise(-.62,.62)]))
+        if z>151:
+            for j,c in enumerate(['basalt','shale','moss','turf','turf','moss','shale','basalt']):
+                face(c,[prev[j],row[j],row[j+1]])
+                face(c,[prev[j],row[j+1],prev[j+1]])
+        prev=row
+        if h<0: continue
+        for side in (-1,1):
+            x=l if side<0 else r
+            outcrop(x-side*1.4,h*.3,z,noise(1.7,3.4),h*.6+noise(.4,2),noise(2.1,4.3))
+            if side<0 or z>264:
+                outcrop(x+side*noise(1,5),-3,z,noise(1,3),noise(.6,3),noise(1,3))
+            x=l+(r-l)*(.23 if side<0 else .77)
+            if (x+455)**2+(z-250)**2<53: continue
+            outcrop(x,h-.16,z,noise(.7,1.7),noise(.7,1.7),noise(.8,1.9),rand.random()<.77)
+            if rand.random()<.31:
+                base=np.array([x,h-.6,z])
+                size=noise(3.2,6)
+                beam('cedar',base,base+up*size,.23)
+                for j,color in enumerate(['fern','moss','spring']):
+                    beam(color,base+up*(1.1+j*size*.24),base+up*size*(.83+j*.24),size*(.37-.062*j),.045,9)
+    save('Beacon bluffs')
     # Beacon with a stepped gallery, lantern and striped masonry.
-    frame(np.array([-454.,-.52,256.]),np.array([1.,0.,0.]))
+    frame(np.array([-455.,12.,250.]),np.array([1.,0.,0.]))
     for h,k,r,t,c in [(0,2,6,6,'slate'),(2,7,5,4.4,'white'),(7,12,4.4,3.8,'coral'),
                       (12,17,3.8,3.2,'white'),(17,22,3.2,2.6,'coral'),(22,23,4,4,'ink'),
                       (23,23.2,4,2.4,'cream'),(23.2,26.8,2.4,2.4,'lemon'),(26.8,30,3.3,.01,'coral')]:
@@ -470,26 +543,14 @@ def harbor():
     for j in range(12):
         x,z=2.4*cos(j*tau/12),2.4*sin(j*tau/12)
         beam('ink',pt(x,23,z),pt(x,27,z),.14)
-    for x,z in [(-436,248),(-427,248),(-418,248),(-453,217),(-453,199)]:
-        frame(np.array([float(x),-.55,float(z)]),np.array([0.,0.,1.]))
-        for j in range(3):
-            color=paints[(abs(x)+j)%7]
-            box(color,0,1.6,j*4,7,3.2,3.6)
-            for k in range(-3,4): box('cream',k,1.6,j*4+1.8,.11,3.18,.09)
-    # Painted loading bays, wheel stops and cargo stacks.
-    frame(np.array([-445.,-.36,238.]),np.array([0.,0.,1.]))
-    for x in range(-14,28,8):
-        box('honey',x,0,13,.22,.025,23)
-        box('cream',x+3.9,0,24,7.8,.025,.24)
-        box('slate',x+3.9,.16,23,4.8,.42,.48)
-    for x,z in [(-454,233),(-441,224)]:
-        frame(np.array([float(x),-.50,float(z)]),np.array([1.,0.,0.]))
-        for j in range(3):
-            for k in range(2 if j==0 else 1):
-                box('honey',j*2.7,k*2.5+1.25,0,2.4,2.46,2.5)
-                for side in (-1,1):
-                    box('cedar',j*2.7+.82*side,k*2.5+1.25,0,.19,2.55,2.61)
-    save('Beacon and freight wharf')
+        face('stone',[pt(0,2,0),pt(6*cos((j+1)*tau/12),2,6*sin((j+1)*tau/12)),pt(2.5*x,2,2.5*z)])
+        if j%3==0:
+            for h in [4.5,14.5,19.5]:
+                a=pt(x,h,z)
+                b=pt(x*(5.2-.114*h)/2.4,h,z*(5.2-.114*h)/2.4)
+                beam('ink',a,b,.55,n=10)
+                beam('sky',b,b+np.array([x,0,z])*.04,.40,.01,10)
+    save('Lighthouse')
     rail=path+8*right
     def berth(x):
         return np.array([x,*[np.interp(x,rail[36:,0],rail[36:,k]) for k in (1,2)]])
@@ -500,7 +561,11 @@ for start in range(960,1750,60):
     end=min(start+60,1750)
     for s in (-1,1):
         for i in range(start,end):
-            if s==1 and 1542<=i<1640: continue
+            if s==1 and 1542<=i<1664:
+                # Reserve the former palm seeds so buildings beyond the pier stay put.
+                if i>=1640 and i%14==2:
+                    for _ in range(12): rng.random()
+                continue
             ground(i,s)
             # Facades follow the local tangent. Scale to fit on inside bends.
             if i%20==10 and not (s==1 and i>=1350):
@@ -516,7 +581,7 @@ for start in range(960,1750,60):
     save('Sunset '+str(start))
     for i in range(start,end):
         for s in [-1,1]:
-            if s==1 and 1542<=i<1640: continue
+            if s==1 and 1542<=i<1664: continue
             if s==1 and 1382<=i<1542: continue
             if i%18==6:
                 frame(P[i]+R[i]*s*10.6,-R[i]*s)
@@ -526,13 +591,19 @@ for start in range(960,1750,60):
                 box('lemon',0,1.05,0,.2,.29,.2)
                 box(paints[(i//18)%7],.78,3.43,0,1.28,1.83,.07)
                 box('white',.78,2.8,0,1.31,.16,.08)
+        # Keep the district palette stable when removing parasols from driving lanes.
+        if i in (1525,1653,1660,1667):
+            if i!=1525: rng.uniform(18,23)
+            rng.choice(paints)
+            rng.uniform(1.7,2.4)
+            rng.uniform(2.2,2.7)
         if 1382<=i<1542:
-            if i in (1427,1469,1511):
+            if i in (1427,1469):
                 frame(P[i]+R[i]*21-up*1.29,-R[i])
                 station()
-            elif i in (1441,1483,1525):
+            elif i in (1441,1483):
                 parasol(i,18)
-        elif i>=1350 and not 1538<=i<=1644:
+        elif i>=1350 and not 1538<=i<=1668:
             if i%43==9:
                 frame(P[i]+R[i]*20,-R[i])
                 station()

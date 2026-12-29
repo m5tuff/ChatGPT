@@ -29,7 +29,7 @@ func _ready() -> void:
 	for p in _points: _flat.append(Vector2(p.x,p.z))
 	for i in sample_count:
 		length += _points[i].distance_to(_points[i+1])
-		var reach := 120.0 if i >= 1380 and i <= 1641 else REACH
+		var reach := 120.0 if i >= 1380 and i <= 1665 else REACH
 		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
 		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*reach)/CELL).floor()
 		for x in range(int(low.x),int(high.x)+1):
@@ -49,9 +49,9 @@ func _ready() -> void:
 				var key := center + Vector2i(x,y)
 				if not _bridge_cells.has(key): _bridge_cells[key] = []
 				_bridge_cells[key].append(bridge.size()-1)
-	for i in range(1541,1642):
+	for i in range(1541,1666):
 		_edge.append(_park_point(i,right_width(float(i)/sample_count)))
-	for i in range(1416,1542,14):
+	for i in range(1416,1492,14):
 		var palm := _park_point(i,12.3)
 		_islands.append(Vector3(palm.x,0.5,palm.z))
 	for spec in ISLANDS:
@@ -142,11 +142,12 @@ func _lateral(p:Vector3,t:float) -> float:
 func surface_y(p:Vector3,t:float) -> float:
 	var i := fposmod(t,1.0)*sample_count
 	var road := sample(t).y
-	if i<1382 or i>1640: return road
+	if i<1382 or i>1664: return road
 	var index := _deck_index(p)
 	if _over_deck(p,index): return _bridge_sample(index).y
 	if i>=1542: return road
-	return lerpf(road,SEA,clampf((_lateral(p,t)-12.3)/19.7,0,1))
+	var lip := maxf(12.3,right_width(t))
+	return lerpf(road,SEA,clampf((_lateral(p,t)-lip)/(32-lip),0,1))
 
 func is_water(p:Vector3,t:float) -> bool:
 	var i := fposmod(t,1.0)*sample_count
@@ -154,8 +155,8 @@ func is_water(p:Vector3,t:float) -> bool:
 	return not on_bridge(p)
 
 # Pier dimensions in path sample, right offset, metres. Match coast.py.
-const ISLANDS := [[1427,21,2.4],[1469,21,2.4],[1511,21,2.4],
-	[1441,18,1.7],[1483,18,1.7],[1525,18,1.7],[1574,38,12],[1600,25,7],
+const ISLANDS := [[1427,21,2.4],[1469,21,2.4],
+	[1441,18,1.7],[1483,18,1.7],[1574,38,12],[1600,25,7],
 	[1563,21,2.4],[1618,27,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
 	[1584,12.3,1.65],[1598,12.3,1.65],[1612,12.3,1.65],[1626,12.3,1.65]]
 var _islands := PackedVector3Array()
@@ -169,8 +170,10 @@ func park_prizes() -> PackedVector3Array:
 
 func right_width(t:float) -> float:
 	var i := fposmod(t,1.0)*sample_count
-	if i <= 1542 or i >= 1640: return half_width(t)
-	return 7.0+(59.0-27.0*smoothstep(1564,1622,i))*smoothstep(0,1,minf((i-1542)/22,(1640-i)/20))
+	if i <= 1492 or i >= 1664: return half_width(t)
+	if i <= 1542: return 7.0+15.0*smoothstep(1492,1542,i)
+	if i <= 1564: return 22.0+44.0*smoothstep(1542,1564,i)
+	return 7.0+(59.0-27.0*smoothstep(1564,1622,i))*smoothstep(0,1,(1664-i)/42)
 
 func wall_normal(point:Vector3,t:float,radius:float) -> Vector3:
 	return (point-constrain(point,t,radius)).normalized()
@@ -179,7 +182,7 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	var idx := fposmod(t,1.0)*sample_count
 	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
 	var lateral := (point-sample(t)).dot(right)
-	if lateral < 0 or idx < 1382 or idx > 1641:
+	if lateral < 0 or idx < 1382 or idx > 1665:
 		var limit := half_width(t)-radius
 		return point-right*(lateral-clampf(lateral,-limit,limit))
 	# The bridge is open at each end. Prevent side entry across the rails.

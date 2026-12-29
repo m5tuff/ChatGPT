@@ -2,21 +2,23 @@
 
 
 def fleet():
-    # center, half-length, half-beam, freeboard, livery, vessel, bow direction
-    for x, length, width, deck, accent, kind, sign in [
-        (-395, 8, 3.2, 1.65, 'coral', 'Trawler', 1),
-        (-373, 10, 3.45, 1.85, 'mint', 'Cruiser', -1),
-        (-347, 12.5, 4.25, 2.45, 'blue', 'Ferry', 1),
-        (-322, 8.6, 3.25, 1.65, 'lemon', 'Trawler', -1),
-        (-301, 10.1, 3.5, 1.85, 'rose', 'Cruiser', 1),
+    # Local +X points toward the quay. Vary hull lengths and regatta colors.
+    for x, length, accent, trim in [
+        (-397, 8.5, 'coral', 'lemon'),
+        (-377, 10, 'blue', 'aqua'),
+        (-357, 9.2, 'lemon', 'coral'),
+        (-337, 11, 'mint', 'blue'),
+        (-317, 8.7, 'rose', 'plum'),
+        (-297, 10.4, 'ocean', 'lemon'),
     ]:
+        width, deck = .321*length, .17*length
         tangent = berth(x+1) - berth(x)
         tangent[1] = 0
         tangent /= np.linalg.norm(tangent)
         offshore = np.cross(tangent, up)
-        origin = berth(x) + offshore * (width + 2.25)
+        origin = berth(x) + offshore * (length + 2.25)
         origin[1] = -3
-        frame(origin, offshore*sign)
+        frame(origin, tangent)
         profile = [(-1, .6), (-.89, .93), (-.62, 1), (.41, 1),
                    (.69, .86), (.88, .54), (1, .07)]
         outline = profile + [(a,-b) for a,b in reversed(profile)]
@@ -39,8 +41,8 @@ def fleet():
 
         # Cleats, lines and capped bollards follow the actual seawall.
         for end in (-1,1):
-            start = pt(end*length*.49,deck+.14,-sign*width*.85)
-            post = berth(float(start[0]+end*sign*2)) - offshore*.22
+            start = pt(length*.82,deck+.14,end*width*.54)
+            post = berth(float(start[0]+end*2.35)) - offshore*.22
             beam('ink',post,post+up*.78,.21)
             beam('lemon',post+up*.58,post+up*.8,.32)
             middle = (start+post)*.5
@@ -51,42 +53,49 @@ def fleet():
                 beam('ink',p,p-up*1.17,.23)
                 beam('white',p-up*.46,p-up*.65,.24)
 
-        def cabin(dx,y,w,d,h):
-            box('white',dx,y+h*.23,0,w,h*.46,d)
-            box('slate',dx,y+h*.69,0,w*.985,h*.47,d*.975)
-            for i in range(6):
-                box('cream',dx+w*(i/5-.5),y+h*.69,0,.115,h*.46,d)
-            box('white',dx,y+h*.96,0,w+.39,h*.12,d+.42)
-            box(accent,dx,y+h*1.04,0,w+.09,.13,d+.1)
+        # Low wheelhouse, foredeck hatch, stern well and cushioned benches.
+        box('white',0,deck+.38,0,length*.79,.76,width*1.41)
+        box('slate',0,deck+1,0,length*.69,.51,width*1.25)
+        for a in [-.34,-.14,.14,.34]:
+            box('white',length*a,deck+1,0,.11,.52,width*1.27)
+        box('white',0,deck+1.32,0,length*.76,.2,width*1.37)
+        box(accent,-1,deck+1.46,0,1.31,.1,1.87)
+        box('slate',length*.6,deck+.08,0,1.18,.16,1.38)
+        box('wood',-length*.64,deck+.06,0,length*.39,.12,width*1.28)
+        for side in (-1,1):
+            box('white',-length*.65,deck+.34,side*width*.57,length*.4,.65,.82)
+            box(accent,-length*.65,deck+.72,side*width*.57,length*.39,.13,.8)
 
-        if kind == 'Ferry':
-            cabin(-1.35,deck,16.3,6.52,2.52)
-            cabin(2,deck+2.6,7.8,5.51,2.26)
-            for z in (-1.75,1.75):
-                box('coral',-5,deck+4,z,1.94,3.04,1.68)
-                box('cream',-5,deck+4.97,z,2,.47,1.74)
-                box('ink',-5,deck+5.52,z,2.14,.42,1.86)
-            mast, roof = .4, deck+5
-        elif kind == 'Trawler':
-            cabin(1.7,deck,4.91,4.39,2.67)
-            for i in range(3):
-                for j in range(2):
-                    box(['wood','ocean','honey'][i],-2-i*1.49,deck+.47,j*1.85-.92,1.39,.94,1.68)
-            for z in (-2.23,2.23):
-                beam('lemon',pt(-4,deck,z),pt(-6,deck+4.8,z),.14)
-            beam('lemon',pt(-6,deck+4.8,-2.36),pt(-6,deck+4.8,2.36),.16)
-            mast, roof = 1.7, deck+2.78
-        else:
-            cabin(-.2,deck,10.6,4.95,1.9)
-            cabin(-1.1,deck+2,5.2,3.94,1.45)
-            for a in [-7,6.45]:
-                for z in (-.87,.87):
-                    box('white',a,deck+.29,z,2.12,.58,1.39)
-                    box('aqua',a,deck+.6,z,1.92,.1,1.18)
-            mast, roof = -1.6, deck+3.51
+        mast = .16*length
+        top = deck+2.01*length
+        boom = deck+2.65
+        beam('white',pt(mast,deck,0),pt(mast,top,0),.14,.075)
+        beam('slate',pt(mast,boom,0),pt(-length*.79,boom,-.25*length),.093)
+        beam('slate',pt(mast,top-.24,0),pt(length*.95,deck,0),.041)
+        for side in (-1,1):
+            beam('cream',pt(mast,top-.2,0),pt(-.3*length,deck,side*width),.029)
 
-        beam('white',pt(mast,roof-.18,0),pt(mast,roof+3,0),.13,.061)
-        box('cream',mast,roof+1.23,0,.32,.24,2.31)
-        box('coral',mast-.76,roof+2.59,0,1.52,.72,.07)
-        box('lemon',mast,roof+3.06,0,.24,.21,.24)
-        save('Harbor '+kind+' '+str(-x))
+        # The mainsail and jib swell on a curved grid to catch the light
+        # and retain a readable silhouette in the overhead view.
+        for side in [-1,1]:
+            def cloth(u,v):
+                reach = (1-v)*length
+                span = .93 if side < 0 else .69
+                x0 = mast+side*(.14+u*reach*span)
+                y0 = boom+.12+v*(top-boom-1.42)
+                z0 = -reach*(.18*sin(pi*u)+(.25 if side < 0 else .035)*u)
+                return pt(x0,y0,z0)
+            rows = [0,.055,.23,.265,.415,.56,.61,.8,.85,.998]
+            stripes = [trim,accent,'white',accent,'white',trim,accent,'white',accent]
+            for a,b,color in zip(rows,rows[1:],stripes):
+                if side > 0 and a in (.055,.265,.61):
+                    color = 'cream'
+                for j in range(6):
+                    u,w = j/6,(j+1)/6
+                    patch = [cloth(u,a),cloth(w,a),cloth(w,b),cloth(u,b)]
+                    face(color,patch)
+                    face(color,patch,True)
+        flag = [pt(mast,top,0),pt(mast-2.53,top-.45,.47),pt(mast,top-.91,0)]
+        face(accent,flag)
+        face(accent,flag,True)
+        save('Regatta sloop '+str(-x))

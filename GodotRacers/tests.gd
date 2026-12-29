@@ -467,6 +467,17 @@ func check_bay(game):
 		assert(road.on_bridge(point) and not road.is_water(point,t))
 		assert(road.constrain(point,t,0.85).distance_to(point)<0.02)
 		assert(absf(road.surface_y(point,t)-point.y)<0.02)
+	# Both green approaches carry the kart at road height outside the old curb.
+	for i in range(1493,1664):
+		if i >= 1542 and i < 1622: continue
+		var t: float = float(i)/road.sample_count
+		var d: float = road.right_width(t)-3.0
+		if i in [1532,1640]: assert(d > 15.0)
+		var pos: Vector3 = road._park_point(i,d)
+		var projected: float = road.closest_meters(pos)/road.length
+		assert(road.constrain(pos,projected,0.85).distance_to(pos)<0.01)
+		assert(absf(road.surface_y(pos,projected)-pos.y)<0.03)
+		assert(not road.is_water(pos,projected))
 	# Both the cargo apron and the concessions sit behind continuous barriers.
 	for i in range(12,46):
 		var right: Vector3 = (road.bridge[i+1]-road.bridge[i-1]).cross(Vector3.UP).normalized()

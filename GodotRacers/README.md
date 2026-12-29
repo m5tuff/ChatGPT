@@ -23,7 +23,7 @@ Press **F** to use an item. Space always hops or drifts during racing.
 - **Turbo** — Press F for ten seconds of boost.
 - **Slap** — The whole palm turns up to 20° toward nearby rivals ahead. Press F for a wide strike and an instant half-second dash. Allow 1.5 seconds between strikes. The hand lasts five strikes or twenty seconds.
 
-Stay left for the short road to Sunset Pier or take the wide right fork along the 230 m harbor mole past the lighthouse and moored ships. Follow the curve between the Ferris wheel and the concession stands to rejoin the street. The cargo apron and stalls are behind barriers. You can drive on the sand between routes. Landing in water returns you to the nearest point on the road after half a second. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
+Stay left for the short road to Sunset Pier or take the wide right fork along the 230 m timber mole past the cliffside lighthouse and moored sailboats. The boardwalk opens just past the boost strip on the beach route. Follow the curve between the Ferris wheel and the concession stands, then merge back onto the street beyond the park. The cargo apron and stalls are behind barriers. You can drive on the sand between routes. Landing in water returns you to the nearest point on the road after half a second. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
 
 Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
 

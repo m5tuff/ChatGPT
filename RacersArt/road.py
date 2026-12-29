@@ -173,7 +173,7 @@ for i in range(N):
                 strip(mat,i,-b,-a,h if k is None else k,h)
         forest = 231 <= i < 652
         city = 669 <= i < 1750
-        if side==1 and 1382<=i<1640:
+        if side==1 and 1382<=i<1664:
             if i%6 < 3: lane("cream",6.32,6.51,.013)
             continue
         if forest:
