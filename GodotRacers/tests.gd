@@ -34,14 +34,28 @@ func run():
 		var w: float = game.track.widths[i]
 		assert(w >= 7.0 and w <= 11.0 and absf(w-game.track.widths[i-1]) < 0.28)
 		if i >= 956 or (i >= 433 and i <= 515): assert(w == 7.0)
-	for i in range(710,887,4):
+	var gaps := 0
+	var was_open := false
+	for i in range(710,887):
 		var t:float = float(i)/game.track.sample_count
 		assert(game.track.half_width(t)==11)
 		var center:Vector3 = game.track.sample(t)
-		assert(game.track.constrain(center,t,.85).distance_to(center)>2.49)
+		var clearance:float = game.track.constrain(center,t,.85).distance_to(center)
+		var is_open := clearance<0.001
+		if is_open and not was_open: gaps+=1
+		was_open = is_open
+		if i in [720,770,820,875]: assert(clearance>2.49)
 		for side in [-1,1]:
 			var lane:Vector3 = center+game.forward(t).cross(Vector3.UP)*5.6*side
 			assert(game.track.constrain(lane,t,.85).is_equal_approx(lane))
+	assert(gaps==3)
+	for midpoint in [747,798,849]:
+		for side in [-1,1]:
+			for step in range(-36,37):
+				var t:float = (midpoint+step*.25)/game.track.sample_count
+				var pos:Vector3 = game.track.sample(t)+game.forward(t).cross(Vector3.UP)*side*step*.155
+				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
+	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
 	for part in ["Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:

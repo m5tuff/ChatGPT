@@ -1,14 +1,20 @@
 """University greenway. Loaded by coast.py, with maples planted by island.py."""
 def campus_median():
-    def rim(i,d,h):
+    openings=json.loads((root/'road/crossings.json').read_text())
+    def profile(i):
         t=min(1,min(i-698,899-i)/12)
-        return edge(i,1,d*t*t*(3-2*t),h)
+        for a,b in openings:
+            t=min(t,max(0,a-i,i-b)/5)
+        return t*t*(3-2*t)
+    def rim(i,d,h):
+        return edge(i,1,d*profile(i),h)
     for i in range(698,899):
+        if not (profile(i) or profile(i+1)): continue
         for a,b,h,k,c in [(-1.65,-1.65,0,.24,'stone'),(-1.65,-1.45,.24,.24,'white'),
                           (-1.45,1.45,.21,.21,'spring'),(1.45,1.65,.24,.24,'white'),
                           (1.65,1.65,.24,0,'stone')]:
             face(c,[rim(i,a,h),rim(i,b,k),rim(i+1,b,k),rim(i+1,a,h)])
-        if 710<=i<=886 and i%17 in range(3,14):
+        if profile(i)==1 and profile(i-1)==1 and profile(i+1)==1 and i%17 in range(3,14):
             frame(P[i],-F[i])
             for side in (-1,1):
                 x=side*.82

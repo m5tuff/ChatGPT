@@ -3,6 +3,7 @@ extends Node3D
 const PAD_INDICES := [156,516,912,1176,1488]
 var pads := PackedFloat32Array()
 var widths := PackedFloat32Array()
+var crossings: Array = []
 var sample_count := 0
 var length := 0.0
 const CELL := 8.0
@@ -17,6 +18,7 @@ var _flat := PackedVector2Array()
 func _ready() -> void:
 	var data: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/path.json"))
 	sample_count = data.size()
+	crossings = JSON.parse_string(FileAccess.get_file_as_string("res://road/crossings.json"))
 	widths = PackedFloat32Array(JSON.parse_string(FileAccess.get_file_as_string("res://road/widths.json")))
 	assert(widths.size() == sample_count)
 	for index in PAD_INDICES:
@@ -195,6 +197,10 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	var lateral := (point-sample(t)).dot(right)
 	if idx>698 and idx<899:
 		var inner := (1.65+radius)*smoothstep(0,12,minf(idx-698,899-idx))
+		# Match the five-sample curb tapers generated in median.py.
+		for gap in crossings:
+			var distance := maxf(gap[0]-idx,idx-gap[1])
+			inner = minf(inner,(1.65+radius)*smoothstep(0,5,distance))
 		if absf(lateral)<inner:
 			return point+right*((inner if lateral>=0 else -inner)-lateral)
 	if lateral < 0 or idx < 1382 or idx > 1665:

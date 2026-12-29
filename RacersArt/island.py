@@ -378,8 +378,9 @@ for spec in [
     (-41,-49,17,10,3),(-17,-44,16,14,1),(-18,-20,15,8,0),
 ]:
     tower(*spec)
+openings=json.loads((root/'road/crossings.json').read_text())
 for i in range(714,887,17):
-    if abs(i-790)>8:
+    if all(i<a-5 or i>b+5 for a,b in openings):
         tree(*path[i],rand(.69,.85),'maple')
 assert len(colors)<=64
 atlas=np.zeros((512,512,3))
