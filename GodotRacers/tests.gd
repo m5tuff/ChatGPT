@@ -103,10 +103,15 @@ func run():
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
 	var threshold: float = root.mesh_lod_threshold
 	var distance: float = game.sun.directional_shadow_max_distance
+	var race_sun: Vector3 = game.sun.rotation_degrees
 	game.begin_tour(false)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
 	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
 	for shot in 5:
+		if shot == 0:
+			assert(game.sun.global_basis.z.dot(game.cam.global_basis.x) > 0.5)
+		else:
+			assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
 		for frame in 16:
