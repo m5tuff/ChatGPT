@@ -14,7 +14,8 @@ var owned := [false,false,false]
 var shopping := false
 var pointer := Vector2(576,324)
 var people: Array[Node3D] = []
-var laptop := Node3D.new()
+var laptop: MeshInstance3D
+const LAPTOP_SIZE := Vector3(.418,.241,.414)
 var outlined: Array[MeshInstance3D] = []
 var outline := ShaderMaterial.new()
 var focused := ""
@@ -143,10 +144,26 @@ func _ready() -> void:
     add_child(source)
     add_child(headset)
     setup_hands()
-    add_child(laptop)
-    block(laptop,Vector3(-.17,.679,12.32),Vector3(.42,.027,.28),INK)
-    block(laptop,Vector3(-.17,.815,12.45),Vector3(.42,.27,.024),INK)
-    block(laptop,Vector3(-.17,.815,12.435),Vector3(.39,.24,.006),Color("437687"))
+    # Retain the original contoured desktop as the physics surface.
+    var original := $"../Office/desk_020"
+    original.hide()
+    var station := preload("res://Workstation.glb").instantiate() as Node3D
+    add_child(station)
+    station.global_position = original.global_position
+    station.rotation.y = PI
+    laptop = station.get_node("BroadcastLaptop")
+    var furniture := StaticBody3D.new()
+    station.add_child(furniture)
+    for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
+            AABB(Vector3(.281,0,.059),Vector3(.178,.236,.178)),
+            AABB(Vector3(.486,0,-.246),Vector3(.403,.605,.519))]:
+        var collider := CollisionShape3D.new()
+        var box := BoxShape3D.new()
+        box.size = bounds.size
+        collider.shape = box
+        collider.position = bounds.get_center()
+        furniture.add_child(collider)
+
     coworker(Vector3(SCRUM.x,0,SCRUM.z),0,0)
     coworker(Vector3(BOSS.x,0,BOSS.z),PI,1)
     var index := 2
@@ -187,7 +204,7 @@ func advance() -> void:
             transfer(false,HOME)
             remaining = INF
         2:
-            transfer(true,Vector3(-.17,.85,12.4))
+            transfer(true,laptop.global_position)
             remaining = 5
         3:
             transfer(true,sources[0])
@@ -285,10 +302,7 @@ func luminous(pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
     return part
 
 func setup_screen() -> void:
-    luminous(SCREEN,Vector3(.65,.365,.003),INK)
-    screen_text(SCREEN+Vector3(.117,.139,-.006),"PREP   /   WEEKLY QUEUE",25,CREAM)
-    count_text = screen_text(SCREEN+Vector3(-.237,.139,-.006),"",24,MINT)
-    luminous(SCREEN+Vector3(0,.114,-.004),Vector3(.608,.003,.001),MINT)
+    count_text = screen_text(SCREEN+Vector3(-.233,.176,-.008),"",20,CREAM)
     button = luminous(SCREEN,Vector3(PIN.x*2,PIN.y*2,.003),MINT)
     caption = screen_text(SCREEN,"",24,INK)
     refresh_screen()
@@ -464,7 +478,7 @@ func focus() -> String:
         return ""
     if seated and stage==1 and away():
         return "headphones"
-    if stage==2 and source.playing and aimed_device(Vector3(-.17,.805,12.34),Vector3(.44,.315,.30)):
+    if stage==2 and source.playing and aimed_device(laptop.global_position,LAPTOP_SIZE):
         return "laptop"
     if not seated:
         if near(BOSS) and aimed_device(BOSS,Vector3(.65,1,.65)):
@@ -566,7 +580,7 @@ func _process(delta: float) -> void:
         if remaining <= 0:
             if stage==2 and laptop_pending:
                 laptop_pending = false
-                transfer(true,Vector3(-.17,.85,12.4))
+                transfer(true,laptop.global_position)
             else:
                 advance()
     for i in sources.size():

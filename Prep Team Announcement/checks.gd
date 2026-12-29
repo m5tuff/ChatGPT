@@ -70,6 +70,12 @@ func run() -> void:
     if not check_headset(q):
         fail("Headset placement and desk persistence")
         return
+    q.seat.look_at(q.laptop.global_position)
+    if not q.laptop.is_visible_in_tree() or not q.aimed_device(q.laptop.global_position,q.LAPTOP_SIZE) or scene.get_node("Office/desk_020").visible:
+        fail("Player workstation or laptop targeting")
+        return
+    print("Laptop position ",q.laptop.global_position)
+    q.seat.look_at(q.SCREEN)
     print("Headset placed and retained through standing, walking and sitting")
     q.points = 0
     q.stage = 3

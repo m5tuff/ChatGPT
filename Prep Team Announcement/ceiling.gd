@@ -156,6 +156,8 @@ func furnish() -> void:
         var f: Transform3D = desk.transform
         var color: String = colors[rng.randi_range(0,4)]
         var a := rng.randf_range(-.24,.24)
+        if desk.name == &"desk_020":
+            continue
         # Keep the front left corner reserved for the sound hunt.
         prop(f,"rail",Vector3(0,.663,-.135),Vector3(.88,.003,.326))
         for row in 4:
@@ -165,8 +167,6 @@ func furnish() -> void:
         prop(f,"rail",Vector3(0,.526,.353),Vector3(1.47,.089,.129))
         for j in 3:
             prop(f,"band",Vector3(.26+j*.025,.344,.376),Vector3(.009,.34,.009))
-        if desk.name == &"desk_020":
-            continue
         if rng.randf()<.82:
             var pad := f*Transform3D(Basis(Vector3.UP,a),Vector3(.498,.664,-.203))
             prop(pad,color,Vector3(0,.013,0),Vector3(.192,.024,.254))
