@@ -42,6 +42,15 @@ for side in [-1,1]:
 box(8.35,5.3,1.61,1.13,2.56,.18,'iron')
 box(9.78,8,-2.61,.64,2.32,.68,'stone')
 for z in (-2.4,.39): box(6.18,5.91,z,.18,1.3,1.04,'glass')
+for x in (7.02,9.68):
+    box(x,5.88,1.59,.78,1.05,.14,'glass')
+    box(x,5.32,1.76,.97,.15,.38,'wood')
+    box(x,5.88,1.71,.086,1.05,.09,'cream')
+    box(x,5.89,1.71,.78,.09,.09,'cream')
+for z in np.arange(-3.75,1.95,.57):
+    for side in (-1,1):
+        beam((8.35,8.85,z),(8.35+side*2.52,7.18,z),.13,'red',sides=6)
+box(9.78,9.2,-2.61,.91,.26,.88,'iron')
 save('Beacon reef')
 
 # Layered headlands stop short of the racing surface and the channel.
@@ -67,6 +76,16 @@ for x,y,z in [(223,39,127),(199,29,132),(246,27,147),(218,16,159),(283,18,144)]:
         box(0,4*k+1,5.26,17,.15,.13,'iron')
     box(0,8,0,17,.66,10,'white')
     for j in range(9): shrub(j*1.6-6,8.2,-2,.87)
+    for floor in (0,4):
+        for j in range(-8,9):
+            box(j,floor+.71,5.26,.085,.93,.1,'iron')
+        for side in (-1,1):
+            box(side*7.52,floor+2,0,.12,3.3,7.52,'glass')
+            for z in range(-4,5,2):
+                box(side*7.58,floor+2,z,.24,4,.21,'cream')
+            box(side*5.5,floor+.55,4.84,4.25,.56,.81,'wood')
+            for j in range(7):
+                box(side*(3.74+j*.57),floor+.94,4.9,.61,.48,.68,'fern' if j%2 else 'moss')
     save('Clifftop villa '+str(x))
 
 # Gulls with swept, tapering wings and dark tips.
@@ -128,6 +147,8 @@ for i in range(-5,6):
     h=21-abs(i)*2.1
     crag(i*3,-5,-5,6,5+h,'granite' if i%2 else 'stone')
     shrub(i*3,h-.98,-4,2.4)
+save('Falls ledge')
+frame((199,0,149),-.85)
 for i in range(18):
     x=rand(-4.2,4.2)
     a=(x,20-rand(0,1.6),-4)
@@ -137,3 +158,53 @@ for i in range(18):
         a=b
     crag(x,-3,rand(3,6),1.3,4,'white')
 save('Beacon falls')
+
+# Timber service landing steps down from the cottage to a floating dock.
+frame((160,-3,215),-2.22)
+for j in range(36):
+    h=max(1.05,4.24-max(0,j-14)*.29)
+    x=9.7+j*.528
+    box(x,h,4,.51,.22,2.48,'sand' if j%4 else 'wood')
+    if j%4==0:
+        for side in (-1,1):
+            z=4+side*1.14
+            beam((x,-1,z),(x,h+1.24,z),.29,'wood',sides=8)
+            box(x,h+1.23,z,.32,.17,.32,'white')
+            if j:
+                beam((x-2.112,prev+1,z),(x,h+1,z),.091,'beam')
+        prev=h
+for j in range(19):
+    box(27,1.08,-1.7+j*.5,3.74,.22,.47,'sand' if j%3 else 'wood')
+for x in (25.38,28.62):
+    for z in (-1.68,1.4,4.3,7.3):
+        beam((x,-1,z),(x,2.19,z),.38,'wood',sides=8)
+        box(x,2.13,z,.44,.28,.44,'cream')
+# Moored skiff and its bow line.
+beam((30.74,.04,.22),(30.74,.82,.22),1.83,'glass',5.51,sides=10,top=2.62)
+beam((30.74,.81,.22),(30.74,.93,.22),2.68,'white',8,sides=10)
+beam((30.74,.94,.22),(30.74,.97,.22),2.19,'wood',6.9,sides=10)
+for z in (-1,1.5): box(30.74,1,z,2.17,.23,.49,'cream')
+beam((30.74,.92,3.78),(28.62,1.92,4.3),.084,'sand')
+# Path, picket fence and low windswept trees.
+box(8.43,4.12,3.28,1.64,.14,3.35,'sand')
+for j in range(17):
+    a=.34+j*.119
+    p=(10.9*cos(a),4.97,10.9*sin(a))
+    box(p[0],4.63,p[2],.18,1.33,.18,'cream')
+    if j: beam(prev,p,.15,'cream')
+    prev=p
+for x,z,s in [(-8,2,1.3),(-9,4,.8),(9,-5,1.15)]:
+    beam((x,3.85,z),(x-.64,7*s,z),.45,'wood',sides=7,top=.24)
+    shrub(x-.64,7*s-.35,z,1.6*s)
+    shrub(x+.24,6*s,z,1.2*s)
+save('Keepers landing')
+
+# Mark the channel with paired port and starboard buoys.
+for j,(x,z) in enumerate([(136,252),(171,267)]):
+    frame((x,-3,z))
+    color='red' if j==0 else 'mint'
+    drum(-.24,.81,1.1,color,.75,12)
+    drum(.57,.48,.77,'white',.52,12)
+    drum(1.05,1.12,.52,color,.22,12)
+    drum(2.17,.32,.24,'sun')
+    save('Channel marker '+str(j))

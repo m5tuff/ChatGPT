@@ -101,8 +101,20 @@ drum(29,1,3,'cream',4.4)
 drum(30,.4,4.6,'iron')
 railing(30.4,4.3,16)
 drum(30.4,1,2.95,'red')
-drum(31.4,4,1.14,'sun')
-drum(32.7,1.6,1.49,'cream')
+drum(31.4,4,.86,'iron')
+for j in range(8):
+    a=j*pi/4
+    for low,high,r1,r2 in [(28.36,30,2.88,4.35),(35.83,38.62,3.71,.56)]:
+        beam((r1*cos(a),low,r1*sin(a)),(r2*cos(a),high,r2*sin(a)),.135,'iron')
+for j in range(6):
+    radius=5-j*.36
+    drum(5+4*j,.12,radius+.052,'scarlet' if j%2 else 'cream')
+    if j%2==0:
+        box(0,5.98+4*j,radius,1.64,.15,.57,'cream')
+        box(0,7+4*j,radius+.09,1,.085,.075,'iron')
+        box(0,7+4*j,radius+.09,.08,1.6,.075,'iron')
+drum(29.79,.15,4.33,'scarlet')
+drum(38.45,.49,.79,'iron',.31)
 drum(31.4,.19,2.78,'iron')
 drum(35.31,.16,2.78,'iron')
 for a in np.arange(10)*pi/5:
@@ -116,6 +128,11 @@ box(0,8.05,5.08,2.35,.2,.77,'cream')
 for i in range(3):
     box(0,4.24+i*.3,6.29-i*.48,2.3,.32,1.1,'stone')
 save('Beacon Island')
+frame((160,-3,215))
+# Ribbed Fresnel lens, isolated so only the lens emits light.
+for i in range(7):
+    drum(31.99+.39*i,.36,1.3+.38*sin(i*pi/6),'sun',1.22+.36*sin(i*pi/6))
+save('Beacon lens')
 
 for k,(x,z,yaw) in enumerate([(78,-92,1.4),(144,-81,-1.85)]):
     frame((x,14,z),yaw)
@@ -147,8 +164,8 @@ for k,(x,z,yaw) in enumerate([(78,-92,1.4),(144,-81,-1.85)]):
 
 for i,(x,z,yaw,m) in enumerate([(25,232,.4,'mint'),(96,216,-.4,'red'),
                                  (224,170,1,'plum'),(233,95,-1.2,'sun'),
-                                 (218,55,-1.7,'red'),(191,301,-.79,'glass'),
-                                 (257,238,-.6,'white'),(290,381,-.6,'cream'),(-60,217,.3,'sun')]):
+                                 (218,55,-1.7,'red'),(191,301,.96,'glass'),
+                                 (257,238,1.32,'white'),(290,381,.48,'cream'),(-60,217,.3,'sun')]):
     frame((x,-3,z),yaw)
     beam((-6,0,0),(6,0,0),1.8,m,4,top=.75)
     box(-.6,.94,0,11,.33,3.55,'white')

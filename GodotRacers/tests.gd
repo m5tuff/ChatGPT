@@ -57,9 +57,13 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
+	var lens = game.track.find_child("Beacon lens", true, false)
+	assert(lens.material_override.emission_enabled)
+	var falls = game.track.find_child("Beacon falls", true, false)
+	assert(falls.material_override.shader == preload("res://waterfall.gdshader"))
 	var surface = game.track.find_child("Tarmac", true, false).material_override
 	assert(surface.shader == preload("res://road/asphalt.gdshader"))
 	assert(surface.get_shader_parameter("indirect") is Texture2D)

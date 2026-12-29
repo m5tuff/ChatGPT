@@ -16,6 +16,9 @@ void fragment() {
 	float shallows = 1.-smoothstep(0.,27.,min(edge,abs(p.y-182.)+abs(p.x-123.)*.22));
 	float foam = (1.-smoothstep(0.,3.8,abs(edge)))*smoothstep(-.45,-.04,wave);
 	foam += (1.-smoothstep(.0,.48,abs(edge-4.0+sin(TIME))))*.55;
+	// Broken bands of surf wash over the outer rocks.
+	float swell = sin(edge*2.35+TIME*1.8+b*5.0);
+	foam += (1.-smoothstep(1.0,6.7,abs(edge-2.0)))*smoothstep(.15,.88,swell)*.82;
 	float glitter = smoothstep(.41,.64,wave)*(1.-smoothstep(80.,225.,length(VERTEX)));
 	float haze = smoothstep(90.,530.,length(VERTEX));
 	vec3 sea = mix(vec3(.055,.36,.61),vec3(.015,.81,.82),shallows);
