@@ -478,8 +478,16 @@ func check_bay(game):
 		assert(road.constrain(pos,projected,0.85).distance_to(pos)<0.01)
 		assert(absf(road.surface_y(pos,projected)-pos.y)<0.03)
 		assert(not road.is_water(pos,projected))
-	# Both the cargo apron and the concessions sit behind continuous barriers.
-	for i in range(12,46):
+	# Both the lighthouse meadow and the concessions sit behind continuous barriers.
+	for i in range(1382,1420):
+		var t: float = float(i)/road.sample_count
+		var inside: Vector3 = road._park_point(i,5.9)
+		assert(road.constrain(inside,t,0.85).distance_to(inside)<0.01)
+		assert(not road.on_bridge(inside))
+	for i in range(1382,1391):
+		var shoulder: Vector3 = road._park_point(i,18)
+		assert(road.constrain(shoulder,float(i)/road.sample_count,0.85).distance_to(shoulder)>1)
+	for i in range(4,46):
 		var right: Vector3 = (road.bridge[i+1]-road.bridge[i-1]).cross(Vector3.UP).normalized()
 		var wall: Vector3 = road.bridge[i]+right*(road.DECK_HALF-0.1)
 		var t: float = road.closest_meters(wall)/road.length

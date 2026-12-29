@@ -16,9 +16,12 @@ def fleet():
         tangent[1] = 0
         tangent /= np.linalg.norm(tangent)
         offshore = np.cross(tangent, up)
-        origin = berth(x) + offshore * (length + 2.25)
-        origin[1] = -3
-        frame(origin, tangent)
+        # Swing the stern 30 degrees around the fixed bow, leaving both quay cleats in place.
+        bow = berth(x) + offshore * 2.25
+        bow[1] = -3
+        angle = -pi/6
+        stern = offshore*cos(angle) + tangent*sin(angle)
+        frame(bow + stern*length, tangent*cos(angle) - offshore*sin(angle))
         profile = [(-1, .6), (-.89, .93), (-.62, 1), (.41, 1),
                    (.69, .86), (.88, .54), (1, .07)]
         outline = profile + [(a,-b) for a,b in reversed(profile)]
@@ -42,7 +45,8 @@ def fleet():
         # Cleats, lines and capped bollards follow the actual seawall.
         for end in (-1,1):
             start = pt(length*.82,deck+.14,end*width*.54)
-            post = berth(float(start[0]+end*2.35)) - offshore*.22
+            cleat = bow + offshore*(length*.18) + tangent*(end*width*.54)
+            post = berth(float(cleat[0]+end*2.35)) - offshore*.22
             beam('ink',post,post+up*.78,.21)
             beam('lemon',post+up*.58,post+up*.8,.32)
             middle = (start+post)*.5

@@ -439,12 +439,12 @@ def harbor():
         return [(1-t)**3*a+3*t*(1-t)**2*b+3*t*t*(1-t)*c+t**3*d
                 for t in np.arange(steps)/steps]
     a=edge(1386,1,6.8,.16)
-    m=np.array([-409.,-.47,212.])
+    m=np.array([-378.,-.47,215.])
     n=np.array([-332.,-.47,219.])
     z=edge(1564,1,58,.045)
-    path=np.array(cubic(a,np.array([-448.,1.02,171]),np.array([-443.,-.47,205]),m,46)
-                  +cubic(m,np.array([-388.,-.47,217]),np.array([-355.,-.47,219]),n,39)
-                  +cubic(n,np.array([-309.,-.47,217]),z-F[1564]*13,z,28)+[z])
+    path=np.array(cubic(a,np.array([-443.,1.02,169]),np.array([-411.,-.47,210]),m,58)
+                  +cubic(m,np.array([-365.,-.47,217]),np.array([-347.,-.47,219]),n,24)
+                  +cubic(n,np.array([-309.,-.47,219]),z-F[1564]*13,z,28)+[z])
     (root/'road/bridge.json').write_text(json.dumps(path.round(5).tolist(),separators=(',',':')))
     f=np.gradient(path,axis=0)
     f[:,1]=0
@@ -452,6 +452,8 @@ def harbor():
     f/=np.linalg.norm(f,axis=1)[:,None]
     right=np.cross(f,up)
     def mark(i,d,y=0):
+        # Open the inside edge progressively as the two routes diverge.
+        if d<0: d*=min(1,i/14)
         return path[i]+right[i]*d+up*y
     def strip(i,d1,d2,h,c):
         face(c,[mark(i,d1,h),mark(i,d2,h),mark(i+1,d2,h),mark(i+1,d1,h)])
@@ -460,38 +462,23 @@ def harbor():
         if i%4<2: strip(i,-.10,.10,.023,'cream')
         for s in [-1,1]:
             for l,r,c in [(6.6,6.79,'white'),(6.94,7.44,'ocean'),(7.44,8,'cream')]:
-                strip(i,*sorted((s*l,s*r)),.015,c)
+                if s>0 or i>=14: strip(i,*sorted((s*l,s*r)),.015,c)
             a,b=mark(i,s*8),mark(i+1,s*8)
             seawall(a,b) if s>0 else seawall(b,a)
-            if i>=4:
+            if i>=(4 if s>0 else 14):
                 beam('slate',a+.36*up,b+.36*up,.48,n=4)
                 beam('lemon' if i%2 else 'ink',a+.72*up,b+.72*up,.19,n=4)
                 if i%4==0: beam('cream',a,a+1.05*up,.19,n=6)
     save('Marina causeway')
-    # Keep the working quay on the sheltered, eastern side of the headland.
-    for i in range(34,45):
-        def cargo(k,d):
-            end=np.array([-450+(k-34)*39/11,-.54,265.])
-            return mark(k,8)*(1-d)+end*d
-        for j in range(9):
-            face('stone',[cargo(i,j/9),cargo(i,(j+1)/9),cargo(i+1,(j+1)/9),cargo(i+1,j/9)])
-        seawall(cargo(i,1),cargo(i+1,1))
-    seawall(cargo(45,1),cargo(45,0))
-    frame(np.array([-424.,-.50,253.]),np.array([0.,0.,1.]))
-    for i in [-1,0,1]:
-        for j in range(3):
-            box(paints[(i+j*3)%7],i*8,1.6,j*4,7,3.2,3.6)
-            for k in range(-3,4): box('cream',i*8+k,1.6,j*4+1.8,.11,3.18,.09)
-        box('honey',i*8,-.01,-8,6,.12,.32)
-    save('Freight wharf')
 
     # Cross sections from the first promontory out to the beacon plateau.
     rand=random.Random(9217)
     noise=rand.uniform
-    contour=np.array([(151,-459,-457,-4),(160,-465,-455,3),(178,-467,-452,7),
-                      (190,-464,-449,5),(202,-468,-444,8),(214,-465,-434,9),
-                      (222,-468,-432,7),(237,-465,-441,11),(244,-469,-442,13),
-                      (257,-467,-443,13),(264,-464,-449,9),(271,-457,-454,-4)])
+    # Open grass rises gently to the beacon. Only the seaward bank has rocks.
+    contour=np.array([(151,-459,-457,-4),(160,-465,-444,.25),(178,-467,-435,.3),
+                      (190,-464,-426,.25),(202,-468,-418,.12),(214,-465,-424,.15),
+                      (222,-468,-431,.38),(237,-465,-441,1.35),(244,-469,-442,2),
+                      (257,-467,-443,2),(264,-464,-449,1),(271,-457,-454,-4)])
     def outcrop(x,y,z,w,h,d,green=False):
         phase=noise(0,1)
         n=7
@@ -511,31 +498,28 @@ def harbor():
         l+=noise(-1.3,1.3)
         r+=noise(-.9,.9)
         row=[]
-        for t,drop in [(0,18),(.04,4),(.13,1),(.2,0),(.5,0),(.8,0),(.87,1),(.96,4),(1,18)]:
-            row.append(np.array([l+t*(r-l),h-drop+noise(-.33,.33),z+noise(-.62,.62)]))
+        for t,drop in [(0,5),(.06,1),(.14,.14),(.24,0),(.5,0),(.77,0),(.95,.12),(1,5)]:
+            # Slope down to the verge facing the track, below the camera sightline.
+            y=h-(h+.45)*smooth((t-.77)/.23)-drop
+            row.append(np.array([l+t*(r-l),y+noise(-.08,.08),z+noise(-.5,.5)]))
         if z>151:
-            for j,c in enumerate(['basalt','shale','moss','turf','turf','moss','shale','basalt']):
+            for j,c in enumerate(['basalt','shale','moss','turf','turf','turf','moss']):
                 face(c,[prev[j],row[j],row[j+1]])
                 face(c,[prev[j],row[j+1],prev[j+1]])
         prev=row
         if h<0: continue
-        for side in (-1,1):
-            x=l if side<0 else r
-            outcrop(x-side*1.4,h*.3,z,noise(1.7,3.4),h*.6+noise(.4,2),noise(2.1,4.3))
-            if side<0 or z>264:
-                outcrop(x+side*noise(1,5),-3,z,noise(1,3),noise(.6,3),noise(1,3))
-            x=l+(r-l)*(.23 if side<0 else .77)
+        outcrop(l+.3,h-1.6,z,noise(1.7,3.4),noise(1.6,2.1),noise(2.1,4.3))
+        outcrop(l-noise(1,5),-3,z,noise(1,3),noise(.6,2.1),noise(1,3))
+        if z>203:
+            outcrop(r-.6,-2.5,z,noise(1,2.4),noise(1,2.2),noise(1.7,3))
+        for t in [.22,.80]:
+            x=l+(r-l)*t
             if (x+455)**2+(z-250)**2<53: continue
-            outcrop(x,h-.16,z,noise(.7,1.7),noise(.7,1.7),noise(.8,1.9),rand.random()<.77)
-            if rand.random()<.31:
-                base=np.array([x,h-.6,z])
-                size=noise(3.2,6)
-                beam('cedar',base,base+up*size,.23)
-                for j,color in enumerate(['fern','moss','spring']):
-                    beam(color,base+up*(1.1+j*size*.24),base+up*size*(.83+j*.24),size*(.37-.062*j),.045,9)
-    save('Beacon bluffs')
+            if rand.random()<.65:
+                outcrop(x,h-.16,z,noise(.6,1.2),noise(.35,.68),noise(.6,1.3),True)
+    save('Beacon meadow')
     # Beacon with a stepped gallery, lantern and striped masonry.
-    frame(np.array([-455.,12.,250.]),np.array([1.,0.,0.]))
+    frame(np.array([-455.,1.62,250.]),np.array([1.,0.,0.]))
     for h,k,r,t,c in [(0,2,6,6,'slate'),(2,7,5,4.4,'white'),(7,12,4.4,3.8,'coral'),
                       (12,17,3.8,3.2,'white'),(17,22,3.2,2.6,'coral'),(22,23,4,4,'ink'),
                       (23,23.2,4,2.4,'cream'),(23.2,26.8,2.4,2.4,'lemon'),(26.8,30,3.3,.01,'coral')]:
@@ -598,7 +582,7 @@ for start in range(960,1750,60):
             rng.uniform(1.7,2.4)
             rng.uniform(2.2,2.7)
         if 1382<=i<1542:
-            if i in (1427,1469):
+            if i==1469:
                 frame(P[i]+R[i]*21-up*1.29,-R[i])
                 station()
             elif i in (1441,1483):

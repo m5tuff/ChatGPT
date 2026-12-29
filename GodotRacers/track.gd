@@ -51,7 +51,7 @@ func _ready() -> void:
 				_bridge_cells[key].append(bridge.size()-1)
 	for i in range(1541,1666):
 		_edge.append(_park_point(i,right_width(float(i)/sample_count)))
-	for i in range(1416,1492,14):
+	for i in range(1430,1492,14):
 		var palm := _park_point(i,12.3)
 		_islands.append(Vector3(palm.x,0.5,palm.z))
 	for spec in ISLANDS:
@@ -120,8 +120,14 @@ func _bridge_sample(index:float) -> Vector3:
 
 func _over_deck(p:Vector3,index:float) -> bool:
 	if index < 0: return false
-	var d := (_bridge_sample(index)-p).slide(Vector3.UP).length_squared()
+	var delta := (p-_bridge_sample(index)).slide(Vector3.UP)
+	if index<14 and delta.dot(_deck_right(index)) < -DECK_HALF*index/14: return false
+	var d := delta.length_squared()
 	return d <= DECK_HALF*DECK_HALF
+
+func _deck_right(index:float) -> Vector3:
+	var tangent := _bridge_sample(index+0.5)-_bridge_sample(maxf(0,index-0.5))
+	return tangent.cross(Vector3.UP).normalized()
 
 func on_bridge(p:Vector3) -> bool:
 	return _over_deck(p,_deck_index(p))
@@ -155,7 +161,7 @@ func is_water(p:Vector3,t:float) -> bool:
 	return not on_bridge(p)
 
 # Pier dimensions in path sample, right offset, metres. Match coast.py.
-const ISLANDS := [[1427,21,2.4],[1469,21,2.4],
+const ISLANDS := [[1469,21,2.4],
 	[1441,18,1.7],[1483,18,1.7],[1574,38,12],[1600,25,7],
 	[1563,21,2.4],[1618,27,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
 	[1584,12.3,1.65],[1598,12.3,1.65],[1612,12.3,1.65],[1626,12.3,1.65]]
@@ -185,10 +191,17 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	if lateral < 0 or idx < 1382 or idx > 1665:
 		var limit := half_width(t)-radius
 		return point-right*(lateral-clampf(lateral,-limit,limit))
+	# Join the road boundary to the first outside post so a kart cannot
+	# slip behind the rail from the sandy shoulder at the fork.
+	if idx < 1391:
+		var outer := lerpf(7,17.1,(idx-1382)/9)-radius
+		if lateral > outer: return point-right*(lateral-outer)
 	# The bridge is open at each end. Prevent side entry across the rails.
 	var index := _deck_index(point)
 	if index >= 4:
 		var delta := (point-_bridge_sample(index)).slide(Vector3.UP)
+		# Keep the inside of the fork open until the deck clears the road.
+		if index<14 and delta.dot(_deck_right(index))<0: return point
 		var distance := delta.length()
 		if distance <= DECK_HALF:
 			if distance > DECK_HALF-radius:
