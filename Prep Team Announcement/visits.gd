@@ -2,10 +2,6 @@ extends Node3D
 
 # The character faces local -Z. Distances are in metres.
 const WORKER := preload("res://coworker.glb")
-const SEAT := Vector3(.56, 0, 9.31)
-const TURN := Vector3(.56, 0, 9.69)
-const EXIT := Vector3(1.06, 0, 9.69)
-const AISLE := 2.14
 const SPEED := 1.08
 const DIALOGUE := [
     [
@@ -20,10 +16,26 @@ const DIALOGUE := [
 ]
 enum State { WORK, LEAVE, WALK, TALK, RETURN, SIT }
 var state := State.WORK
-var remaining := randf_range(9, 15)
+var remaining := 0.
 var elapsed := 0.0
 var stride := 0.0
-var target := randi_range(0, 1)
+var home: int
+var row: int
+var lane: int
+var staff
+var guest: Node3D
+var last_host := -1
+var base: Transform3D
+var chair: Node3D
+var seat: Vector3
+var turn_point: Vector3
+var exit_point: Vector3
+var heading: float
+var side: float
+var host_side: float
+var path: Array[Vector3] = []
+var next_sample := 0.
+var role := Label3D.new()
 var waypoints: Array[Vector3] = []
 var partner: Node3D
 var original_yaw: float
@@ -33,11 +45,28 @@ var animation: AnimationPlayer
 var collider := CollisionShape3D.new()
 var capsule := CapsuleShape3D.new()
 @onready var quest = get_parent()
-@onready var chair: Node3D = $"../../Office/Task_chair_desk_015"
+
 
 func _ready() -> void:
     var model := WORKER.instantiate()
     add_child(model)
+    staff.dress(self,model)
+    remaining = randf_range(12,104)
+    if home==15: remaining=8
+    if home==14: remaining=22
+    if home==9: remaining=43
+    heading = base.basis.get_euler().y
+    seat = base * Vector3(.04,0,.65)
+    turn_point = base * Vector3(.04,0,1.015)
+    add_child(role)
+    if home in [14,9]:
+        role.text = "SCRUM MASTER" if home==14 else "BOSS"
+        role.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        role.font_size = 30
+        role.pixel_size = .0017
+        role.outline_size = 9
+        role.visibility_range_end = 6.
+        role.modulate = Color("7ffff3" if home==14 else "ffc390")
     model.rotation.y = PI # glTF export faces +Z, route headings use -Z.
     animation = model.get_node("AnimationPlayer")
     animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -57,38 +86,42 @@ func _ready() -> void:
     speech.hide()
     quest.add_child.call_deferred(speech)
     chair.scale.y = .87
+    side = 1.
     pose_at_chair(0)
 
 func pose_at_chair(time: float) -> void:
     # Roll clear of the cutout before swivelling toward the aisle.
-    chair.position = SEAT.lerp(TURN, smoothstep(0, .66, time))
-    rotation.y = -PI/2 * smoothstep(.49, 1.19, time)
+    chair.position = seat.lerp(turn_point, smoothstep(0, .66, time))
+    rotation.y = heading - side*PI/2 * smoothstep(.49, 1.19, time)
     chair.rotation.y = PI + rotation.y
     var rise := smoothstep(1.2, 2.55, time)
-    position = chair.position.lerp(EXIT, rise)
+    position = chair.position.lerp(exit_point, rise)
     capsule.height = lerpf(1.46, 1.76, rise)
     collider.position.y = capsule.height / 2
+    role.position.y = capsule.height+.15
     animation.seek(2 + clampf(time - 1.2, 0, 1.35), true)
 
 func change(next: State) -> void:
     elapsed = 0
     state = next
 
-func begin_visit() -> void:
-    target = 1 - target
-    partner = quest.people[target]
+func begin_visit(other,route: Array[Vector3]) -> void:
+    partner = other
+    last_host = other.home
     original_yaw = partner.rotation.y
-    lines = DIALOGUE[target].pick_random()
-    # Both visitors' desks open onto the same unobstructed ground-floor aisle.
-    var z := partner.position.z + (-.64 if target == 0 else .64)
-    waypoints.assign([Vector3(AISLE,0,TURN.z), Vector3(AISLE,0,z), Vector3(1.23,0,z)])
+    path = route
+    exit_point = path.front()
+    side = signf((base.affine_inverse()*exit_point).x)
+    host_side = signf((other.base.affine_inverse()*path.back()).x)
+    waypoints.assign(path.slice(1))
+    lines = DIALOGUE[1 if last_host==9 or home==9 else 0].pick_random()
     change(State.LEAVE)
 
 func blocked(point: Vector3) -> bool:
     if quest.seated:
         return false
     var p: Vector3 = quest.player.position
-    p.y = 0
+    p.y = position.y
     return point.distance_to(p) < .57 and point.distance_to(p) < position.distance_to(p)
 
 func face(point: Vector3, delta: float) -> void:
@@ -113,21 +146,27 @@ func travel(delta: float) -> void:
 func conversation(delta: float) -> void:
     face(partner.position, delta)
     var answering := elapsed >= 3.45
-    var turn := (1.38 if target == 0 else -1.38) * (1.0 - smoothstep(5.96, 6.6, elapsed))
+    var turn := -host_side*1.96 * (1.0 - smoothstep(5.96, 6.6, elapsed))
     partner.rotation.y = rotate_toward(partner.rotation.y, original_yaw + turn, delta * 3)
+    partner.chair.rotation.y = partner.rotation.y + PI
     speech.visible = elapsed > .45 and elapsed < 6.35
     speech.text = lines[int(answering)]
     speech.modulate = Color("ffe6a1") if answering else Color.WHITE
-    speech.position = partner.position + Vector3.UP*1.59 if answering else position + Vector3.UP*1.96
+    speech.position = partner.position + Vector3.UP*1.85 if answering else position + Vector3.UP*2.13
     animation.seek(6 + fmod(elapsed, 2) if not answering else 3.5, true)
     if elapsed >= 6.6:
         partner.rotation.y = original_yaw
-        waypoints.assign([Vector3(AISLE,0,position.z), Vector3(AISLE,0,TURN.z), EXIT])
+        partner.chair.rotation.y = original_yaw + PI
+        partner.guest = null
+        path.reverse()
+        waypoints.assign(path.slice(1))
         change(State.RETURN)
 
 func _physics_process(delta: float) -> void:
     if not quest.started or quest.finished or quest.shopping:
         speech.hide()
+        return
+    if home in [9,14] and quest.left_down and quest.focused == ("boss" if home==9 else "scrum"):
         return
     advance(delta)
 
@@ -135,11 +174,17 @@ func advance(delta: float) -> void:
     elapsed += delta
     match state:
         State.WORK:
-            animation.seek(fmod(elapsed, 2), true)
+            if elapsed >= next_sample:
+                var dist := position.distance_squared_to(quest.seat.position if quest.seated else quest.player.position)
+                next_sample = elapsed + (.05 if dist<25 else (.16 if dist<100 else .6))
+                animation.seek(fmod(elapsed, 2), true)
             remaining -= delta
-            if remaining <= 0 and not blocked(TURN) and not blocked(EXIT):
-                begin_visit()
+            if remaining <= 0 and not guest and not blocked(turn_point):
+                if not staff.book(self): remaining=randf_range(2,6)
         State.LEAVE:
+            if blocked(exit_point) or blocked(turn_point):
+                elapsed -= delta
+                return
             pose_at_chair(elapsed)
             if elapsed >= 2.55:
                 change(State.WALK)
@@ -148,12 +193,17 @@ func advance(delta: float) -> void:
         State.TALK:
             conversation(delta)
         State.SIT:
+            if blocked(turn_point) or blocked(seat):
+                elapsed -= delta
+                return
             # Turn to put the chair behind him before reversing the rise.
             if elapsed < .73:
-                rotation.y = rotate_toward(rotation.y, -PI/2, delta * 5)
+                rotation.y = rotate_toward(rotation.y, heading-side*PI/2, delta * 5)
                 animation.seek(3.5, true)
             else:
                 pose_at_chair(maxf(0, 3.28 - elapsed))
             if elapsed >= 3.28:
-                remaining = randf_range(32, 58)
+                staff.release(self)
+                next_sample=0.
+                remaining = randf_range(74, 160)
                 change(State.WORK)

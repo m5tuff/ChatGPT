@@ -2,8 +2,7 @@ extends Node3D
 
 const SONG = preload("res://prep.ogg")
 const HOME := Vector3(0.52,1,11.54)
-const SCRUM := Vector3(0.52,1,6.41)
-const BOSS := Vector3(0.52,1,3.04)
+var staff := preload("res://staff.gd").new()
 const NAMES := ["conference speaker","paperclip","coffee mug","alarm clock","stapler","pocket radio","calculator","desk fan","tissue box","singing paper tray"]
 const ITEMS := ["Signal meter","Precision screwdriver","Acoustic blanket"]
 const PRICES := [2,3,4]
@@ -89,32 +88,8 @@ func block(root: Node3D, pos: Vector3, size: Vector3, color: Color, round_part :
     root.add_child(obj)
     return obj
 
-func coworker(pos: Vector3, yaw: float, index: int) -> void:
-    var person := Node3D.new()
-    add_child(person)
-    people.append(person)
-    person.position = pos
-    person.rotation.y = yaw
-    var shirt: Color = [Color("de8742"),Color("32648b"),Color("6b5a87"),Color("23837b")][index%4]
-    var skin: Color = [Color("bb785b"),Color("e4b491"),Color("855139")][index%3]
-    block(person,Vector3(0,.82,0),Vector3(.44,.62,.32),shirt,true)
-    block(person,Vector3(0,1.21,.04),Vector3(.29,.34,.29),skin,true)
-    block(person,Vector3(0,1.32,.01),Vector3(.31,.18,.31),INK,true)
-    for side in [-1,1]:
-        block(person,Vector3(side*.063,1.23,.174),Vector3(.029,.032,.02),INK,true)
-        block(person,Vector3(side*.215,.82,.04),Vector3(.11,.34,.12),shirt,true)
-        block(person,Vector3(side*.2,.71,.34),Vector3(.1,.1,.56),skin,true)
-        block(person,Vector3(side*.105,.56,.18),Vector3(.17,.15,.54),INK)
-        block(person,Vector3(side*.105,.30,.39),Vector3(.15,.55,.16),INK)
-    var body := StaticBody3D.new()
-    var shape := CollisionShape3D.new()
-    var capsule := CapsuleShape3D.new()
-    capsule.radius = .245
-    capsule.height = 1.36
-    shape.shape = capsule
-    shape.position.y = .69
-    person.add_child(body)
-    body.add_child(shape)
+func manager(index: int) -> Vector3:
+    return people[index].global_position + Vector3.UP*1.02
 
 func _ready() -> void:
     var layer := CanvasLayer.new()
@@ -164,17 +139,7 @@ func _ready() -> void:
         collider.position = bounds.get_center()
         furniture.add_child(collider)
 
-    coworker(Vector3(SCRUM.x,0,SCRUM.z),0,0)
-    coworker(Vector3(BOSS.x,0,BOSS.z),PI,1)
-    var index := 2
-    for part in $"../Office".get_children():
-        if str(part.name).begins_with("Task_chair") and part.position.x > 3 and index < 36:
-            if index%3 != 0:
-                coworker(part.position,part.rotation.y,index)
-            index += 1
-    var visitor := preload("res://visits.gd").new()
-    visitor.name = "VisitingWorker"
-    add_child(visitor)
+    staff.populate(self,$"../Office")
     outline.shader = preload("res://outline.gdshader")
     build_sources()
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -481,9 +446,9 @@ func focus() -> String:
     if stage==2 and source.playing and aimed_device(laptop.global_position,LAPTOP_SIZE):
         return "laptop"
     if not seated:
-        if near(BOSS) and aimed_device(BOSS,Vector3(.65,1,.65)):
+        if near(manager(1)) and aimed_device(manager(1),Vector3(.65,1.5,.65)):
             return "boss"
-        if near(SCRUM) and aimed_device(SCRUM,Vector3(.65,1,.65)):
+        if near(manager(0)) and aimed_device(manager(0),Vector3(.65,1.5,.65)):
             return "scrum"
         if chair_hit:
             return "chair"
@@ -626,8 +591,8 @@ func instruction() -> String:
         return ""
     if near(HOME):
         return "Aim at your chair to sit"
-    if near(BOSS) or near(SCRUM):
-        return "Aim at the boss to shop" if near(BOSS) else "Aim at the Scrum Master for time"
+    if near(manager(1)) or near(manager(0)):
+        return "Aim at the boss to shop" if near(manager(1)) else "Aim at the Scrum Master for time"
     if stage==2 and source.playing:
         return "Mute the laptop at your desk"
     if stage==3 and near(sources[cleared]):
@@ -685,7 +650,7 @@ func update_outline() -> void:
         _: return
     if target is MeshInstance3D:
         outlined.append(target)
-    for child in target.get_children():
+    for child in target.find_children("*","MeshInstance3D",true,false):
         if child is MeshInstance3D:
             outlined.append(child)
     for part in outlined:

@@ -150,46 +150,10 @@ func furnish() -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = 7026
     var colors := ["sea","coral","ochre","rail","sage"]
-    for desk in $"../Office".get_children():
-        if not str(desk.name).begins_with("desk"):
-            continue
-        var f: Transform3D = desk.transform
-        var color: String = colors[rng.randi_range(0,4)]
-        var a := rng.randf_range(-.24,.24)
-        if desk.name == &"desk_020":
-            continue
-        # Keep the front left corner reserved for the sound hunt.
-        prop(f,"rail",Vector3(0,.663,-.135),Vector3(.88,.003,.326))
-        for row in 4:
-            for k in 14:
-                prop(f,"band",Vector3(-.211+.032*k,.697,-.199+row*.035),Vector3(.027,.005,.028))
-        prop(f,"slot",Vector3(-.36,.71,-.157),Vector3(.006,.009,.038))
-        prop(f,"rail",Vector3(0,.526,.353),Vector3(1.47,.089,.129))
-        for j in 3:
-            prop(f,"band",Vector3(.26+j*.025,.344,.376),Vector3(.009,.34,.009))
-        if rng.randf()<.82:
-            var pad := f*Transform3D(Basis(Vector3.UP,a),Vector3(.498,.664,-.203))
-            prop(pad,color,Vector3(0,.013,0),Vector3(.192,.024,.254))
-            prop(pad,"paper",Vector3(0,.027,0),Vector3(.181,.005,.245))
-            prop(pad,"rail",Vector3(-.085,.032,0),Vector3(.007,.005,.24))
-            for line in 7:
-                prop(pad,"band",Vector3(0,.031,.086-line*.019),Vector3(rng.randf_range(.07,.135),.001,.002))
-            prop(pad,"sea",Vector3(.056,.038,-.014),Vector3(.01,.012,.162),-.32)
-        if rng.randf()<.76:
-            prop(f,color,Vector3(-.865,.73,.302),Vector3(.099,.139,.099),0,true)
-            for k in 5:
-                prop(f,colors[k],Vector3(-.899+k*.015,.787,.308+rng.randf_range(-.018,.018)),Vector3(.011,rng.randf_range(.148,.242),.011))
-        if rng.randf()<.56:
-            prop(f,"note",Vector3(-.55,.677,-.295),Vector3(.085,.03,.085),a)
-        if rng.randf()<.6:
-            prop(f,"glazing",Vector3(.86,.78,-.31),Vector3(.069,.233,.069),0,true)
-            prop(f,"rail",Vector3(.86,.915,-.31),Vector3(.043,.043,.043),0,true)
-        for k in 3:
-            prop(f,"rail",Vector3(-.15+k*.04,.82,.39),Vector3(.008,.32,.01))
-        if rng.randf()<.62:
-            prop(f,"band",Vector3(-.29,.975,.354),Vector3(.016,.585,.019))
-            prop(f,"rail",Vector3(-.29,1.31,.27),Vector3(.015,.016,.18))
-            prop(f,"slot",Vector3(-.29,1.31,.179),Vector3(.089,.043,.037))
+    var furniture := preload("res://desks.gd").new()
+    furniture.name = "Workstations"
+    add_child(furniture)
+    furniture.build($"../Office")
     # Acoustic timber slats, notice board and pinned schedules on the south wall.
     for j in 42:
         piece("oak",Vector3(3.2+j*.157,2.52,13.821),Vector3(.086,2.79,.065))

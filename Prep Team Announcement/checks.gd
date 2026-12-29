@@ -4,6 +4,7 @@ func _initialize() -> void:
     run.call_deferred()
 
 func run() -> void:
+    seed(7633)
     var scene = load("res://main.tscn").instantiate()
     root.add_child(scene)
     scene.set_physics_process(false)
@@ -41,7 +42,7 @@ func run() -> void:
     if not check_visits(q):
         fail("Worker visit cycle")
         return
-    print("Both coworker visits, player yielding and return checked")
+    print("Player yielding and roaming managers checked")
     if not q.aims_at(q.button.position,q.PIN):
         fail("Initial task aim")
         return
@@ -80,7 +81,7 @@ func run() -> void:
     q.points = 0
     q.stage = 3
     q.seated = false
-    p.position = q.SCRUM
+    p.position = q.manager(0)
     if q.phones.stream.loop_offset != 22.0 or q.phones.stream.get_length()<216:
         fail("Opening music or repeat cue")
         return
@@ -129,54 +130,85 @@ func fail(reason: String) -> void:
     quit(1)
 
 func check_visits(q) -> bool:
-    var worker = q.get_node("VisitingWorker")
-    var skeleton: Skeleton3D = worker.find_child("Skeleton3D", true, false)
-    var head := skeleton.find_bone("Head")
-    var seated_height := skeleton.get_bone_global_pose(head).origin.y
-    var mouse_hand := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("Fingers.R")).origin)
-    if mouse_hand.distance_to(Vector3(.88,.71,8.82)) > .115:
-        return false
-    var met := {}
-    var probe := PhysicsShapeQueryParameters3D.new()
-    probe.shape = worker.capsule
-    probe.exclude = [worker.collider.get_parent().get_rid(), q.player.get_rid()]
-    for visit in 2:
-        worker.remaining = 0
+    var plans = q.get_node("../IndustrialCeiling/Workstations").plans
+    if plans.size()!=50 or q.people.size()!=50: return false
+    var seen := {}
+    var tablets := 0
+    var shirts := {}
+    for worker in q.people:
+        var id: int = worker.home
+        var layout: Array = plans[id]
+        var signature := str(layout)
+        if seen.has(signature): return false
+        seen[signature] = true
+        var props := layout.map(func(item):return item[0])
+        if "PenMount" in props:
+            if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas")): return false
+            tablets += 1
+        var model = worker.find_child("Worker_body_low*",true,false)
+        shirts[model.material_override.get_shader_parameter("dye")] = true
+        var rig: Skeleton3D = worker.find_child("Skeleton3D",true,false)
+        var hand := rig.to_global(rig.get_bone_global_pose(rig.find_bone("Fingers.R")).origin)
+        if hand.distance_to(worker.base*Vector3(.36,.71,.16))>.115:
+            print("Hand off mouse ",id,hand)
+            return false
+    if tablets!=8 or shirts.size()!=50: return false
+    print("50 unique desks, eight mounted pen displays and 50 dressed rigs")
+    var world = q.get_world_3d().direct_space_state
+    var sampled := {}
+    for worker in q.people:
+        var probe := PhysicsShapeQueryParameters3D.new()
+        probe.shape = CapsuleShape3D.new()
+        probe.shape.height=1.46
+        probe.shape.radius=.24
+        probe.exclude=[worker.collider.get_parent().get_rid(),q.player.get_rid()]
+        for other in q.people:
+            if other==worker: continue
+            var path = q.staff.route(worker,other)
+            if path.is_empty(): return false
+            for point in path:
+                if sampled.has(point): continue
+                sampled[point] = true
+                probe.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*1.)
+                if not world.intersect_shape(probe,1).is_empty():
+                    print("Blocked route ",point)
+                    return false
+        worker.remaining=0
         worker.advance(.03)
+        if worker.state!=worker.State.LEAVE: return false
         var heard := {}
         var yielded := false
-        for tick in 1200:
-            worker.advance(1.0/30)
-            if worker.state in [worker.State.WALK,worker.State.RETURN]:
-                if skeleton.get_bone_global_pose(head).origin.y < seated_height + .12:
-                    return false
-                if tick % 3 == 0:
-                    probe.transform = Transform3D(Basis.IDENTITY,worker.position + Vector3.UP*.91)
-                    for hit in worker.get_world_3d().direct_space_state.intersect_shape(probe):
-                        if hit.collider.get_parent() != worker.chair:
-                            print("Blocked route ",worker.position,hit.collider.get_parent().name)
-                            return false
-                if not yielded and worker.position.x > 1.24:
-                    var before: Vector3 = worker.position
-                    var spawn: Vector3 = q.player.position
-                    q.seated = false
-                    q.player.position = before + Vector3.RIGHT*.55
-                    worker.advance(.03)
-                    q.player.position = spawn
-                    q.seated = true
-                    if before != worker.position:
-                        return false
-                    yielded = true
-            if worker.speech.visible:
-                heard[worker.speech.text] = true
-                met[worker.target] = true
-            if worker.state == worker.State.WORK:
-                break
-        if not yielded or heard.size()!=2 or worker.state != worker.State.WORK:
-            return false
-        if not worker.position.is_equal_approx(worker.SEAT) or worker.speech.visible:
-            return false
-    return met.size() == 2
+        var spawn: Vector3 = q.player.position
+        var aimed := false
+        for tick in 2400:
+            worker.advance(.06)
+            if worker.state==worker.State.WALK and not yielded:
+                var before: Vector3 = worker.position
+                q.seated=false
+                var direction: Vector3 = before.direction_to(worker.waypoints[0])
+                q.player.position=before+direction*.48
+                worker.advance(.03)
+                if worker.position!=before: return false
+                q.player.position=spawn
+                q.seated=true
+                yielded=true
+            if worker.home in [9,14] and worker.state==worker.State.TALK and not aimed:
+                q.seated=false
+                var eyes: Camera3D = q.player.get_node("Eyes")
+                var previous := eyes.rotation
+                q.player.position=worker.position+Vector3.RIGHT*.93
+                eyes.look_at(worker.position+Vector3.UP)
+                if q.focus()!=("boss" if worker.home==9 else "scrum"): return false
+                eyes.rotation=previous
+                q.seated=true
+                q.player.position=spawn
+                aimed=true
+            if worker.speech.visible: heard[worker.speech.text]=true
+            if worker.state==worker.State.WORK: break
+        if not yielded or heard.size()!=2 or worker.state!=worker.State.WORK: return false
+        if not worker.position.is_equal_approx(worker.seat) or worker.speech.visible: return false
+    print("2450 directed routes, ",sampled.size()," waypoints and 50 return visits checked")
+    return q.staff.occupied.is_empty() and q.staff.reservations.is_empty()
 
 func check_headset(q) -> bool:
     if q.headset.visible or q.hands.size() != 2:
