@@ -29,6 +29,7 @@ def highrise():
         box('mint',x-2.8,1.4,9.42,1.5,2.8,.12)
         box('slate',x+1,1.9,9.42,4,1.4,.12)
     for x in range(-42,43,3):
+        if -39 <= x <= -27: continue
         box('lemon' if x%2 else 'ink',x,.59,21,3,1.15,.66)
     save('Port worksite')
 

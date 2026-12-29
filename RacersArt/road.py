@@ -43,7 +43,7 @@ print("Circuit length:",np.linalg.norm(np.roll(P,-1,0)-P,axis=1).sum())
 # Retain clearance for the gantry, Cedar Crossing, rock walls and city curbs.
 anchors = [(0,7),(28,7),(82,9.3),(118,8.2),(167,10),(205,8.6),
            (258,10),(317,7),(323,7),(360,9.4),(401,7),(560,7),
-           (614,10),(668,7),(N,7)]
+           (614,10),(668,7),(690,11),(925,11),(956,7),(N,7)]
 widths = np.empty(N)
 for (i,a),(j,b) in zip(anchors, anchors[1:]):
     t = np.arange(j-i)/(j-i)
@@ -164,7 +164,10 @@ def strip(mat,i,l,r,h=0,k=None):
 for i in range(N):
     strip('Tarmac',i,-7,7)
     if i%10 in (4,5,6):
-        strip('cream',i,-.08,.08,.012)
+        if 698<=i<899:
+            for d in (-5.5,5.5): strip('cream',i,d-.08,d+.08,.012)
+        else:
+            strip('cream',i,-.08,.08,.012)
     for side in (-1,1):
         def lane(mat,a,b,h=0,k=None):
             if side==1:
@@ -175,6 +178,12 @@ for i in range(N):
         city = 669 <= i < 1750
         if side==1 and 1382<=i<1664:
             if i%6 < 3: lane("cream",6.32,6.51,.013)
+            continue
+        if side==1 and 1236<=i<1248:
+            lane('Tarmac',7,9.34,0,.04)
+            lane('gold' if i%2 else 'ink',8.9,8.9,0,.74)
+            lane('cream',8.9,9.34,.74)
+            lane('ink',9.34,9.34,.74,0)
             continue
         if forest:
             for a,b,h,k in [(7.0,8.6,0,0),(8.6,10.7,0,-.8)]:

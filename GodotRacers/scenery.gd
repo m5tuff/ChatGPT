@@ -30,7 +30,7 @@ func configure(track: Node3D):
 			# The vault is a single skin with inward-facing triangles.
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			mesh.ignore_occlusion_culling = true
-		elif id.begins_with("Sunset "):
+		elif id.begins_with("Sunset ") or (id.begins_with("Avenue ") and not id.get_slice(" ",1).is_valid_int()):
 			mesh.lod_bias = 0.7
 		elif id.begins_with("Promenade ") or id.begins_with("Avenue "):
 			street.append(mesh)
@@ -83,27 +83,12 @@ func _box(track: Node3D, center: Vector3, direction: Vector3, size: Vector3):
 func _occluders(track):
 	# Generated alongside the solid facades of Sunset Drive.
 	var district: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/coast_boxes.json"))
+	district.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://road/campus_boxes.json")))
 	for entry in district:
 		var vectors: Array[Vector3] = []
 		for v in entry:
 			vectors.append(Vector3(v[0],v[1],v[2]))
 		_box(track,vectors[0],vectors[1].normalized(),vectors[2])
-	# Interior volumes from RacersArt/boulevard.py. Keep the park gap open.
-	for side in [-1,1]:
-		var n := -1
-		for i in range(678,947,18):
-			n += 1
-			if side == 1 and i > 800 and i < 886: continue
-			var points := PackedVector3Array()
-			for k in [i-9,i,i+9]:
-				var right: Vector3 = (track._points[k+1]-track._points[k-1]).cross(Vector3.UP).normalized()
-				points.append(track._points[k]+right*side*21)
-			var width := minf(19,points[0].distance_to(points[2])*0.9)
-			if width <= 8: continue
-			var style: int = ((n*5+(7 if side>0 else 0))%16)%6
-			var height: float = 5.0+3.3*float([3,7,2,4,3,2][style])
-			var outward: Vector3 = (points[1]-track._points[i]).normalized()
-			_box(track,points[1]+outward*6+Vector3.UP*(height-4)*0.5,outward,Vector3(width-1,height+3,11))
 	# Short segments stay inside the stone shell around the curved vault.
 	for i in range(447,503,5):
 		var p: Vector3 = track._points[i]

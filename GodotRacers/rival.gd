@@ -13,7 +13,8 @@ func drive(game, i: int, before: float, dt: float):
 	var tangent: Vector3 = game.forward(ahead)
 	var exit_dir: Vector3 = game.forward(ahead+18.0/length_m)
 	var bend := -tangent.signed_angle_to(exit_dir,Vector3.UP)
-	var lane: float = [1.9,-1.9,0.0][i]+clampf(bend*2,-1.1,1.1)
+	var lane:float = game.track.campus_lane(ahead,[1.9,-1.9,0.0][i])
+	lane += clampf(bend*2,-1.1,1.1)
 	var aim: Vector3 = game.track.sample(ahead)+tangent.cross(Vector3.UP).normalized()*lane
 	var direction: Vector3 = (aim-r.car.position).slide(Vector3.UP).normalized()
 	var steer := clampf(-r.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)

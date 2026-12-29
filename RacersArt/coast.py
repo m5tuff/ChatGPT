@@ -23,21 +23,56 @@ palette=dict(white='fff9ed',cream='ffe5a8',lemon='ffc226',honey='e49841',coral='
              reef='10b6bc',aqua='57e1d5',sea='129eba',sky='95ddf1',blush='ffafa0',
              melon='ff9770',lilac='c3b9fb',seafoam='99ead1',sun='ffcf65',peach='ffd3b4')
 paints=['coral','ocean','mint','plum','rose','blue','lemon']
-shops=['GELATO','SPLASH','MOJITO','MARINA','ALOHA','ARCADE','SUNSET','HOTEL']
+# The first two placards are shared with the midway.
+shops=['GELATO','SPLASH','MODA','AZUR','BISTRO','SURF','PIZZA','PALMS']
 sheet=Image.new('RGB',(2048,1024))
 draw=ImageDraw.Draw(sheet)
 regions={}
+swatch=2048//len(palette)
 for j,(name,hexcode) in enumerate(palette.items()):
-    x=j*64
-    draw.rectangle((x,0,x+63,63),'#'+hexcode)
-    regions[name]=(x+14,14,36,36)
-for j,name in enumerate(shops):
+    x=j*swatch
+    draw.rectangle((x,0,x+swatch-1,63),'#'+hexcode)
+    regions[name]=(x+8,14,swatch-16,36)
+brands=[
+    ('GELATO','coral','Sans-Bold'), ('SPLASH','ocean','Sans-Bold'),
+    ('MODA','ink','Serif'), ('HOTEL AZUR','blue','SansCondensed-Bold'),
+    ('BISTRO','cedar','Serif-BoldItalic'), ('SURF WEAR','reef','Sans-BoldOblique'),
+    ('PIZZA','coral','Sans-Bold'), ('PALMS HOTEL','fern','SerifCondensed-Bold')]
+for j,(label,paint,style) in enumerate(brands):
     x,y=j%4*512,64+j//4*128
-    draw.rectangle((x,y,x+511,y+127),'#'+palette[paints[j%7]])
-    draw.rounded_rectangle((x+10,y+9,x+502,y+119),20,outline='#fffbe9',width=4)
-    font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',79)
-    draw.text((x+256,y+64),name,font=font,fill='#fffbe9',anchor='mm')
-    regions[name]=(x+3,y+3,506,122)
+    width=256 if j in (1,2,6) else 512
+    draw.rectangle((x,y,x+width-1,y+127),'#'+palette[paint])
+    draw.rounded_rectangle((x+10,y+9,x+width-10,y+119),20,outline='#fffbe9',width=4)
+    path='/usr/share/fonts/truetype/dejavu/DejaVu'+style+'.ttf'
+    font=ImageFont.truetype(path,79)
+    font=ImageFont.truetype(path,min(79,int(79*(width-46)/font.getlength(label))))
+    draw.text((x+width//2,y+64),label,font=font,fill='#fffbe9',anchor='mm')
+    regions[shops[j]]=(x+3,y+3,width-6,122)
+    if width==512: continue
+    x+=256
+    if j==1:
+        regions["ARCADE"]=(x+3,y+3,250,122)
+        draw.rectangle((x,y,x+255,y+127),"#9045b2")
+        draw.text((x+128,y+64),"ARCADE",font=ImageFont.truetype(path,46),fill="white",anchor="mm")
+        continue
+    regions['tees' if j==2 else 'dining']=(x+3,y+3,250,122)
+    draw.rectangle((x,y,x+255,y+127),'#203950')
+    draw.rectangle((x+6,y+7,x+249,y+115),'#305576')
+    for k,color in enumerate(['#ff987c','#fff4ba','#35dbce']):
+        a=x+50+k*78
+        if j==2:
+            draw.line((a,y+10,a,y+42),'#f8deb4',3)
+            draw.polygon([(a+dx,y+dy) for dx,dy in [(-16,36),(-35,52),(-25,65),(-19,60),
+                (-19,95),(19,95),(19,60),(25,65),(35,52),(16,36),(0,43)]],color)
+            draw.line((a-17,y+75,a+17,y+75),'#fffdf9',5)
+        else:
+            draw.line((a,y+6,a,y+41),'#1c2633',4)
+            draw.pieslice((a-16,y+25,a+16,y+57),180,360,'#ffb848')
+            draw.polygon([(a-13,y+41),(a+13,y+41),(a+32,y+86),(a-32,y+86)],'#aa6a50')
+            draw.ellipse((a-7,y+37,a+7,y+49),'#ffffc1')
+            draw.rectangle((a-33,y+86,a+33,y+94),'#ffdfb6')
+            draw.rectangle((a-6,y+94,a+6,y+114),'#162337')
+    for a in (x+89,x+167): draw.line((a,y,a,y+127),'#192d43',5)
 for j in range(4):
     x=j*512
     # Long strips of shaded glazing with blinds, ribs and glints.
@@ -164,41 +199,67 @@ def beam(c,start,end,r,s=None,n=6):
     for p,q in zip(ring,ring[1:]):
         face(c,[start+p*r,start+q*r,end+q*(s or r),end+p*(s or r)])
 def hotel(name,w,floors,style):
-    color=paints[shops.index(name)%7]
-    plaster=rng.choice(['blush','peach','seafoam','lilac','sun','white'])
-    h=5+3.45*floors
+    # Low streetfronts leave sightlines between the two hotel silhouettes.
+    tower=name in ('AZUR','PALMS')
+    boutique=name in ('MODA','SURF','SPLASH')
+    color=brands[shops.index(name)][1]
+    wall=rng.choice(['blush','peach','seafoam','lilac','sun','white'])
+    if tower:
+        floors+=5 if name=='AZUR' else 3
+        wall='slate' if name=='AZUR' else 'cream'
+    else:
+        floors=min(floors//2,3) if boutique else floors%3
+    h=5.5+3.45*floors
     d=13
-    box(plaster,0,h/2-2,-d/2,w,h+4,d)
+    box(wall,0,h/2-2,-d/2,w,h+4,d)
     boxes.append([pt(0,h/2-2,-d/2).round(3).tolist(),Z.round(5).tolist(),[w-.6,h+3,d-.6]])
     panel(1,0,1.9,.05,w-.65,3.8)
     for side in (-1,1):
-        box('white',side*w*.43,2,.29,.45,4,.65)
-        # Recessed windows continue around both side walls.
-        face(style,[pt(side*(w*.5+.03),y,z) for y,z in [(4,-.6),(4,-d+.6),(h-.4,-d+.6),(h-.4,-.6)]],side<0)
-    box('white',0,4,.4,w+.7,.35,2.4)
-    box(color,0,4.35,.97,w+.72,.37,1.3)
-    panel(name,0,4.65,1.65,min(7.5,w*.8),1.81)
+        for offset in (1.35,w*.47):
+            box('white',side*offset,1.9,.21,.23,4,.48)
+        if not tower:
+            panel('tees' if boutique else 'dining',side*(w*.235+.675),1.8,.12,w*.47-1.6,3.35)
+        if floors:
+            face(style,[pt(side*(w*.5+.03),y,z) for y,z in [(5,-.6),(5,-d+.6),(h-.4,-d+.6),(h-.4,-.6)]],side<0)
+    if tower or boutique:
+        box('white',0,3.75,1,w+.3,.36,2.4)
+        box(color,0,4.52,1.95,w+.3,1.4,.51)
+        if tower:
+            for side in (-1,1):
+                beam('honey',pt(side*w*.39,-.5,1.8),pt(side*w*.39,3.6,1.8),.21,n=8)
+    else:
+        # Project striped canvas above the dining windows.
+        for k in range(15):
+            a,b=w*(k/15-.5),w*((k+1)/15-.5)
+            c=color if k%2==0 else 'white'
+            face(c,[pt(a,3.04,2),pt(b,3.04,2),pt(b,4,.1),pt(a,4,.1)])
+            panel(c,(a+b)*.5,2.91,2,w/15,.27)
+    sign_width=min(3.9 if name in ('MODA','PIZZA') else 8,w*.89)
+    panel(name,0,4.56,2.23 if tower or boutique else .12,sign_width,1.79)
     for f in range(0,floors,3):
         high=min(floors-f,3)*3.45
-        panel(style,0,5+f*3.45+high*.5,.1,w-1.6,high-.6)
-    if style in (0,2):
-        for f in range(floors+1):
-            box('white',0,5+3.45*f,.46,w+.1,.33,1.41)
-            if f<floors:
-                box(color if f%2 else 'sky',0,5.57+3.45*f,1.05,w-.65,.77,.13)
+        panel(style,0,5.5+f*3.45+high*.5,.1,w-.65,high-.35)
+    if name=='AZUR':
+        for k in range(7):
+            box('sky',w*(k-3)*.16,h*.5+2.7,.35,.19,h-5,.74)
+        for k in range(3):
+            box('blue' if k%2 else 'sky',0,h+1+k*1.9,-d*.5,w*(.88-k*.21),1.95,d-k*3)
+        beam('white',pt(0,h+5,-6),pt(0,h+11,-6),.2,.06)
+    elif name=='PALMS' or not boutique:
+        for f in range(floors):
+            box('white',0,5.5+3.45*f,.46,w+.1,.33,1.41)
+            box('aqua' if tower else color,0,6.07+3.45*f,1.05,w-.65,.77,.13)
+        box('fern',0,h+.5,-d*.5,w*.88,.8,d*.76)
+        box('plank',0,h+1.5,-d*.6,w*.55,2.5,d*.45)
     else:
-        for a in range(5): box('white',w*(a-2)*.23,h*.5+2.6,.45,.43,h-4,.96)
-    box('white',0,h,-d/2,w+.9,.5,d+1)
-    if style==2:
-        for i in range(3): box(color if i%2 else 'cream',0,h+.5+i*.67,-d/2,w-i*2,.7,d-.4*i)
-        box('lemon',0,h+2.4,-d*.5,.32,5,.32)
-    elif style==1:
-        box(plaster,0,h+2,-d/2,w*.68,4,d*.66)
-        box(color,0,h+4,-d/2,w*.71,.35,d*.7)
-    else:
-        box('fern',0,h+.57,-d*.5,w*.89,.64,d*.75)
-        box('white',-w*.31,h*.5+3,.89,1.65,h-1,1.17)
-        box(color,-w*.31,h*.5+3,1.55,.56,h-2,.09)
+        for k in range(5):
+            box('wood' if style%2 else 'white',w*(k-2)*.225,h*.5+2.7,.29,.33,h-5,.7)
+        box(color,0,h+.41,-d*.5,w*.93,.37,d-.5)
+    box('white',0,h,-d/2,w+.42,.45,d+.6)
+    if tower:
+        box(color,0,h-1.3,1.21,sign_width+.4,2.2,.46)
+        panel(name,0,h-1.3,1.46,sign_width,1.93)
+
 def parasol(i,d):
     frame(P[i]+R[i]*d-up*(.34+.055*(d-15)), -R[i])
     paint=rng.choice(paints)
@@ -556,6 +617,7 @@ def harbor():
 assert len(P)==1800
 for start in range(960,1750,60):
     end=min(start+60,1750)
+    if start>=1060 and end<=1350: continue
     for s in (-1,1):
         for i in range(start,end):
             if s==1 and 1542<=i<1664:
@@ -563,9 +625,10 @@ for start in range(960,1750,60):
                 if i>=1640 and i%14==2:
                     for _ in range(12): rng.random()
                 continue
+            if 1060<=i<1350: continue
             ground(i,s)
             # Facades follow the local tangent. Scale to fit on inside bends.
-            if i%20==10 and not (s==1 and i>=1350):
+            if i>=1350 and i%20==10 and s==-1:
                 p=P[i]+R[i]*s*18
                 span=np.linalg.norm(P[i+10]+R[i+10]*s*28-P[i-10]-R[i-10]*s*28)
                 w=min(20,span*.86)
@@ -577,6 +640,7 @@ for start in range(960,1750,60):
                 for _ in range(12): rng.random()
     save('Sunset '+str(start))
     for i in range(start,end):
+        if 1060<=i<1350: continue
         for s in [-1,1]:
             if s==1 and 1542<=i<1664: continue
             if s==1 and 1382<=i<1542: continue
@@ -611,7 +675,7 @@ for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(112,155))
 save('Regatta Sunset')
 pier(1574)
 midway()
-for module in ['gelato','marina','bandstand','port','highrise']:
+for module in ['gelato','marina','bandstand','port','highrise','industrial','median']:
     source=Path(__file__).with_name(module+'.py')
     exec(compile(source.read_text(),str(source),'exec'))
 harbor()
@@ -619,6 +683,8 @@ promenade()
 festival()
 port()
 highrise()
+industrial()
+campus_median()
 (root/'road/coast_boxes.json').write_text(json.dumps(boxes))
 print(len(boxes),'buildings',sum(len(o.data.polygons) for o in bpy.context.scene.objects),'polygons')
 bpy.ops.export_scene.gltf(filepath=str(root/'coast.glb'),export_format='GLB',export_yup=True)

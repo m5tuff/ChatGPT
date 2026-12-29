@@ -310,13 +310,17 @@ for start in range(666,954,36):
                 def curb(j,d):
                     vec=path[j+1]-path[j-1]
                     offset=np.array([vec[2],0,-vec[0]])
+                    if d<10: d+=widths[j]-7
                     return path[j]+offset*d*s/np.linalg.norm(offset)
                 # Constant-radius pavements, with contrasting edging.
                 for d,e,h,c in [(9.46,18,.1,'stone' if i%4 else 'sand'),(9.46,9.87,.13,'cream')]:
                     v=[curb(j,l)+[0,h,0] for j,l in [(i,d),(i,e),(i+2,e),(i+2,d)]]
                     shape([(p-origin) @ rot for p in v],[(0,3,2,1) if s>0 else (0,1,2,3)],c)
             if i%6==0:
+                first=len(vertices)
                 [garden,bench,garden,cafe,garden,banner][((i-start)//6 + (3 if s>0 else 0))%6](s)
+                for j in range(first,len(vertices)):
+                    vertices[j]=np.array(vertices[j])+[s*(widths[i]-7),0,0]
         vertices[k:] = list(np.array(vertices[k:]) @ rot.T + origin) if len(vertices)>k else []
     origin=np.zeros(3)
     rot=np.eye(3)

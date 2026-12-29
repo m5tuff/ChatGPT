@@ -361,7 +361,7 @@ for i in range(960,1750):
     right/=np.linalg.norm(right)
     for side in (-1,1):
         if i%14==(2 if side>0 else 8):
-            if side==1 and i in (1388,1402,1416,1500,1514,1528,1542,1640,1654):
+            if 1060<=i<1350 or side==1 and i in (1388,1402,1416,1500,1514,1528,1542,1640,1654):
                 # Leave the harbor approaches clear, retaining later palette seeds.
                 for _ in range(14): rng.random()
                 continue
@@ -378,6 +378,9 @@ for spec in [
     (-41,-49,17,10,3),(-17,-44,16,14,1),(-18,-20,15,8,0),
 ]:
     tower(*spec)
+for i in range(714,887,17):
+    if abs(i-790)>8:
+        tree(*path[i],rand(.69,.85),'maple')
 assert len(colors)<=64
 atlas=np.zeros((512,512,3))
 noise=np.random.default_rng(23)

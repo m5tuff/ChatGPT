@@ -32,10 +32,18 @@ func run():
 	assert(game.track.half_width(258.0/1800) == 10.0)
 	for i in range(1800):
 		var w: float = game.track.widths[i]
-		assert(w >= 7.0 and w <= 10.0 and absf(w-game.track.widths[i-1]) < 0.12)
-		if i >= 668 or (i >= 433 and i <= 515): assert(w == 7.0)
+		assert(w >= 7.0 and w <= 11.0 and absf(w-game.track.widths[i-1]) < 0.28)
+		if i >= 956 or (i >= 433 and i <= 515): assert(w == 7.0)
+	for i in range(710,887,4):
+		var t:float = float(i)/game.track.sample_count
+		assert(game.track.half_width(t)==11)
+		var center:Vector3 = game.track.sample(t)
+		assert(game.track.constrain(center,t,.85).distance_to(center)>2.49)
+		for side in [-1,1]:
+			var lane:Vector3 = center+game.forward(t).cross(Vector3.UP)*5.6*side
+			assert(game.track.constrain(lane,t,.85).is_equal_approx(lane))
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var surface = game.track.find_child("Tarmac", true, false).material_override
@@ -165,7 +173,8 @@ func run():
 		assert(game.cars[1].visible != trial)
 		assert(minimap.icons.size() == (1 if trial else 4))
 		for frame in 16000:
-			var target:Vector3 = game.track.sample((game.player.progress_m+10)/game.track.length)
+			var ahead:float = (game.player.progress_m+10)/game.track.length
+			var target:Vector3 = game.track.sample(ahead)+game.forward(ahead).cross(Vector3.UP)*game.track.campus_lane(ahead,0)
 			var direction:Vector3 = (target-game.cars[0].position).normalized()
 			var steering := clampf(-game.player.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
 			game.step(1.0/60,steering,true,false,false)

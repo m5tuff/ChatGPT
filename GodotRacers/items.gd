@@ -193,7 +193,9 @@ func auto_drive() -> bool:
 
 func steering() -> float:
 	var r = game.player
-	var target: Vector3 = game.track.sample((r.progress_m+11)/game.track.length)
+	var ahead: float = (r.progress_m+11)/game.track.length
+	var lane: float = game.track.campus_lane(ahead,0)
+	var target: Vector3 = game.track.sample(ahead)+game.forward(ahead).cross(Vector3.UP).normalized()*lane*(-1 if r.lateral<0 else 1)
 	var vector: Vector3 = (target-game.cars[0].position).slide(Vector3.UP).normalized()
 	if game.track.on_bridge(r.car.position):
 		vector = game.track.bridge_direction(r.car.position).slide(Vector3.UP).normalized()

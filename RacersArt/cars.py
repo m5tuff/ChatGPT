@@ -31,7 +31,7 @@ F/=np.linalg.norm(F,axis=1)[:,None]
 R=np.cross(F,up)
 meshes={}
 def street(i,side):
-    return path[i]+side*17.8*R[i]+up*.12
+    return path[i]+side*13.8*R[i]+up*.085
 
 def car(i,side,kind,color):
     p=street(i,side)
@@ -120,17 +120,14 @@ def car(i,side,kind,color):
         box('black',-.17,top+.122,0,.3,.135,.66)
         box('lamp',-.17,top+.214,0,.29,.12,.58)
 
-occupied=[]
-for side in [-1,1]:
-    for start in range(684,936,31):
-        for i in range(start,min(941,start+22),3):
-            if 774<=i<=804 or (side==1 and 802<=i<=886):continue
-            p=street(i,side)
-            if any(np.linalg.norm(p-q)<6.16 for q in occupied):continue
-            if np.linalg.norm((path-p)[:,[0,2]],axis=1).min()<16.7:continue
-            car(i,side,rng.randrange(6),rng.choice(paints))
-            occupied.append(p)
-print('Parked cars:',len(occupied))
+# Service vehicles near the mills and taxis at the waterfront hotels.
+# Leave the freight gate, pipe bridge supports and campus gardens clear.
+for side,sites in [
+    (1,[1070,1081,1096,1111,1152,1176,1208,1217,1264,1272,1310]),
+    (-1,[1079,1103,1113,1164,1171,1193,1204,1226,1259,1293,1330,
+         1415,1449,1484,1539,1572,1601,1676,1708])]:
+    for i in sites:
+        car(i,side,rng.choice([1,2,2,3] if i<1350 else [0,4,5]),rng.choice(paints))
 for district,(verts,faces,slots) in meshes.items():
     mesh=bpy.data.meshes.new('Avenue parking '+str(district))
     mesh.from_pydata(verts,[],faces)

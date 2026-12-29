@@ -184,10 +184,19 @@ func right_width(t:float) -> float:
 func wall_normal(point:Vector3,t:float,radius:float) -> Vector3:
 	return (point-constrain(point,t,radius)).normalized()
 
+# Leave room for steering onto either carriageway before the tapered splitter.
+func campus_lane(t:float, lane:float) -> float:
+	var i := fposmod(t,1.0)*sample_count
+	return lerpf(lane,5.6 if lane>=0 else -5.6,smoothstep(672,700,i)*(1.0-smoothstep(900,923,i)))
+
 func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	var idx := fposmod(t,1.0)*sample_count
 	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
 	var lateral := (point-sample(t)).dot(right)
+	if idx>698 and idx<899:
+		var inner := (1.65+radius)*smoothstep(0,12,minf(idx-698,899-idx))
+		if absf(lateral)<inner:
+			return point+right*((inner if lateral>=0 else -inner)-lateral)
 	if lateral < 0 or idx < 1382 or idx > 1665:
 		var limit := half_width(t)-radius
 		return point-right*(lateral-clampf(lateral,-limit,limit))
