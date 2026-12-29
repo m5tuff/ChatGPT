@@ -43,6 +43,22 @@ for j in range(8):
         draw.rectangle((a,768,a+3,1023),'#1e455d')
         draw.rectangle((a+4,768,a+5,1023),'#b2dcdf')
     draw.rectangle((x,768,x+255,779),'#1a415c')
+# Street-level glazing with pendant lights, wood shelves and warm interiors.
+for j in range(3):
+    x=1536+j*160
+    regions[48+j]=(x+1,1,158,123)
+    for y in range(126):
+        draw.line((x,y,x+159,y),(52+y,78+y//2,105-y//4))
+    for k in range(2):
+        a=x+39+80*k
+        draw.line((a,0,a,24+6*j),'#253346',2)
+        draw.ellipse((a-17,21+j*6,a+17,30+j*6),'#ffedab')
+        draw.rectangle((a-29,71,a+30,106),'#573d39')
+        for n in range(8):
+            draw.rectangle((a-26+n*7,74+(n*j)%7,a-22+n*7,91),['#cc8a56','#f7bc6c','#865341'][n%3])
+    for a in range(0,160,40):
+        draw.rectangle((x+a,0,x+a+3,125),'#1c344b')
+        draw.polygon([(x+a+4,106),(x+a+18,100),(x+a+38,0),(x+a+31,0)],'#718287')
 temp=tempfile.TemporaryDirectory()
 file=Path(temp.name)/'bay_shops.png'
 sheet.save(file)
@@ -80,7 +96,7 @@ def save(name):
     mesh.uv_layers.new().data.foreach_set('uv',np.asarray(uv,dtype='f').ravel())
     bpy.context.collection.objects.link(bpy.data.objects.new(name,mesh))
 
-def pavilion(j,w,levels):
+def pavilion(j,w,levels,i_site):
     # Wrap every floor with a glass curtain wall and projecting sun shades.
     h=levels*3.65
     style=j%4
@@ -91,7 +107,7 @@ def pavilion(j,w,levels):
             count=round(w/6)
             for a in range(count):
                 x=(a+.5)*w/count-w/2
-                if sign==1: panel(40+(j+k+a)%8,x,y+1.83,.035,w/count,3.65)
+                if sign==1: panel(48+a%3 if k==0 and 730<i_site<800 else 40+(j+k+a)%8,x,y+1.83,.035,w/count,3.65)
                 if sign==-1:
                     face(41,[pt(x+b*w/count,y+v,-12.04) for b,v in [(.5,0),(-.5,0),(-.5,3.65),(.5,3.65)]])
             for a in (0,6):
@@ -165,7 +181,7 @@ for side,sites in plots.items():
         O=P[i]-Z*(24 if i<960 else 18)
         h=3.65*levels
         occluders.append([pt(0,(h-5)*.5,-6).tolist(), Z.tolist(), [w-1,h+4,11]])
-        pavilion(j,w,levels)
+        pavilion(j,w,levels,i)
         save('Avenue '+names[j]+' '+str(i))
 (root/'road/campus_boxes.json').write_text(json.dumps(occluders))
 bpy.ops.export_scene.gltf(filepath=str(root/'boulevard.glb'),export_format='GLB',export_yup=True)

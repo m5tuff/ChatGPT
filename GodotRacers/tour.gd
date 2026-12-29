@@ -49,10 +49,10 @@ func shot(camera: Camera3D, track, ui):
 			focus = Vector3(121,lerpf(25,22,u),-111)
 		2:
 			# Stay above the right carriageway and clear the median canopy.
-			var t: float = (748+18*u)/track.sample_count
+			var t: float = (732+9*u)/track.sample_count
 			var right: Vector3 = (track.sample(t+0.001)-track.sample(t-0.001)).cross(Vector3.UP).normalized()
-			eye = track.sample(t)+right*5.6+Vector3.UP*lerpf(13,10,u)
-			focus = track.sample(790.0/track.sample_count)+Vector3.UP*6
+			eye = track.sample(t)+right*5.2+Vector3.UP*lerpf(8.6,7.6,u)
+			focus = track.sample(790.0/track.sample_count)+Vector3.UP*8.0
 		3:
 			# Follow the racing line toward the grid with the wheel on the right.
 			eye = Vector3(-337,37,158).lerp(Vector3(-313,31,161),u)
@@ -60,7 +60,7 @@ func shot(camera: Camera3D, track, ui):
 		_:
 			eye = Vector3(19,5,164).lerp(Vector3(11,2,168),u)
 			focus = Vector3(-2,3.8,170)
-	camera.fov = [49,52,54,48,48][index]
+	camera.fov = [49,52,53,48,48][index]
 	camera.position = eye
 	camera.look_at(focus)
 	ui.tour_title.text = "0%d   /   %s" % [index+1, TITLES[index]]

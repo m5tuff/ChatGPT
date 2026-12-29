@@ -191,10 +191,10 @@ dx,_,dz = path[792]-path[788]
 frame(path[790],atan2(dx,dz))
 for x in [-16,16]:
     box(x,2,0,4,24,5,'cream')
-    box(x,6,0,4.5,1,5.4,'mint')
-    box(x,12.6,0,5,.65,6,'iron')
+    box(x,13.93,0,4.5,.4,5.4,'sand')
+    box(x,12.6,0,4.4,.65,5.5,'ivory')
     for z in (-2.55,2.55):
-        box(x,5,z,2,13,.15,'glass')
+        box(x,5,z,2,13,.15,'iron')
 box(0,8.35,0,36,.7,5,'iron')
 box(0,8.82,0,36,.24,5.1,'sun')
 box(0,10.5,0,30,3.2,4.7,'glass')
@@ -337,7 +337,7 @@ for start in range(666,954,36):
                 for d,e,h,c in [(9.46,18,.1,'stone' if i%4 else 'sand'),(9.46,9.87,.13,'cream')]:
                     v=[curb(j,l)+[0,h,0] for j,l in [(i,d),(i,e),(i+2,e),(i+2,d)]]
                     shape([(p-origin) @ rot for p in v],[(0,3,2,1) if s>0 else (0,1,2,3)],c)
-            if i%6==0:
+            if i%6==0 and not 748<=i<=787:
                 first=len(vertices)
                 [garden,bench,garden,cafe,garden,banner][((i-start)//6 + (3 if s>0 else 0))%6](s)
                 for j in range(first,len(vertices)):
@@ -354,5 +354,7 @@ for i in (288,311,344,363,407,541,585,616):
 source=Path(__file__).with_name('beacon.py')
 exec(compile(source.read_text(),str(source),'exec'))
 source=Path(__file__).with_name('mills.py')
+exec(compile(source.read_text(),str(source),'exec'))
+source=Path(__file__).with_name('bay_walk.py')
 exec(compile(source.read_text(),str(source),'exec'))
 bpy.ops.export_scene.gltf(filepath=str(out/'landmarks.glb'),export_format='GLB',export_yup=True)

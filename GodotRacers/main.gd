@@ -142,6 +142,9 @@ func _ready():
 	cliff.shader = preload("res://outcrop.gdshader")
 	cliff.set_shader_parameter("granite", preload("res://mountain_Granite.png"))
 	cliff.set_shader_parameter("grass", preload("res://mountain_Meadow.png"))
+	var campus := ShaderMaterial.new()
+	campus.shader = preload("res://campus.gdshader")
+	campus.set_shader_parameter("shops",preload("res://boulevard_bay_shops.png"))
 	var asphalt := ShaderMaterial.new()
 	asphalt.shader = preload("res://road/asphalt.gdshader")
 	asphalt.set_shader_parameter("aggregate", preload("res://road/circuit_TarmacBase Color.png"))
@@ -153,6 +156,8 @@ func _ready():
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name == "Tarmac":
 			mesh.material_override = asphalt
+		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
+			mesh.material_override = campus
 		elif mesh.name in ["Festival LEDs","Festival host","Promenade festival audience"]:
 			# Shared atlas supplies a little stage fill beneath the canopy, including on WebGL.
 			var lit := mesh.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
@@ -169,7 +174,7 @@ func _ready():
 			for surface in mesh.mesh.get_surface_count():
 				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
 					mesh.set_surface_override_material(surface,cliff)
-		elif mesh.name in ["Beacon lens","Guardian light","Mill lanterns"]:
+		elif mesh.name in ["Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
 			var lens := StandardMaterial3D.new()
 			lens.albedo_color = Color("ffac2d")
 			lens.emission_enabled = true
