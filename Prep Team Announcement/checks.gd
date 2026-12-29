@@ -38,6 +38,10 @@ func run() -> void:
             fail("Step down %s" % p.position)
             return
     var q = scene.get_node("Quest")
+    if not check_visits(q):
+        fail("Worker visit cycle")
+        return
+    print("Both coworker visits, player yielding and return checked")
     if not q.aims_at(q.button.position,q.PIN):
         fail("Initial task aim")
         return
@@ -108,3 +112,53 @@ func run() -> void:
 func fail(reason: String) -> void:
     push_error(reason)
     quit(1)
+
+func check_visits(q) -> bool:
+    var worker = q.get_node("VisitingWorker")
+    var skeleton: Skeleton3D = worker.find_child("Skeleton3D", true, false)
+    var head := skeleton.find_bone("Head")
+    var seated_height := skeleton.get_bone_global_pose(head).origin.y
+    var mouse_hand := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("Fingers.R")).origin)
+    if mouse_hand.distance_to(Vector3(.88,.71,8.82)) > .115:
+        return false
+    var met := {}
+    var probe := PhysicsShapeQueryParameters3D.new()
+    probe.shape = worker.capsule
+    probe.exclude = [worker.collider.get_parent().get_rid(), q.player.get_rid()]
+    for visit in 2:
+        worker.remaining = 0
+        worker.advance(.03)
+        var heard := {}
+        var yielded := false
+        for tick in 1200:
+            worker.advance(1.0/30)
+            if worker.state in [worker.State.WALK,worker.State.RETURN]:
+                if skeleton.get_bone_global_pose(head).origin.y < seated_height + .12:
+                    return false
+                if tick % 3 == 0:
+                    probe.transform = Transform3D(Basis.IDENTITY,worker.position + Vector3.UP*.91)
+                    for hit in worker.get_world_3d().direct_space_state.intersect_shape(probe):
+                        if hit.collider.get_parent() != worker.chair:
+                            print("Blocked route ",worker.position,hit.collider.get_parent().name)
+                            return false
+                if not yielded and worker.position.x > 1.24:
+                    var before: Vector3 = worker.position
+                    var spawn: Vector3 = q.player.position
+                    q.seated = false
+                    q.player.position = before + Vector3.RIGHT*.55
+                    worker.advance(.03)
+                    q.player.position = spawn
+                    q.seated = true
+                    if before != worker.position:
+                        return false
+                    yielded = true
+            if worker.speech.visible:
+                heard[worker.speech.text] = true
+                met[worker.target] = true
+            if worker.state == worker.State.WORK:
+                break
+        if not yielded or heard.size()!=2 or worker.state != worker.State.WORK:
+            return false
+        if not worker.position.is_equal_approx(worker.SEAT) or worker.speech.visible:
+            return false
+    return met.size() == 2

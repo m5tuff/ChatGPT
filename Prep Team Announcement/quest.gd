@@ -154,6 +154,9 @@ func _ready() -> void:
             if index%3 != 0:
                 coworker(part.position,part.rotation.y,index)
             index += 1
+    var visitor := preload("res://visits.gd").new()
+    visitor.name = "VisitingWorker"
+    add_child(visitor)
     outline.shader = preload("res://outline.gdshader")
     build_sources()
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
