@@ -299,7 +299,11 @@ def ground(x,z):
     coast=max(x-181,z-180,0)
     return path[i,1]-.55+max(0,d-12)*(.14+.13*sin(x*.13)*cos(z*.1)) - coast*.94
 # Relief mesh rounded to the racing line.
-box(0,-5,0,1800,2,1800,'087b9e')
+# Reserve the original blue atlas tile while separating the water surface.
+colors.append('087b9e')
+water=bpy.data.meshes.new("Bay water")
+water.from_pydata([(-900,-900,-3),(900,-900,-3),(900,900,-3),(-900,900,-3)],[],[(0,1,2,3)])
+bpy.context.collection.objects.link(bpy.data.objects.new("Bay water",water))
 base=len(verts)
 for i in range(121):
     for j in range(121):
@@ -319,8 +323,9 @@ for i in range(base,len(verts)):
     coords[i]=((k%8+rand(.1,.9))/8,(k//8+rand(.35,.9))/8)
 # The skyline is now a separate relief mesh. Keep the existing tree layout.
 for _ in range(54*3): rng.random()
-for i in range(125):
-    box(rand(-220,335),-2.97,rand(196,346),rand(1,8),.04,.24,'3ec4d9')
+# Keep the layout seed and palette slot of the old painted wavelets.
+for _ in range(125*3): rng.random()
+colors.append('3ec4d9')
 for i in range(0,len(path),3):
     if 441<=i<=507 or 960<=i<=1750: continue
     p=path[i]
@@ -382,6 +387,19 @@ openings=json.loads((root/'road/crossings.json').read_text())
 for i in range(714,887,17):
     if all(i<a-5 or i>b+5 for a,b in openings):
         tree(*path[i],rand(.69,.85),'maple')
+# Framing palms and dense beds outside the coastal guardrail.
+for x,z,s in [(108,137,2.8),(111,149,1.48),(97,181,1.53),(134,170,1.72),(126,178,1.32)]:
+    tree(x,ground(x,z),z,s,'palm')
+for i in range(72,141):
+    tangent=path[i+1]-path[i-1]
+    normal=np.cross(tangent,[0,1,0])
+    normal/=np.linalg.norm(normal)
+    for side in (-1,1):
+        for j in range(2):
+            x,y,z=path[i]+normal*side*(widths[i]+rand(2.7,6.7))
+            y=ground(x,z)
+            for k in range(5):
+                spray(x,y-.22,z,k*2.4,rand(1.3,2.3),rand(.85,1.65),rand(.52,1.24),pick([5,6,7]))
 assert len(colors)<=64
 atlas=np.zeros((512,512,3))
 noise=np.random.default_rng(23)

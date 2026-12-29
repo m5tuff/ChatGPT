@@ -41,8 +41,9 @@ func _ready():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky := PanoramaSkyMaterial.new()
-	sky.panorama = preload("res://summer.jpg")
+	var sky := ShaderMaterial.new()
+	sky.shader = preload("res://seascape.gdshader")
+	sky.set_shader_parameter("horizon",preload("res://summer.jpg"))
 	env.sky.sky_material = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -160,6 +161,13 @@ func _ready():
 			mesh.material_override = lit
 		elif mesh.name.begins_with("Alpine ridge "):
 			mesh.material_override = skyline
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name == "Bay water":
+			var water := ShaderMaterial.new()
+			water.shader = preload("res://ocean.gdshader")
+			water.set_shader_parameter("ripples",preload("res://ripples.png"))
+			mesh.material_override = water
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		elif mesh.name == "Granite":

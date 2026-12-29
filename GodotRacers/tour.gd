@@ -42,8 +42,8 @@ func shot(camera: Camera3D, track, ui):
 	var focus: Vector3
 	match index:
 		0:
-			eye = Vector3(66,24,150).lerp(Vector3(89,18,151),u)
-			focus = Vector3(149,7,187)
+			eye = Vector3(69,24,150).lerp(Vector3(85,19,151),u)
+			focus = Vector3(149,6,179)
 		1:
 			eye = Vector3(84,46,-46).lerp(Vector3(105,40,-54),u)
 			focus = Vector3(117,22,-104)

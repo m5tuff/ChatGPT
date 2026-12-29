@@ -57,7 +57,7 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var surface = game.track.find_child("Tarmac", true, false).material_override
@@ -96,6 +96,9 @@ func run():
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
 		for frame in 16:
+			if shot==0:
+				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
+				assert(game.cam.is_position_in_frustum(Vector3(160,0,215)))
 			if shot==2:
 				assert(game.cam.position.y>10)
 				assert(game.cam.is_position_in_frustum(game.track.sample(790.0/1800)+Vector3.UP*6))
