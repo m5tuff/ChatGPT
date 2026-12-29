@@ -44,7 +44,10 @@ def save(name):
         uv=mesh.uv_layers.new()
         for f,m in zip(mesh.polygons,slots):
             if m in ('cloth','goldflag'):
-                for idx,pt in zip(f.loop_indices,[(0,0),(1,0),(1,1),(0,1)]):
+                # Crop the hem on wider banners so the mark stays proportional.
+                a,b,c,_=points[list(f.vertices)]
+                half_v=.25*np.linalg.norm(c-b)/np.linalg.norm(b-a)
+                for idx,pt in zip(f.loop_indices,[(0,.5-half_v),(1,.5-half_v),(1,.5+half_v),(0,.5+half_v)]):
                     uv.data[idx].uv=pt
     assert not mesh.validate(), name
     obj = bpy.data.objects.new(name,mesh)
@@ -289,24 +292,21 @@ def garden(s):
 from PIL import Image,ImageDraw
 from tempfile import TemporaryDirectory
 cache=TemporaryDirectory()
-canvas=Image.new('RGB',(256,512),'#244fc4')
-brush=ImageDraw.Draw(canvas)
-for j in range(8):
-    for y in (0,480):
-        if j%2==0:
-            brush.rectangle((32*j,y,32*j+31,y+31),fill='#72bafa')
-brush.rounded_rectangle((40,169,216,325),63,fill='white')
-for j in range(5):
-    a=j*pi/4
-    brush.polygon([(128+u*cos(a)+v*sin(a),249+u*sin(a)-v*cos(a)) for u,v in
-                   [(-19,61),(19,61),(16,100),(-16,100)]],fill='white')
-for x in (93,163):
-    brush.ellipse((x-15,225,x+15,255),fill='#244fc4')
-brush.line([(40,275),(70,275),(70,288),(110,288),(110,275),(146,275),(146,288),(186,288),(186,275),(216,275)],fill='#244fc4',width=7)
+from banner_mark import stamp
+def flag_art(base,check):
+    canvas=Image.new('RGB',(256,512),base)
+    brush=ImageDraw.Draw(canvas)
+    for j in range(0,8,2):
+        for y in (0,480):
+            brush.rectangle((32*j,y,32*j+31,y+31),fill=check)
+    stamp(canvas,128,256,198)
+    return canvas
+canvas=flag_art('#244fc4','#72bafa')
 file=Path(cache.name)/'bay_flags.png'
 canvas.save(file)
 cloth=bpy.data.materials.new('cloth')
 cloth.use_nodes=True
+cloth.use_backface_culling=False
 tex=cloth.node_tree.nodes.new('ShaderNodeTexImage')
 tex.image=bpy.data.images.load(str(file))
 cloth.node_tree.links.new(tex.outputs['Color'],cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'])

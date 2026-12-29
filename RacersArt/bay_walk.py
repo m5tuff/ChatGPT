@@ -13,7 +13,7 @@ def spray_bed(x,y,z,r,flowers):
               [(j,6,(j+1)%6) for j in range(6)]+[(j,(j+1)%6,7) for j in range(6)],rng.choice(flowers))
 
 def standard(x,y,z,w,h):
-    shape([(x-w/2,y,z),(x+w/2,y,z),(x+w/2,y+h,z),(x-w/2,y+h,z)],[(3,2,1,0)],'cloth')
+    shape([(x-w/2,y,z),(x+w/2,y,z),(x+w/2,y+h,z),(x-w/2,y+h,z)],[(0,1,2,3)],'cloth')
 
 # Glass arcade with projecting planters, porcelain piers and a planted roof.
 local(790)
@@ -50,17 +50,50 @@ origin=np.zeros(3)
 rot=np.eye(3)
 save('Bay flower island')
 
-# A pair of planted galleries on the glass teaching buildings.
-for i,s,w,h in [(773,1,12,18.25),(774,-1,24,25.55),(753,-1,20,7.3),(745,1,20,7.3)]:
+# Walkable depth behind the planter and railing, with a return on the near end.
+from terraces import TERRACES
+
+def balcony_edge(a,b,y,flowers):
+    a,b=np.array(a),np.array(b)
+    length=np.linalg.norm(b-a)
+    def pos(t,h):
+        return a+(b-a)*t+[0,y+h,0]
+    for h in (.56,1.12):
+        beam(pos(0,h),pos(1,h),.086,'iron')
+    for t in np.linspace(0,1,int(length/1.45)+2):
+        beam(pos(t,.1),pos(t,1.14),.078,'iron')
+    if not flowers: return
+    bays=max(1,round(length/4.5))
+    for j in range(bays):
+        left,right=(j+.06)/bays,(j+.94)/bays
+        beam(pos(left,.45),pos(right,.45),.64,'ivory',.65)
+        span=length*(right-left)
+        dx,dz=(span,.74) if a[2]==b[2] else (.74,span)
+        box(*pos((left+right)/2,.79),dx,.12,dz,'white')
+        palette=['cream','sun','rose'] if j%2 else ['sun','scarlet','cream']
+        for t in np.linspace(left+.025/bays,right-.025/bays,7):
+            spray_bed(*pos(t,.83),rand(.52,1.04),palette)
+        if j%2==0:
+            for k in range(7):
+                x,h,z=pos(left+.14/bays,.87-.215*k)
+                if a[2]==b[2]: z-=.44
+                else: x-=np.sign(x)*.44
+                bloom(x+.085*sin(k),h,z+.06*cos(k),.31-.025*k,rng.choice(['moss','lime','fern']))
+
+for i,(side,w,levels,storey,decks) in TERRACES.items():
     local(i)
-    for y in (3.65,7.3,h+.5):
-        box(s*22.85,y,0,2.72,.51,w,'ivory')
-        for k in range(w):
-            z=k-w*.5+.5
-            spray_bed(s*22.05,y+.2,z,rand(.6,1.14),['sun','cream','rose'])
-            if k%5==1:
-                for j in range(6):
-                    bloom(s*21.43,y+.42-j*.28,z+.21*sin(j),.42-j*.036,rng.choice(['lime','fern','moss']))
+    s=-side
+    for level in decks:
+        y=level*storey
+        near=-w/2-2.6
+        far=w/2+.24
+        box(s*22.48,y-.09,(near+far)/2,3.54,.48,far-near,'white')
+        box(s*30.12,y-.09,near+1.4,11.74,.48,2.8,'white')
+        box(s*22.67,y-.38,(near+far)/2,3,.12,far-near-.28,'sand')
+        balcony_edge((21.18*s,0,near+.45),(21.18*s,0,far),y,True)
+        balcony_edge((21.18*s,0,near+.45),(35.65*s,0,near+.45),y,True)
+        balcony_edge((21.18*s,0,far),(24*s,0,far),y,False)
+        balcony_edge((35.65*s,0,near+.45),(35.65*s,0,-w/2),y,False)
     save('Garden gallery '+str(i))
 
 # Benches, market parasols, flower boxes and illuminated bollards.
@@ -71,8 +104,6 @@ for s in (-1,1):
         first=len(vertices)
         if i in (750,780):
             banner(s,4)
-            if s==1:
-                standard(10.1,2.64,-.02,1.64,3.3)
         elif i in (762,774):
             cafe(s)
         else:

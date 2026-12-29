@@ -95,11 +95,15 @@ rgb = np.clip(noise[:,:,None]+[77,76,85],0,255).astype('uint8')
 normal = np.stack([np.roll(grain,1,i)-grain for i in (0,1)]+[grain*0+8],axis=2)
 normal = (127.5+127.5*normal/np.linalg.norm(normal,axis=2,keepdims=True)).astype('uint8')
 paint('Tarmac','ffffff',.87,Image.fromarray(rgb),Image.fromarray(normal))
-banner = Image.new("RGB",(2048,320),"#1045ca")
+from banner_mark import stamp
+banner = Image.new("RGB",(1390,320),"#1045ca")
 draw = ImageDraw.Draw(banner)
-font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',198)
+font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',94)
 for y,c in [(171,'#031d70'),(158,'#fffdf0')]:
-    draw.text((1024,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
+    draw.text((695,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
+assert font.getlength('GODOT KART GP') < 920
+for x in (123,1267):
+    stamp(banner,x,160,197)
 # Broken gravel edge fades into meadow beyond the asphalt.
 y,x=np.mgrid[:1024,:256]
 chip=rng.normal(0,1,x.shape)

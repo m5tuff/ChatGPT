@@ -57,7 +57,7 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Garden gallery 745","Garden gallery 753","Garden gallery 773","Garden gallery 774","Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var arcade = game.track.find_child("Avenue ENGINEERING 773", true, false)

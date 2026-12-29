@@ -1,5 +1,6 @@
 """Bay University campus. One texture atlas and one cullable mesh per pavilion."""
 from pathlib import Path
+from terraces import TERRACES
 import bpy, json, tempfile
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
@@ -147,6 +148,54 @@ def pavilion(j,w,levels,i_site):
         box(15,0,h+1.4,.21,10,2.35,.76)
         panel(24,0,h+1.4,.62,9.95,2.32)
 
+def garden_pavilion(j,w,levels,storey,side,decks):
+    # Recess glazing between the perimeter bands. The short elevation faces
+    # the approaching camera and wraps around to the café entrance.
+    h=levels*storey
+    box(1,0,(h-5)*.5,-6,w,h+5,12)
+    for k in range(levels):
+        y=k*storey
+        for sign in (-1,1):
+            count=round(w/6)
+            for a in range(count):
+                x=(a+.5)*w/count-w/2
+                glass=48+a%3 if not k else 40+(j+k+a)%8
+                if sign==1:
+                    panel(glass,x,y+storey*.5,.04,w/count,storey)
+                else:
+                    face(41,[pt(x+b*w/count,y+v,-12.04) for b,v in
+                             [(.5,0),(-.5,0),(-.5,storey),(.5,storey)]])
+            for a in (0,6):
+                glass=48+a//6 if not k else 40+(j+k+a)%8
+                face(glass,[pt(sign*(w/2+.04),y+v,-a-b) for b,v in
+                            [(0,0),(6,0),(6,storey),(0,storey)]][::sign])
+        box(0,0,y+storey-.12,-6,w+.88,.36,12.95)
+        box(1,0,y+storey-.36,-6,w+.56,.12,12.64)
+    for x in np.linspace(-w/2,w/2,round(w/3)+1):
+        box(1,x,h/2,.095,.092,h,.15)
+    for z in range(-12,1,3):
+        box(1,side*(w/2+.09),h/2,z,.17,h,.11)
+    # A full-height timber stair core at the corner and thin return fins.
+    x=side*(w/2-1.42)
+    box(11,x,h/2,.46,2.85,h+.56,1.14)
+    for a in range(9):
+        box(12 if a%2 else 11,x-1.32+a*.33,h/2,1.23,.145,h+.76,.59)
+    for a in range(5):
+        box(11,side*(w/2+.33),h/2,.81-a*.38,.7,h+.76,.16)
+    box(10,0,h+.14,-6,w+1,.33,13)
+    box(8,0,h+.34,-6,w-.4,.1,11.8)
+    # Sliding doors at the street entrance and on the upper galleries.
+    for k in (0,*decks):
+        if k==levels: continue
+        y=k*storey
+        panel(45,0,y+1.53,.21,3.54,3.06)
+        for x in (-1.78,0,1.78):
+            box(1,x,y+1.54,.29,.12,3.08,.14)
+        box(1,0,y+3.09,.29,3.7,.16,.14)
+        for x in (-.22,.22):
+            box(10,x,y+1.35,.41,.054,.78,.08)
+    panel(24+j,-side*w*.3,2.5,.18,4,1.13)
+
 # Larger plots on the outside curve. The eastern botanical gardens stay open.
 occluders=[]
 plots={
@@ -179,9 +228,16 @@ for side,sites in plots.items():
         Z=-R[i]*side
         X=-F[i]*side
         O=P[i]-Z*(24 if i<960 else 18)
-        h=3.65*levels
+        storey=3.65
+        if i in TERRACES:
+            wall_side,w,levels,storey,decks=TERRACES[i]
+            assert wall_side==side
+        h=storey*levels
         occluders.append([pt(0,(h-5)*.5,-6).tolist(), Z.tolist(), [w-1,h+4,11]])
-        pavilion(j,w,levels,i)
+        if i in TERRACES:
+            garden_pavilion(j,w,levels,storey,side,decks)
+        else:
+            pavilion(j,w,levels,i)
         save('Avenue '+names[j]+' '+str(i))
 (root/'road/campus_boxes.json').write_text(json.dumps(occluders))
 bpy.ops.export_scene.gltf(filepath=str(root/'boulevard.glb'),export_format='GLB',export_yup=True)

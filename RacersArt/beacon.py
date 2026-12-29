@@ -103,10 +103,9 @@ save('Beacon gulls')
 # Use the same mascot artwork on alternating gold and blue pennants.
 gold=cloth.copy()
 gold.name='goldflag'
-pixels=np.asarray(canvas).copy()
-pixels[pixels[:,:,0]<180]=[245,164,9]
+gold_canvas=flag_art("#efa309","#ffd64a")
 goldfile=Path(cache.name)/'bay_gold.png'
-Image.fromarray(pixels).save(goldfile)
+gold_canvas.save(goldfile)
 next(node for node in gold.node_tree.nodes if node.type=='TEX_IMAGE').image=bpy.data.images.load(str(goldfile))
 materials['goldflag']=gold
 for j,i in enumerate([77,88,98,106,114,122,130,138]):
