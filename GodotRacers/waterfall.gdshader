@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform bool mill_race = false;
 uniform sampler2D ripples : repeat_enable, filter_linear_mipmap;
 varying vec3 world;
 
@@ -15,6 +16,16 @@ void fragment() {
 	float foam = smoothstep(.34,.95,stream*.7+spray*.3);
 	foam += 1.-smoothstep(1.,6.,world.y+spray*1.6);
 	vec3 water = mix(vec3(.18,.62,.85),vec3(.95,1.,1.),min(foam,1.));
+	if (mill_race) {
+		// Blend vertical streaks into downstream ripples and foam below each drop.
+		vec2 flow = world.xz * vec2(.15,.24) - vec2(0.,TIME*.29);
+		float wave = texture(ripples, flow).r + texture(ripples,flow.yx*1.7 + TIME*.08).r;
+		float lip = min(abs(world.z+96.), min(abs(world.z+105.), abs(world.z+135.)));
+		float froth = smoothstep(1.19,1.56,wave+.64*(1.-smoothstep(.2,2.,lip)));
+		vec3 pool = mix(vec3(.045,.34,.43)*(.6+wave*.48), vec3(.87,.98,1.),froth);
+		vec3 slope = normalize(cross(dFdx(world), dFdy(world)));
+		water = mix(water,pool,smoothstep(.42,.91,abs(slope.y)));
+	}
 	ALBEDO = water;
 	EMISSION = water * .4;
 	ROUGHNESS = .47;

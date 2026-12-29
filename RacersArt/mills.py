@@ -1,0 +1,233 @@
+"""Pinecrest Mills. Built in the shared Y-up landmark frame."""
+rng=np.random.default_rng(744)
+rand=rng.uniform
+
+def carve(rows,m,n=14):
+    # Horizontal sections (centre x, height, centre z, width and depth radii).
+    v=[(x+r*cos(a),y,z+d*sin(a)) for x,y,z,r,d in rows
+       for a in np.arange(n)*2*pi/n]
+    f=[tuple(range(n)),tuple(range(len(v)-1,len(v)-n-1,-1))]
+    for j in range(len(rows)-1):
+        for i in range(n):
+            p=j*n+i
+            q=j*n+(i+1)%n
+            f.append((p,p+n,q+n,q))
+    shape(v,f,m)
+
+def oval(x,y,z,r,h,d,m,n=12):
+    carve([(x,y+h*sin(a),z,r*cos(a),d*cos(a)) for a in np.linspace(-1.48,1.48,9)],m,n)
+
+def fern(x,y,z,r):
+    # Folded leaves. Keep the dense road edge light enough for WebGL.
+    for j in range(10):
+        a=j*2.4
+        reach=r*(1-.055*j)
+        tip=y+r*(.55+.079*j)
+        dx,dz=cos(a)*reach,sin(a)*reach
+        mid=np.array([x+.63*dx,tip+.05*r,z+.63*dz])
+        w=np.array([-dz,0,dx])*.24
+        shape([(x,y,z),mid-w,(x+dx,tip,z+dz),mid+w,mid+[0,.14*r,0]],
+              [(0,4,1),(1,4,2),(2,4,3),(3,4,0)],rng.choice(['pine','fern','moss','lime']))
+
+def bloom(x,y,z,r,m):
+    carve([(x,y-r,z,.4*r,.4*r),(x,y,z,r,r),(x,y+.8*r,z,.61*r,.61*r)],m,5)
+
+fox=(128,20.8,-73)
+frame(fox,-1.02)
+crag(0,-6,0,4.7,6,'granite')
+oval(0,-.38,0,3.35,.58,2.82,'moss')
+for i in range(26):
+    a=rand(0,2*pi)
+    x,z=cos(a)*4.4,sin(a)*4.4
+    crag(x,-6,z,rand(.84,1.85),rand(2,4.7),'stone')
+    fern(x,-2.56,z,rand(1.05,1.68))
+    for j in range(4):
+        bloom(x+rand(-.65,.65),rand(-1.58,-1.16),z+rand(-.6,.6),.32,rng.choice(['violet','azure','rose']))
+save('Fox garden')
+
+frame(fox,-1.02)
+carve([(.38,0,0,1.35,.96),(.48,.88,0,1.39,1.12),(.26,1.78,0,1.21,.95),
+       (-.42,2.89,0,1.02,.85),(-.72,3.92,0,.68,.67)],'chalk')
+oval(-.87,2.66,0,.78,1.07,.89,'ivory')
+for s in (-1,1):
+    oval(.71,1.11,s*.72,1.03,1.09,.61,'chalk')
+    oval(.22,.25,s*.84,.78,.29,.45,'chalk')
+    carve([(-1.2,.25,s*.54,.33,.31),(-.94,1.25,s*.56,.31,.29),
+           (-.75,2.34,s*.55,.57,.45),(-.74,2.85,s*.54,.21,.23)],'ivory')
+    for j in range(-1,2):
+        oval(-1.38,.26,s*.54+j*.2,.45,.26,.18,'ivory',8)
+# Plume curling up against the haunch.
+carve([(1.3,.14,0,.39,.45),(1.72,.52,0,.62,.68),(1.89,1.37,0,.56,.58),
+       (1.51,2.04,0,.43,.45),(1.29,2.72,0,.04,.05)],'chalk')
+oval(-.96,4.18,0,1.31,1.16,1.16,'ivory',18)
+for s in (-1,1):
+    carve([(-.84,4.66,s*.72,.66,.48),(-.67,5.22,s*.81,.52,.31),
+           (-.72,5.78,s*.94,.25,.18),(-.84,6.17,s*1.04,.04,.04)],'ivory')
+    shape([(-1.42,5,s*.8),(-.57,5,s*1.19),(-.85,5.97,s*1.1)],[(0,1,2) if s>0 else (2,1,0)],'stone')
+    oval(-1.6,4.31,s*.88,.42,.265,.14,'iron')
+    beam((-2,4.55,s*.8),(-1.14,4.68,s*1.02),.23,'ivory',sides=7)
+    beam((-1.15,3.94,s*.76),(.16,3.67,s*1.11),.89,'ivory',sides=8,top=.04)
+beam((-1.41,3.76,0),(-2.59,3.96,0),1.42,'ivory',sides=10,top=.64)
+oval(-2.61,4.1,0,.22,.17,.34,'rock')
+for x,y,z,r in [(-.08,4.84,0,.34),(1.58,1.83,.36,.48),(.93,2.09,.87,.35),(.43,2.43,.36,.56),(-1,5.24,.05,.51)]:
+    for j in range(8):
+        oval(x+rand(-r,r),y+rand(-.1,.1),z+rand(-r,r),r*.57,.16,r*.56,rng.choice(['fern','moss','lime']),7)
+save('Pinecrest guardian')
+
+frame(fox,-1.02)
+for s in (-1,1):
+    oval(-1.66,4.32,s*.957,.26,.167,.105,'shine')
+    for j in range(32):
+        def cog(i,r):
+            return (.71+r*cos(i*pi/16),1.29+r*sin(i*pi/16),s*1.35)
+        r=.59 if j%4<2 else .45
+        shape([cog(j,.28),cog(j,r),cog(j+1,r),cog(j+1,.28)],[(0,1,2,3) if s>0 else (3,2,1,0)],'shine')
+    oval(.71,1.29,s*1.35,.135,.135,.05,'shine')
+    beam((-4,3.25,.25),(-4+s*.42,3.7,.28),.08,'azure',sides=7,top=.31)
+    oval(-4+s*.19,3.19,.25,.18,.12,.08,'azure')
+save('Guardian light')
+
+frame((96,22,-119),-.18)
+box(0,1.7,0,13,11,10,'cream')
+box(0,-.7,0,13.4,6,10.45,'stone')
+for x in (-6.4,-3.2,0,3.2,6.4):
+    box(x,4.7,5,.29,5.1,.35,'beam')
+    box(x,4.7,-5,.29,5.1,.35,'beam')
+for z in (-5,5):
+    shape([(-6.5,7,z),(6.5,7,z),(0,12,z)],[(0,1,2) if z>0 else (2,1,0)],'cream')
+    box(0,7,z,13.6,.37,.45,'wood')
+    box(0,9,z,2.1,2,.26,'wood')
+    box(0,9,z,1.55,1.56,.31,'iron')
+    for x in (-4.8,-1.6,1.6,4.8):
+        box(x,4.8,z,1.61,2.53,.3,'glass')
+        box(x,4.8,z,.12,2.53,.36,'wood')
+        box(x,4.8,z,1.61,.14,.36,'wood')
+for s in (-1,1):
+    for j in range(13):
+        z=j*.94-5.64
+        beam((0,12,z),(s*7.6,6.4,z),.46,'red' if j%3 else 'scarlet',.95)
+    beam((0,12,6.2),(s*7.6,6.4,6.2),.51,'wood',.31)
+box(-4,10,1,1.41,7,1.51,'stone')
+box(-4,13.5,1,1.85,.56,1.9,'beam')
+def wheel(i,r,z):
+    return (5+r*cos(i*pi/10),3.7+r*sin(i*pi/10),z)
+for i in range(20):
+    for z in (5.8,8.2):
+        beam(wheel(i,4.7,z),wheel(i+1,4.7,z),.46,'wood',.41)
+        if i%2==0:
+            beam(wheel(i,0,z),wheel(i,4.7,z),.34,'beam',.31)
+    beam(wheel(i,4.6,5.6),wheel(i,4.6,8.4),.84,'wood',.19)
+beam((5,3.7,4),(5,3.7,8.7),1.46,'beam',sides=12)
+beam((5,3.7,8.7),(5,3.7,9),.77,'sun',sides=10)
+save('Watermill')
+
+# Linked pools step down under the footbridge.
+pools=[(94,15,-88),(98,18,-94),(101,19,-96),(102,21.5,-97),
+       (103,22,-105),(103,23,-106),(104,23,-114),(108,26,-129),
+       (109,27,-135),(109,54,-140),(110,55,-148)]
+frame((0,0,0))
+for a,b in zip(pools,pools[1:]):
+    for j in range(6):
+        def edge(p,k):
+            return (p[0]+(k-3)*1.59,p[1],p[2]+.32*cos(k*4))
+        shape([edge(a,j),edge(a,j+1),edge(b,j+1),edge(b,j)],[(0,1,2,3)],'shine')
+save('Mill stream')
+frame((0,0,0))
+for a,b in zip(pools,pools[1:]):
+    for s in (-1,1):
+        for t in np.arange(0,1,.25):
+            x,y,z=np.array(a)*(1-t)+np.array(b)*t
+            x+=s*rand(5.1,6.6)
+            crag(x,12,z,rand(2,3.8),y-11,'granite')
+            shrub(x,y+.22,z,rand(.46,1.42))
+for j in range(22):
+    x=rand(88,121)
+    z=rand(-154,-146)
+    h=rand(35,47)
+    crag(x,14,z,rand(4,8),h,'slate')
+    shrub(x,13+h,z,3)
+for x in (61,125):
+    for j in range(8):
+        crag(x+rand(-4,4),13,rand(-146,-131),rand(7,11),rand(28,38),"granite")
+for j in range(55):
+    x,z=rand(103,106),rand(-100,-93)
+    fern(x,17.1,z,rand(.75,1.71))
+save('Mill banks')
+
+frame((102,22,-100),-.24)
+for i in range(-9,9):
+    h=1.6-.026*i*i
+    k=1.6-.026*(i+1)**2
+    beam((i,h,0),(i+1,k,0),.43,'wood',3.3)
+    for z in (-1.53,1.53):
+        if i%2==0:
+            box(i,h+.54,z,.23,2.13,.25,'beam')
+            box(i,h+1.63,z,.27,.15,.29,'sun')
+        for d in (-.43,.67,1.42):
+            beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
+save('Mill footbridge')
+
+frame((95,39,-136),-.12)
+box(0,1,0,72,1.65,4.4,'slate')
+box(0,2,0,72,.38,4.8,'chalk')
+for i in range(-3,4):
+    x=i*10
+    box(x,-13,0,1.94,27,4,'granite')
+    box(x,-3,0,2.42,.66,4.34,'stone')
+    if i==3: break
+    for j in range(12):
+        def arch(k):
+            a=k*pi/12
+            return (x+5-4.14*cos(a),-4.1+4.64*sin(a),0)
+        a,b=arch(j),arch(j+1)
+        beam(a,b,.72,'chalk',4.26)
+        for z in (-2,2):
+            shape([(a[0],a[1],z),(b[0],b[1],z),(b[0],1,z),(a[0],1,z)],
+                  [(0,1,2,3) if z>0 else (3,2,1,0)],'granite')
+    if i%2==0: banner(1,x-10)
+save('Mill viaduct')
+
+for i in (377,392,421):
+    local(i)
+    banner(1,widths[i]-7)
+    if i!=377: banner(-1,widths[i]-7)
+    save('Mill standard '+str(i))
+
+frame((0,0,0))
+def verge(i,s,d,h):
+    right=np.cross(path[i+1]-path[i-1],[0,1,0])
+    return path[i]+right/np.linalg.norm(right)*s*(widths[i]+d)+[0,h,0]
+
+lamps=[]
+for s in (-1,1):
+    for i in range(354,443):
+        for a,b,h,k,m in [(-.68,-.52,.022,.022,'white'),(-.4,.51,.025,.11,'red' if i%4<2 else 'cream'),(.51,.55,.11,0,'stone')]:
+            shape([verge(i,s,a,h),verge(i,s,b,k),verge(i+1,s,b,k),verge(i+1,s,a,h)],
+                  [tuple(range(4))[::s]],m)
+        if i%6==0:
+            x,y,z=verge(i,s,2.77,0)
+            box(x,y+.39,z,.22,2.6,.22,'wood')
+            if i%12==0:
+                box(x,y+1.66,z,.69,.15,.69,'iron')
+                lamps.append((x,y+2,z))
+                beam((x,y+2.31,z),(x,y+2.66,z),1.01,'iron',sides=6,top=.15)
+                for dx in (-.26,.26):
+                    for dz in (-.26,.26):
+                        box(x+dx,y+2,z+dz,.052,.74,.052,'iron')
+            if i<436 and (s==1 and i<400 or s==-1 and i<378):
+                for h in (.48,1.08):
+                    beam(verge(i,s,2.77,h),verge(i+6,s,2.77,h),.18,'wood')
+        if i<410:
+            for j in range(3):
+                x,y,z=verge(i,s,rand(3.21,5),-.34)
+                fern(x,y,z,rand(.65,1.08))
+                for k in range(3):
+                    bloom(x+rand(-.4,.4),y+.69,z+rand(-.4,.4),.16,rng.choice(['rose','violet','cream','sun']))
+            for j in range(3):
+                x,y,z=verge(i,s,-rand(.8,4),.034)
+                shape([(x-.11,y,z),(x,y,z+.055),(x+.08,y+.02,z),(x,y,z-.06)],[(0,1,2,3)],'rose')
+save('Mill verge')
+frame((0,0,0))
+for x,y,z in lamps:
+    box(x,y,z,.51,.6,.51,'sun')
+save('Mill lanterns')

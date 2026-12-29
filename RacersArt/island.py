@@ -167,6 +167,11 @@ def palm(x,y,z,s,r):
 roots=[]
 def tree(x,y,z,s,kind):
     global crown
+    # Preserve the random stream while opening sightlines along the mill race.
+    if (90<x<111 and -142<z<-86) or (119<x<134 and -81<z<-62):
+        if kind=="maple": pick([0,0,0,1,2])
+        for _ in range(170 if kind=="maple" else 286): rng.random()
+        return
     crown=x,y+5.4*s,z,s
     if not distant:
         trees.append((x,y,z,s,kind))
@@ -203,6 +208,7 @@ def tree(x,y,z,s,kind):
                   (3.85-1.6*t)*s,jitter(1.09,1.63),tile)
         return
     shape=r.choice(['oak','oak','birch','maple','maple','cherry'])
+    if (x,z) in [(114,-104),(92,-82)]: shape="cherry"
     tile={'oak':8,'birch':9,'maple':r.choice([1,0]),'cherry':2}[shape]
     wood=13 if shape=='birch' else 12
     radius={'oak':.39,'birch':.18,'maple':.3,'cherry':.26}[shape]*s
@@ -400,6 +406,11 @@ for i in range(72,141):
             y=ground(x,z)
             for k in range(5):
                 spray(x,y-.22,z,k*2.4,rand(1.3,2.3),rand(.85,1.65),rand(.52,1.24),pick([5,6,7]))
+# Frame the mill race without disturbing the procedural forest layout.
+for x,z,s in [(114,-104,1.94),(92,-82,1.41)]:
+    tree(x,ground(x,z),z,s,"maple")
+for x,z,s in [(88,-124,2.4),(113,-127,2.2),(118,-131,2.5),(85,-104,2.1),(109,-132,1.61),(132,-79,1.39)]:
+    tree(x,ground(x,z),z,s,"pine")
 assert len(colors)<=64
 atlas=np.zeros((512,512,3))
 noise=np.random.default_rng(23)

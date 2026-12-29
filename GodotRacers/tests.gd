@@ -57,9 +57,11 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Pinecrest guardian","Watermill","Mill footbridge","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
+	assert(game.track.find_child("Guardian light",true,false).material_override.emission_enabled)
+	assert(game.track.find_child("Mill stream",true,false).material_override.get_shader_parameter("mill_race"))
 	var lens = game.track.find_child("Beacon lens", true, false)
 	assert(lens.material_override.emission_enabled)
 	var falls = game.track.find_child("Beacon falls", true, false)
@@ -103,6 +105,9 @@ func run():
 			if shot==0:
 				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
 				assert(game.cam.is_position_in_frustum(Vector3(160,0,215)))
+			if shot==1:
+				assert(game.cam.is_position_in_frustum(Vector3(96,26,-119)))
+				assert(game.cam.is_position_in_frustum(Vector3(155,24,-148)))
 			if shot==2:
 				assert(game.cam.position.y>10)
 				assert(game.cam.is_position_in_frustum(game.track.sample(790.0/1800)+Vector3.UP*6))

@@ -12,7 +12,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 colors = dict(red='ee4038', scarlet='bd3030', cream='fff1cc', white='fffdf0',
               wood='924632', beam='522d34', iron='263956', glass='2092bb',
               shine='7be7fa', sun='ffcc41', mint='13c2a9', plum='954b92',
-              sand='dba578', rock='655965', stone='977e78', moss='72ad43', pine='386444', fern='538637', lime='a1bd40', slate='706e7d', chalk='c1ac92', granite='948985', rose='ff6592')
+              sand='dba578', rock='655965', stone='977e78', moss='72ad43', pine='386444', fern='538637', lime='a1bd40', slate='706e7d', chalk='c1ac92', granite='948985', rose='ff6592', ivory='e9d8b8', violet='907aea', azure='46acff')
 materials = {}
 for name, value in colors.items():
     mat = bpy.data.materials.new(name)
@@ -134,7 +134,7 @@ for i in range(7):
     drum(31.99+.39*i,.36,1.3+.38*sin(i*pi/6),'sun',1.22+.36*sin(i*pi/6))
 save('Beacon lens')
 
-for k,(x,z,yaw) in enumerate([(78,-92,1.4),(144,-81,-1.85)]):
+for k,(x,z,yaw) in enumerate([(84,-85,.84),(144,-81,-1.85)]):
     frame((x,14,z),yaw)
     drum(-8,9,7,'stone',6)
     drum(1,5,6,'cream',5)
@@ -344,11 +344,13 @@ for start in range(666,954,36):
     origin=np.zeros(3)
     rot=np.eye(3)
     save('Avenue '+str(start))
-for i in (288,311,344,369,407,541,585,616):
+for i in (288,311,344,363,407,541,585,616):
     local(i)
     for s in (-1,1):
         banner(s,widths[i]-7)
     save('Rally '+str(i))
 source=Path(__file__).with_name('beacon.py')
+exec(compile(source.read_text(),str(source),'exec'))
+source=Path(__file__).with_name('mills.py')
 exec(compile(source.read_text(),str(source),'exec'))
 bpy.ops.export_scene.gltf(filepath=str(out/'landmarks.glb'),export_format='GLB',export_yup=True)

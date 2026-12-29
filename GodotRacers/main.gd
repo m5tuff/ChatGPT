@@ -163,21 +163,26 @@ func _ready():
 			mesh.material_override = skyline
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name in ["Beacon reef","Capri headlands","East breakers","Falls ledge","Beacon Island"]:
+		elif mesh.name in ["Beacon reef","Capri headlands","East breakers","Falls ledge","Beacon Island","Fox garden","Mill banks"]:
 			# Retain the painted architecture and foliage on mixed coastal meshes.
 			for surface in mesh.mesh.get_surface_count():
 				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
 					mesh.set_surface_override_material(surface,cliff)
-		elif mesh.name == "Beacon lens":
+		elif mesh.name in ["Beacon lens","Guardian light","Mill lanterns"]:
 			var lens := StandardMaterial3D.new()
 			lens.albedo_color = Color("ffac2d")
 			lens.emission_enabled = true
 			lens.emission = Color("ffae32")
 			lens.emission_energy_multiplier = 2.8
+			if mesh.name == "Guardian light":
+				lens.albedo_color = Color("57eeff")
+				lens.emission = Color("31ceff")
+				lens.emission_energy_multiplier = 1.65
 			mesh.material_override = lens
-		elif mesh.name == "Beacon falls":
+		elif mesh.name in ["Beacon falls","Mill stream"]:
 			var falls := ShaderMaterial.new()
 			falls.shader = preload("res://waterfall.gdshader")
+			falls.set_shader_parameter("mill_race",mesh.name == "Mill stream")
 			falls.set_shader_parameter("ripples",preload("res://ripples.png"))
 			mesh.material_override = falls
 		elif mesh.name == "Bay water":
