@@ -21,11 +21,19 @@ var drift := false
 
 var damage := 0.0
 var impact_speed := 0.0
-var rear := 0.0
+const DASH_SPEED := 48.0
+var dash_left := 0.0
+
+func dash():
+	dash_left = 0.5
+	speed = DASH_SPEED
+	boost = maxf(boost,dash_left)
+
 
 func hit():
 	if damage > 0: return
 	damage = 2.0
+	dash_left = 0
 	speed *= 0.5
 	impact_speed = speed
 	boost = 0
@@ -122,7 +130,9 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 			return
 		update_slide(game, dt, slide)
 		var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
-		if brake:
+		if dash_left > 0:
+			goal = DASH_SPEED
+		elif brake:
 			# Stop before engaging reverse. Cancel boost so releasing the
 			# brake cannot launch the kart forward again.
 			boost = 0.0
@@ -130,32 +140,40 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
 		var t:float = progress_m/track.length
 		# Steering changes world heading. The spline measures progress and wall clearance only.
-		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if absf(lateral) < track.half_width(t)-1.0 else signf(speed) * 1.85)
+		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0 else signf(speed) * 1.85)
 		var steering := steer
 		if drift and steer * drift_side < 0:
 			# Countersteering opens the arc without switching drift sides.
 			steering = drift_side * 0.18
 		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
 		move(game,dt,t)
+		if dash_left > 0:
+			dash_left -= dt
+			if dash_left < 0.00001:
+				dash_left = 0
+				speed = minf(speed,BOOST_SPEED if boost > 0.00001 else CRUISE)
 
 func move(game,dt:float,t:float):
 	var track = game.track
 	var next: Vector3 = car.position + heading * speed * dt
 	var length_m:float = track.length
 	var offset:float = track.closest_meters(next)
-	# Unwrap the start line in both directions so reversing cannot add laps.
-	progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
 	var fraction := offset / length_m
+	var safe: Vector3 = track.constrain(next,fraction,0.85)
+	var normal := next-safe
+	if normal.length_squared() > 0.0000001:
+		if damage <= 0:
+			var side := 1.0 if normal.dot(game.forward(fraction).cross(Vector3.UP)) >= 0 else -1.0
+			glance(normal.normalized()*side,side,dt)
+		next = safe
+		offset = track.closest_meters(next)
+		fraction = offset/length_m
+	# Unwrap only after the actual contact point is known.
+	progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
 	var right: Vector3 = game.forward(fraction).cross(Vector3.UP).normalized()
 	next.y = track.sample(fraction).y
 	lateral = (next - track.sample(fraction)).dot(right)
 	car.position = next
-	var limit: float = track.half_width(fraction)-0.85
-	if absf(lateral)>limit:
-		var side := signf(lateral)
-		lateral = side*(limit-0.01)
-		car.position = track.sample(fraction) + right*lateral
-		if damage <= 0: glance(right,side,dt)
 	if damage > 0: return
 	for pad in track.pads:
 		var center:float = (floor(t)+pad)*track.length

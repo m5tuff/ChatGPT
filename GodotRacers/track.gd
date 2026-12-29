@@ -26,14 +26,20 @@ func _ready() -> void:
 	for p in _points: _flat.append(Vector2(p.x,p.z))
 	for i in sample_count:
 		length += _points[i].distance_to(_points[i+1])
-		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*REACH)/CELL).floor()
-		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*REACH)/CELL).floor()
+		var reach := 66.0 if i >= 1540 and i <= 1641 else REACH
+		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
+		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*reach)/CELL).floor()
 		for x in range(int(low.x),int(high.x)+1):
 			for y in range(int(low.y),int(high.y)+1):
 				var key := Vector2i(x,y)
 				if not _cells.has(key): _cells[key] = []
 				_cells[key].append(i)
 	add_child(preload("res://road/circuit.glb").instantiate())
+	for i in range(1541,1642):
+		_edge.append(_park_point(i,right_width(float(i)/sample_count)))
+	for spec in ISLANDS:
+		var loc := _park_point(spec[0],spec[1])
+		_islands.append(Vector3(loc.x,spec[2],loc.z))
 
 func sample(t: float) -> Vector3:
 	var u := fposmod(t, 1.0) * (_points.size() - 1)
@@ -49,7 +55,7 @@ func closest_meters(point: Vector3) -> float:
 	var p := Vector2(point.x,point.z)
 	var key := Vector2i((p/CELL).floor())
 	if _cells.has(key):
-		var meters := _project(p,_cells[key],REACH*REACH)
+		var meters := _project(p,_cells[key],INF)
 		if meters >= 0: return meters
 	return _project(p,range(sample_count),INF)
 
@@ -66,3 +72,60 @@ func _project(p: Vector2, candidates: Array, limit: float) -> float:
 	var segment := _flat[index+1] - _flat[index]
 	var blend := clampf((p-_flat[index]).dot(segment)/segment.length_squared(),0,1)
 	return (index + blend) * length / sample_count
+
+# Pier dimensions in path sample, right offset, metres. Match coast.py.
+const ISLANDS := [[1574,38,12],[1600,25,7],[1600,49,5],
+	[1563,21,2.4],[1618,33,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
+	[1584,12.3,1.65],[1598,12.3,1.65],[1612,12.3,1.65],[1626,12.3,1.65]]
+var _islands := PackedVector3Array()
+var _edge := PackedVector3Array()
+
+func _park_point(i:int, d:float) -> Vector3:
+	return _points[i]+(_points[i+1]-_points[i-1]).cross(Vector3.UP).normalized()*d
+
+func park_prizes() -> PackedVector3Array:
+	return PackedVector3Array([_park_point(1558,34),_park_point(1590,41)])
+
+func right_width(t:float) -> float:
+	var i := fposmod(t,1.0)*sample_count
+	if i <= 1542 or i >= 1640: return half_width(t)
+	return 7.0+55.0*smoothstep(0,1,minf((i-1542)/22,(1640-i)/31))
+
+func wall_normal(point:Vector3,t:float,radius:float) -> Vector3:
+	return (point-constrain(point,t,radius)).normalized()
+
+func constrain(point:Vector3,t:float,radius:float) -> Vector3:
+	var idx := fposmod(t,1.0)*sample_count
+	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
+	var lateral := (point-sample(t)).dot(right)
+	if lateral < 0 or idx < 1541 or idx > 1641:
+		var limit := half_width(t)-radius
+		return point-right*(lateral-clampf(lateral,-limit,limit))
+	# Project onto the real sloping fence instead of snapping to a lateral
+	# offset. Its long taper forces a glancing blow back along the exit.
+	if lateral > right_width(t)-radius*5:
+		var best := INF
+		var closest := point
+		var outward := right
+		var k := floori(idx)-1541
+		for j in range(maxi(0,k-6),mini(_edge.size()-1,k+7)):
+			var a := _edge[j]
+			var b := _edge[j+1]
+			a.y = point.y
+			b.y = point.y
+			var p := Geometry3D.get_closest_point_to_segment(point,a,b)
+			var dist := p.distance_squared_to(point)
+			if dist < best:
+				best = dist
+				closest = p
+				outward = (b-a).cross(Vector3.UP).normalized()
+		if (point-closest).dot(outward)>-radius:
+			point = closest-outward*(radius+0.01)
+	if lateral > 9:
+		for obstacle in _islands:
+			var center := Vector3(obstacle.x,point.y,obstacle.z)
+			if center.distance_squared_to(point) < (radius+obstacle.y)**2:
+				var away := (point-center).normalized()
+				if away == Vector3.ZERO: away = -right
+				point = center+away*(radius+obstacle.y+0.01)
+	return point

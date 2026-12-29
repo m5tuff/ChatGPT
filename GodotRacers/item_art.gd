@@ -1,5 +1,5 @@
 extends RefCounted
-## Each item is one indexed surface. Instances share its geometry and material.
+## One shared indexed surface per rigid part, including the hand hinges.
 const INK := Color("172146")
 const STEEL := Color("465579")
 const PEARL := Color("f6fbff")
@@ -19,7 +19,28 @@ static func rocket() -> Node3D:
 	return _instance("Rocket", _make_rocket)
 
 static func hand() -> Node3D:
-	return _instance("Slapper", _make_hand)
+	var palm := _instance("Slapper", _make_hand)
+	# Two linked rows let all four claws close with only two extra draw calls.
+	var fingers := _instance("Fingers", _make_fingers)
+	fingers.position.z = -0.57
+	palm.add_child(fingers)
+	var tips := _instance("Tips", _make_tips)
+	tips.position.z = -1.43
+	fingers.add_child(tips)
+	var thumb := _instance("Thumb", _make_thumb)
+	thumb.position = Vector3(-2.22,0,1.52)
+	palm.add_child(thumb)
+	return palm
+
+static func flex(palm: Node3D, closure: float):
+	palm.get_node("Fingers").rotation.x = -0.81*closure
+	palm.get_node("Fingers/Tips").rotation.x = -1.15*closure
+	# Oppose the thumb across the palm as the knuckles bend.
+	var fold := Quaternion(Vector3(-1.64,-0.1,-2.18).normalized(), Vector3(1.45,-1.9,1.3).normalized())
+	palm.get_node("Thumb").quaternion = Quaternion.IDENTITY.slerp(fold,closure)
+
+static func piston() -> MeshInstance3D:
+	return _instance("Telescope",_make_piston)
 
 static func _instance(id: String, build: Callable) -> MeshInstance3D:
 	if not _models.has(id):
@@ -174,13 +195,33 @@ static func _make_hand(b: Batch):
 	b.rod(Vector3.BACK*3.17,Vector3.BACK*3.34,1.17,CYAN)
 	for i in 4:
 		var x := (i-1.5)*1.24
-		var length: float = [3.51,3.98,3.74,3.17][i]
-		var crease := length*0.56
-		b.block(Vector3(x,0,-1.23),Vector3(0.88,0.8,2.84),STEEL,0.3)
-		b.block(Vector3(x,0,-(crease+0.69)*0.5),Vector3(1.15,1.24,crease-0.69),PEARL,0.32)
-		b.block(Vector3(x,-0.055,-(length+crease+0.15)*0.5),Vector3(1.14,1.16,length-crease-0.15),GOLD,0.39)
 		b.rod(Vector3(x-0.46,0.15,-0.57),Vector3(x+0.46,0.15,-0.57),0.55,INK)
 		b.rod(Vector3(x-0.22,0.15,-0.57),Vector3(x+0.22,0.15,-0.57),0.57,CYAN)
-	b.block(Vector3(-2.87,0,1.04),Vector3(1.31,1.19,2.42),PEARL,0.42,0.81)
-	b.rod(Vector3(-3.35,0,0.66),Vector3(-3.73,0,-0.13),0.50,STEEL)
-	b.block(Vector3(-3.86,-0.1,-0.66),Vector3(1.27,1.17,1.82),GOLD,0.44,0.24)
+	b.rod(Vector3(-2.22,0,0.98),Vector3(-2.22,0,2.1),0.61,INK)
+
+static func _make_fingers(b: Batch):
+	for i in 4:
+		var x := (i-1.5)*1.24
+		b.block(Vector3(x,0,-0.705),Vector3(1.15,1.24,1.37),PEARL,0.32)
+		b.rod(Vector3(x-0.53,0,-1.43),Vector3(x+0.53,0,-1.43),0.47,STEEL,-1,12)
+
+static func _make_tips(b: Batch):
+	for i in 4:
+		var x := (i-1.5)*1.24
+		var length: float = [1.51,1.98,1.74,1.17][i]
+		b.block(Vector3(x,0,-(length+0.11)*0.5),Vector3(1.14,1.16,length-0.11),GOLD,0.39)
+
+static func _make_thumb(b: Batch):
+	b.block(Vector3(-0.65,0,-0.48),Vector3(1.31,1.19,2.42),PEARL,0.42,0.81)
+	b.rod(Vector3(-1.13,0,-0.86),Vector3(-1.51,0,-1.65),0.50,STEEL)
+	b.block(Vector3(-1.64,-0.1,-2.18),Vector3(1.27,1.17,1.82),GOLD,0.44,0.24)
+
+static func _make_piston(b: Batch):
+	# A stepped hydraulic strut, unit length along Y. Its ends are attached
+	# to the chassis and wrist, so the polished inner shaft follows the palm.
+	b.rod(Vector3.DOWN*0.5,Vector3.DOWN*0.06,0.29,INK)
+	b.rod(Vector3.DOWN*0.45,Vector3.DOWN*0.15,0.31,BLUE)
+	b.rod(Vector3.DOWN*0.15,Vector3.DOWN*0.12,0.32,CYAN)
+	b.rod(Vector3.DOWN*0.06,Vector3.UP*0.50,0.19,PEARL)
+	b.rod(Vector3.UP*0.18,Vector3.UP*0.25,0.25,STEEL)
+	b.rod(Vector3.UP*0.22,Vector3.UP*0.24,0.26,GOLD)

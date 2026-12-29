@@ -16,12 +16,16 @@ Both renderers use ACES tone mapping, ambient occlusion, filtered sun shadows an
 
 Drive through the blue question boxes before the tunnel, on the city approach, on the shopping straight or near the Ferris wheel. The wheel spins for 1.15 seconds. Each racer draws all four prizes in shuffled order before the set refreshes. The last prize cannot immediately repeat. Spend your item before taking another. Boxes return after 2.5 seconds. Time Trial has no items.
 
-- **Beach ball** — Press Space to throw forward. Ground bounces are free. The third rail hit deflates it.
-- **Rockets** — The kart drives itself while you face backward. Aim with the mouse. Tap Space for a straight shot or hold the same rival inside the circle for two seconds and release for a homing shot. The third shot restores manual steering.
-- **Turbo** — Ten seconds of boost start automatically.
-- **Slap** — Press Space for a short dash and a wide robotic slap. The hand lasts five strikes or twenty seconds.
+Press **F** to use an item. Space always hops or drifts during racing.
 
-Use Shift to hop or drift while holding the ball or hand. Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
+- **Beach ball** — Throw forward. The ball bounces off the road, rails and other karts for ten seconds before it deflates. Look for the yellow stars at each impact.
+- **Rockets** — Press F to enter forward-facing aim mode. The kart follows the course automatically. Use A/D to orbit all the way around and W/S to raise or lower the sight. If W was held on entry, release it first. Tap F for a straight shot or hold the same rival inside the circle for two seconds and release for a homing shot. The third shot restores steering.
+- **Turbo** — Press F for ten seconds of boost.
+- **Slap** — The hand reaches for nearby rivals ahead. Press F for a wide strike and an instant half-second dash. Allow 1.5 seconds between strikes. The hand lasts five strikes or twenty seconds.
+
+Sunset Pier opens on the right beside the Ferris wheel. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
+
+Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
 
 The web build prepares all three lap tracks as reusable Web Audio samples during loading. This costs about 222 MiB of browser memory. The web tunnel uses simulated lamp pools on the asphalt and pre-renders its approaches before the tour.
 

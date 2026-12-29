@@ -173,6 +173,9 @@ for i in range(N):
                 strip(mat,i,-b,-a,h if k is None else k,h)
         forest = 231 <= i < 652
         city = 669 <= i < 1750
+        if side==1 and 1542<=i<1640:
+            if i%6 < 3: lane("cream",6.32,6.51,.013)
+            continue
         if forest:
             for a,b,h,k in [(7.0,8.6,0,0),(8.6,10.7,0,-.8)]:
                 corners=[(i,a,h),(i,b,k),(i+1,b,k),(i+1,a,h)][::side]

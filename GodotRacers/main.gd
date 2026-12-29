@@ -382,33 +382,31 @@ func slope_heading() -> Vector3:
 	return (player.heading + Vector3.UP*grade*player.heading.dot(tangent)).normalized()
 
 func chase(delta:float):
-	var dir := slope_heading().rotated(Vector3.UP,PI*player.rear)
-	dir.y *= cos(PI*player.rear)
+	var dir := slope_heading().rotated(Vector3.UP,items.yaw)
+	dir.y *= cos(items.yaw)
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
-	cam.look_at(pos+Vector3.UP*(0.95+player.rear*0.95)+dir*3.3)
+	cam.look_at(pos+Vector3.UP*(0.95+(0.95 if items.aiming else 0.0))+dir*3.3)
 
 func _physics_process(delta):
 	if state != "race": return
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
-	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE))
+	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE),Input.is_key_pressed(KEY_F))
 	# Both transforms advance on the same tick and interpolate together.
 	chase(delta)
 
-func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
+func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=false):
 	var before := elapsed
 	elapsed += dt
 	if absf(elapsed) < 0.00001: elapsed = 0.0
 	if not trial and elapsed >= 0:
-		items.control(dt,slide)
+		items.control(dt,use_item,steer,float(gas)-float(brake))
 		if items.auto_drive():
 			steer = items.steering()
 			gas = true
 			brake = false
-		slide = Input.is_key_pressed(KEY_SHIFT) or (slide and not items.consumed)
-		if items.auto_drive(): slide = false
 	player.drive(self,before,dt,steer,gas,brake,slide)
 	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
 	if not trial:
@@ -443,16 +441,17 @@ func separate_karts():
 			var gap := a.lateral-b.lateral
 			if absf(gap) >= 1.6: continue
 			var push := (1.6-absf(gap))*0.5*(1 if gap >= 0 else -1)
-			var limit_a: float = track.half_width(a.progress_m/track.length)-0.88
-			var limit_b: float = track.half_width(b.progress_m/track.length)-0.88
-			a.lateral = clampf(a.lateral+push,-limit_a,limit_a)
-			b.lateral = clampf(b.lateral-push,-limit_b,limit_b)
+			a.lateral += push
+			b.lateral -= push
 			# Separate positions only. Never feed an impact into steering or throttle.
 			a.car.bonk(-signf(push))
 			b.car.bonk(signf(push))
 			for r in [a,b]:
 				var t: float = r.progress_m/track.length
-				r.car.position = track.sample(t)+forward(t).cross(Vector3.UP).normalized()*r.lateral
+				var right := forward(t).cross(Vector3.UP).normalized()
+				var center: Vector3 = track.sample(t)
+				r.car.position = track.constrain(center+right*r.lateral,t,0.88)
+				r.lateral = (r.car.position-center).dot(right)
 
 func grid(dt: float, _steer: float):
 	rank = 1
@@ -474,7 +473,5 @@ func grid(dt: float, _steer: float):
 			r.car.model.rotation.x = angle
 			var pivot := Vector3.UP*0.85
 			r.car.model.position = pivot-pivot.rotated(Vector3.RIGHT,angle)+Vector3.UP*height*4*arc*(1-arc)
-		else:
-			r.car.model.rotation.y += PI*r.rear
 		r.car.animate(r.speed,r.steer,r.drift,r.boost>0,dt)
 	marks.trace(cars[0]._wheels, track, player.drift and player.spin == 0)

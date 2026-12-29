@@ -214,7 +214,7 @@ func menu(options := false):
 		btn.scale = Vector2.ONE*0.55
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
-	text(screen,"W / S    Drive & brake       A / D    Steer       Space    Hop & drift       Esc    Pause",Vector2(640,656),24,INK)
+	text(screen,"W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,656),24,INK)
 
 class LoadingWheel extends Node2D:
 	const ART := """

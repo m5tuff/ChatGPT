@@ -11,6 +11,9 @@ const WHITE := Color.WHITE
 const COLORS := [WHITE, SKY, PINK, GOLD, MINT]
 const TITLES := ["", "BEACH BALL", "ROCKETS", "TURBO", "SLAP"]
 const HEADING := preload("res://type/Lilita.ttf")
+var aiming := false
+var active_turbo := false
+var cooldown := 0.0
 var _kind := 0
 var _ammo := 0
 var _remaining := 0.0
@@ -84,29 +87,29 @@ func _draw() -> void:
 	draw_arc(center,37,-PI/2,-PI/2+TAU*time_fraction,64,accent,4,true)
 	draw_set_transform(center)
 	var title: String = TITLES[_kind]
-	var action := "SPACE   Throw"
-	var hint := "SHIFT   Hop / drift"
+	var action := "F   Throw"
+	var hint := "Space   Hop / drift"
 	match _kind:
 		1: _ball()
 		2:
 			_rocket()
 			title += "   ×%d" % _ammo
-			action = "SPACE   Tap to fire"
-			hint = "Mouse aim • Hold 2s"
+			action = "F   Fire • Hold to lock" if aiming else "F   Enter aim mode"
+			hint = "WASD   Aim 360°" if aiming else "Space   Hop / drift"
 		3:
 			_lightning()
 			title += "   %.1fs" % _remaining
-			action = "Full power"
+			action = "Full power" if active_turbo else "F   Activate"
 			hint = "SPACE   Hop / drift"
 		4:
 			_hand()
 			title += "   ×%d    %ds" % [_ammo,ceili(_remaining)]
-			action = "SPACE   Strike"
+			action = "F   Strike" if cooldown <= 0 else "Ready in %.1fs" % cooldown
 	draw_set_transform(Vector2.ZERO)
 	draw_string(HEADING, Vector2(132,155), title,HORIZONTAL_ALIGNMENT_LEFT,-1,25,accent)
 	draw_string(ThemeDB.fallback_font,Vector2(132,182),action,HORIZONTAL_ALIGNMENT_LEFT,-1,17,WHITE)
 	draw_string(ThemeDB.fallback_font,Vector2(132,205),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#cfdafe"))
-	if _kind == 2: _crosshair()
+	if _kind == 2 and aiming: _crosshair()
 
 func _crosshair() -> void:
 	var color := MINT if _lock >= 1 else WHITE

@@ -73,6 +73,19 @@ for n,name in enumerate(['sand','stone','reef','sea']):
             a,b=rng.randrange(451),rng.randrange(660,1022)
             draw.line((x+a,b,x+a+rng.randrange(5,60),b),rng.choice(['#61d6d1','#96efe0','#188fac']),2)
 
+# Carve a timber tile and a gateway placard out of the paving atlas.
+regions['stone']=(515,663,248,358)
+regions['plank']=(771,663,250,220)
+for j in range(5):
+    y=660+45*j
+    draw.rectangle((768,y,1023,y+44),'#96503c')
+    draw.rectangle((770,y+1,1022,y+42),['#df916a','#eaa66a','#d98952','#eda976','#e39969'][j])
+    for x in (777,1017): draw.ellipse((x-2,y+18,x+2,y+22),'#724746')
+    for k in range(3):
+        draw.line((800+j*11, y+7+k*11, 1000-j*9, y+9+k*11),'#d68c5c',2)
+regions['PIER']=(771,906,250,56)
+draw.rectangle((768,889,1023,984),'#c83355')
+draw.text((897,934),'SUNSET PIER',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',31),fill='#fff5c3',anchor='mm')
 tmp=tempfile.TemporaryDirectory()
 atlas=Path(tmp.name)/'boardwalk.png'
 sheet.save(atlas)
@@ -220,12 +233,17 @@ def yacht(i,d):
 def pier(i):
     # A cantilevered boardwalk and a sixteen-car observation wheel.
     frame(P[i]+R[i]*38, F[i]*-.8-R[i]*.6)
-    box('wood',0,0,0,34,.76,14)
-    for x in range(-16,17,4):
+    # Circular wheel island, shared footprint with track.gd.
+    beam('ocean',pt(0,-1,0),pt(0,.82,0),12,n=32)
+    beam('white',pt(0,.82,0),pt(0,1.02,0),12,n=32)
+    for j in range(32):
+        a,b=j*tau/32,(j+1)*tau/32
+        face('wood',[pt(0,1.02,0),pt(12*cos(b),1.02,12*sin(b)),pt(12*cos(a),1.02,12*sin(a))])
+    for x in range(-8,9,4):
         for z in (-6,6):
             box('cedar',x,-2,z,.49,5,.49)
             box('white',x,.92,z,.23,1.57,.23)
-    for z in (-6,6): box('white',0,1.61,z,34,.18,.18)
+    for z in (-6,6): box('white',0,1.61,z,17,.18,.18)
     center=pt(0,18,0)
     for s in (-1,1):
         for x in (-8,8):
@@ -249,11 +267,120 @@ def pier(i):
         box('coral',0,18,s*1.94,1.9,1.9,.14)
     save('Pier')
 
+def midway():
+    # Keep the optional midway fence and islands aligned with track.gd.
+    def width(i):
+        t=max(0,min((i-1542)/22,(1640-i)/31,1))
+        return 7+55*t*t*(3-2*t)
+    def mark(i,d,y=0):
+        return P[i]+R[i]*d+up*y
+    def rim(i,y=0):
+        return mark(i,width(i),y)
+    for i in range(1542,1640):
+        # Planked deck over the water, with a turquoise inlay along the road.
+        for j in range(12):
+            def deck(k,d):
+                return mark(k,7+(width(k)-7)*d/12)
+            face('plank',[deck(i,j),deck(i,j+1),deck(i+1,j+1),deck(i+1,j)])
+        a,b=rim(i),rim(i+1)
+        face('cedar',[a,b,b-6*up,a-6*up])
+        beam('ocean',a+.31*up,b+.31*up,.32,n=4)
+        beam('cream',a+up,b+up,.12,n=5)
+        if i%2==0:
+            beam('coral',a-up,a+1.15*up,.21)
+            beam('cream',a+1.12*up,a+1.26*up,.23,.09)
+        if width(i)>8.5 and width(i+1)>8.5:
+            for d,c,w in [(7,'ocean',.46),(7.46,'lemon',.13)]:
+                face(c,[mark(k,s,.012) for k,s in [(i,d),(i,d+w),(i+1,d+w),(i+1,d)]])
+    save('Midway promenade')
+    def drum(x,y,z,r,h,c,n=20):
+        base=pt(x,y,z)
+        top=base+h*up
+        beam(c,base,top,r,n=n)
+        for k in range(n):
+            a,b=k*tau/n,(k+1)*tau/n
+            face(c,[top,top+r*(cos(b)*X+sin(b)*Z),top+r*(cos(a)*X+sin(a)*Z)])
+    def roof(h,r,c):
+        for j in range(16):
+            p,q=[pt(cos(a)*r,h,sin(a)*r) for a in (j*tau/16,(j+1)*tau/16)]
+            color='white' if j%2 else c
+            face(color,[pt(0,h+r*.6,0),q,p])
+            face(color,[p,q,(p+q)*.5-up*.56])
+            beam('lemon',p-up*.46,p-up*.29,.10)
+    def pennants(a,b):
+        for j in range(16):
+            p,q=[a+(b-a)*t-up*sin(pi*t) for t in (j/16,(j+1)/16)]
+            beam('slate',p,q,.032,n=4)
+            m=(p+q)*.5
+            for flip in [True,False]:
+                face(paints[j%7],[m*.2+p*.8,m*.2+q*.8,m-up*.82],flip)
+    for i in [1556,1570,1584,1598,1612,1626]:
+        frame(mark(i,12.3),-R[i])
+        drum(0,-.2,0,1.65,.62,'cream',12)
+        drum(0,.42,0,1.50,.22,'fern',12)
+        if i<1626:
+            pennants(pt(0,5,0),mark(i+14,12.3,5))
+    # Broad arched marquee. Both spans rest on palm planters, leaving
+    # multiple clear openings along the entire road.
+    for i in [1563,1605]:
+        frame(mark(i,12.3),-R[i])
+        box('blue',0,5.55,0,11.4,2.38,.42)
+        box('lemon',0,5.55,.24,11.16,2.15,.1)
+        panel('PIER',0,5.55,.30,10.72,1.92)
+        for end in [-1,1]:
+            for j in range(13):
+                drum(j*.87-5.22,5.5+end*1.14,.28,.086,.18,'cream',6)
+    save('Midway arrivals')
+    # Candy-striped kiosks and bunches of helium balloons.
+    for i,d,r,label,paint in [(1563,21,2.4,'GELATO','coral'),(1618,33,3.2,'SPLASH','mint'),(1600,49,5,'ARCADE','plum')]:
+        frame(mark(i,d),-F[i])
+        drum(0,-.19,0,r,.5,'cream')
+        drum(0,.2,0,r*.91,1.12,paint)
+        drum(0,1.28,0,r*.98,.13,'lemon')
+        drum(0,1.42,0,r*.48,2.15,'ink')
+        for side in (-1,1):
+            box('white',0,2.29,r*.49*side,r,.53,.13)
+            for x in (-1,1):
+                box('cream',r*.62*x,2.17,r*.62*side,.14,2.16,.14)
+        roof(3.64,r,paint)
+        panel(label,0,3.18,r+.01,r*1.4,r*.34)
+        for j in range(5):
+            p=pt(cos(j*1.24)*1.24,5.32+r+sin(j*3.1)*.86,sin(j*1.24)*1.24)
+            beam('white',pt(0,3.8,0),p,.015,n=3)
+            for h,k,a,b in [(-.93,-.33,.06,.64),(-.33,.27,.64,.71),(.27,.71,.71,.48),(.71,.89,.48,.06)]:
+                beam(paints[j],p+h*up,p+k*up,a,b,8)
+    save('Midway booths')
+    # Carousel, with suspended enamel race cars.
+    frame(mark(1600,25),-R[1600])
+    drum(0,-.3,0,7,.82,'coral',32)
+    drum(0,.52,0,6.95,.16,'lemon',32)
+    drum(0,.68,0,6.9,.18,'wood',32)
+    drum(0,.86,0,1.7,4.87,'ocean')
+    for j in range(12):
+        a=j*tau/12
+        h=1.69+.38*cos(j*pi)
+        pos=pt(5.1*cos(a),0,5.1*sin(a))
+        beam('lemon',pos,pos+up*6.28,.071)
+        frame(pos,F[1600]*cos(a)+R[1600]*sin(a))
+        box(paints[j%7],0,h,0,2.04,.59,1.06)
+        box('cream',-.27,h+.36,0,1.14,.23,1.08)
+        box('sky',-.25,h+.6,0,.94,.33,.94)
+        for s in (-1,1):
+            for x in (-.68,.68):
+                beam('ink',pt(x,h-.17,s*.46),pt(x,h-.17,s*.62),.33,n=10)
+                beam('white',pt(x,h-.17,s*.62),pt(x,h-.17,s*.64),.16,n=8)
+        frame(mark(1600,25),-R[1600])
+    roof(6.7,7.3,'coral')
+    drum(0,10.76,0,.16,2.5,'lemon')
+    box('coral',1.23,12.5,0,2.4,1.43,.1)
+    save('Sunset carousel')
+
 assert len(P)==1800
 for start in range(960,1750,60):
     end=min(start+60,1750)
     for s in (-1,1):
         for i in range(start,end):
+            if s==1 and 1542<=i<1640: continue
             ground(i,s)
             # Facades follow the local tangent. Scale to fit on inside bends.
             if i%20==10 and not (s==1 and i>=1350):
@@ -269,6 +396,7 @@ for start in range(960,1750,60):
     save('Sunset '+str(start))
     for i in range(start,end):
         for s in [-1,1]:
+            if s==1 and 1542<=i<1640: continue
             if i%18==6:
                 frame(P[i]+R[i]*s*10.6,-R[i]*s)
                 box('slate',0,2.7,0,.16,5.5,.16)
@@ -277,7 +405,7 @@ for start in range(960,1750,60):
                 box('lemon',0,1.05,0,.2,.29,.2)
                 box(paints[(i//18)%7],.78,3.43,0,1.28,1.83,.07)
                 box('white',.78,2.8,0,1.31,.16,.08)
-        if i>=1350:
+        if i>=1350 and not 1538<=i<=1644:
             if i%43==9:
                 frame(P[i]+R[i]*20,-R[i])
                 station()
@@ -287,6 +415,7 @@ for start in range(960,1750,60):
 for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(61,95))
 save('Regatta Sunset')
 pier(1574)
+midway()
 (root/'road/coast_boxes.json').write_text(json.dumps(boxes))
 print(len(boxes),'buildings',sum(len(o.data.polygons) for o in bpy.context.scene.objects),'polygons')
 bpy.ops.export_scene.gltf(filepath=str(root/'coast.glb'),export_format='GLB',export_yup=True)

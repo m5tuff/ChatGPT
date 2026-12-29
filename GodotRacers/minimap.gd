@@ -34,7 +34,8 @@ func _build_ribbon(track) -> void:
 	for i in SAMPLES:
 		var normal := (route[i+1]-route[posmod(i-1,SAMPLES)]).normalized().orthogonal()
 		var w: float = track.half_width(float(i)/SAMPLES)*3.0/7.0
-		for offset in [-w-3,-w-2,-w-0.5,-w+0.5,w-0.5,w+0.5,w+2,w+3]:
+		var outer: float = track.right_width(float(i)/SAMPLES)*3.0/7.0
+		for offset in [-outer-3,-outer-2,-outer-0.5,-outer+0.5,w-0.5,w+0.5,w+2,w+3]:
 			points.append(route[i]+normal*offset)
 		colors.append_array(palette)
 		for j in 7:
@@ -57,7 +58,13 @@ func update_positions(game) -> void:
 	icons.clear()
 	draw_order.clear()
 	for i in range(1 if game.trial else 4):
-		icons.append(point_at(game.racers[i].progress_m/game.track.length))
+		var t: float = game.racers[i].progress_m/game.track.length
+		var point := point_at(t)
+		# Preserve lane separation in the open plaza only.
+		if game.racers[i].lateral > game.track.half_width(t):
+			var normal := (point_at(t+0.002)-point_at(t-0.002)).normalized().orthogonal()
+			point -= normal*(game.racers[i].lateral-game.track.half_width(t))*3.0/7.0
+		icons.append(point)
 		if i != 0: draw_order.append(i)
 	draw_order.sort_custom(func(a,b): return game.racers[a].progress_m < game.racers[b].progress_m)
 	draw_order.append(0)
