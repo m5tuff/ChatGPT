@@ -109,7 +109,7 @@ func run():
 	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
 	for shot in 5:
 		if shot == 0:
-			assert(game.sun.rotation_degrees.is_equal_approx(Vector3(-33, 18, 0)))
+			assert(game.sun.rotation_degrees.is_equal_approx(Vector3(-33, 10, 0)))
 		else:
 			assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)

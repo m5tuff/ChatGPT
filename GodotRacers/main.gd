@@ -298,7 +298,7 @@ func warm_effects():
 	batch.queue_free()
 
 const RACE_SUN := Vector3(-33, 54, 0)
-const LIGHTHOUSE_SUN := Vector3(-33, 18, 0)
+const LIGHTHOUSE_SUN := Vector3(-33, 10, 0)
 
 func show_tour_shot():
 	sun.rotation_degrees = LIGHTHOUSE_SUN if tour.time < tour.SECONDS else RACE_SUN
