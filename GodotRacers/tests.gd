@@ -28,7 +28,7 @@ func run():
 	game.persist_records = false
 	assert(game.state == "menu")
 	assert(absf(game.track.length - 2016.0) < 1)
-	assert(game.track.pads.size() == 5)
+	assert(game.track.pads.is_empty())
 	assert(game.track.half_width(258.0/1800) == 10.0)
 	for i in range(1800):
 		var w: float = game.track.widths[i]
@@ -212,14 +212,16 @@ func run():
 	assert(game.player.charge>0.4)
 	game.step(1.0/60,0,true,false,false)
 	assert(game.player.boost>0 and not game.player.drift)
-	for pad in game.track.pads:
+	# Verify the former pad locations behave like ordinary asphalt.
+	for index in [156,516,912,1176,1488]:
+		var pad: float = float(index)/game.track.sample_count
 		game.player.speed = 22
 		game.player.boost = 0
 		game.player.progress_m = game.track.length*pad-0.1
 		game.place(game.cars[0],game.player.progress_m,0,0)
 		game.player.heading = game.forward(pad).slide(Vector3.UP).normalized()
 		game.step(1.0/60,0,true,false,false)
-		assert(game.player.boost>1)
+		assert(game.player.boost == 0)
 	for trial in [true,false]:
 		game.start(trial)
 		assert(game.cars[1].visible != trial)

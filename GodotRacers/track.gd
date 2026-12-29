@@ -1,6 +1,5 @@
 extends Node3D
 ## Arc-length samples shared with the Blender road and scenery generators.
-const PAD_INDICES := [156,516,912,1176,1488]
 var pads := PackedFloat32Array()
 var widths := PackedFloat32Array()
 var crossings: Array = []
@@ -21,7 +20,7 @@ func _ready() -> void:
 	crossings = JSON.parse_string(FileAccess.get_file_as_string("res://road/crossings.json"))
 	widths = PackedFloat32Array(JSON.parse_string(FileAccess.get_file_as_string("res://road/widths.json")))
 	assert(widths.size() == sample_count)
-	for index in PAD_INDICES:
+	for index in JSON.parse_string(FileAccess.get_file_as_string("res://road/pads.json")):
 		pads.append(float(index)/sample_count)
 	for v in data:
 		_points.append(Vector3(v[0], v[1], v[2]))

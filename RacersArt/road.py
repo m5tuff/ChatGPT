@@ -241,7 +241,7 @@ for side,starts in [(-1,[248,299,381,420,548,617]),(1,[270,337,403,531,580,632])
                     box('Cedar',(prev+end)/2,(end-prev)/np.linalg.norm(end-prev),np.linalg.norm(end-prev)+.05,.2,.16)
 
 # Each pad follows the actual gradient and curvature.
-for pad in (156,516,912,1176,1488):
+for pad in json.loads((OUT/'pads.json').read_text()):
     for i in range(pad-3,pad+3):
         strip('mint',i,-6.8,6.8,.034)
         strip('blue',i,-6.53,6.53,.042)
