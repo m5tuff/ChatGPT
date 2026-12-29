@@ -81,6 +81,10 @@ func run():
 	var minimap = game.ui.minimap
 	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
 	assert(minimap.point_at(-0.25).is_equal_approx(minimap.point_at(0.75)))
+	var road_vertices: PackedVector2Array = minimap.ribbon.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in minimap.SAMPLES:
+		var width := road_vertices[i*8+3].distance_to(road_vertices[i*8+4])+1
+		assert(absf(width-game.track.half_width(float(i)/minimap.SAMPLES)*6/7)<0.001)
 	assert(minimap.draw_order == [3,2,1,0])
 	assert(minimap.icons[0].distance_to(minimap.icons[1]) < 1)
 	var escape := InputEventAction.new()
@@ -117,6 +121,7 @@ func run():
 	print("Tour, score and rival launch checks passed")
 	check_driver(game)
 	check_moves(game)
+	check_items(game)
 	check_impacts_and_rewards(game)
 	for i in 1000:
 		var fraction := i / 1000.0
@@ -287,3 +292,104 @@ func check_impacts_and_rewards(game):
 		r.update_slide(game,dt,false)
 		assert(r.boost == {41:0,42:0.9,85:0.9,86:1.3,129:1.3,130:1.7}[ticks])
 	print("Contact and drift rewards passed")
+
+func check_items(game):
+	var dt := 1.0/60
+	game.start(false)
+	var kit = game.items
+	assert(kit.rows.size() == 4)
+	var slot = kit.slots[0]
+	var last := 0
+	for cycle in 50:
+		var seen := {}
+		for j in 4:
+			var kind: int = slot.draw_item()
+			assert(kind != last and not seen.has(kind))
+			seen[kind] = true
+			last = kind
+	for index in kit.ROWS:
+		game.start(false)
+		game.player.progress_m = index*game.track.length/game.track.sample_count
+		game.player.lateral = 0
+		game.place(game.cars[0],game.player.progress_m,0,0)
+		kit.tick(dt)
+		var winner: int = slot.pending
+		assert(winner > 0 and slot.kind == 0 and kit.hud._kind == 5)
+		assert(kit.cooldowns.size() == 1)
+		for j in 68: kit.tick(dt)
+		assert(slot.pending == 0 and slot.kind == winner)
+	game.start(false)
+	kit.grant(0,kit.TURBO)
+	game.elapsed = 1
+	for j in 599:
+		game.player.drive(game,1,dt,0,true,false,false)
+		kit.tick(dt)
+	assert(game.player.boost > 0 and slot.kind == kit.TURBO)
+	kit.tick(dt)
+	assert(slot.kind == kit.EMPTY)
+	game.start(false)
+	var r = game.player
+	r.speed = 26
+	kit.hit(0)
+	assert(r.speed == 13)
+	for j in 120:
+		r.drive(game,1,dt,1,true,false,true)
+		game.grid(dt,0)
+		if j in [59,95,119]:
+			assert(absf(r.car.model.position.y)<0.001 and r.speed < 0.001)
+		if j < 119: assert(r.damage > 0)
+	assert(r.damage == 0 and r.heading.dot(game.forward(r.progress_m/game.track.length))>0.99)
+	game.start(false)
+	kit.grant(0,kit.HAND)
+	for i in [1,2]:
+		game.cars[i].position = game.cars[0].to_global(Vector3(i,0,-6))
+	for j in 5:
+		kit.fire(0,-1)
+		for tick in 40: kit.tick(dt)
+	assert(game.racers[1].damage > 0 and game.racers[2].damage > 0)
+	assert(slot.kind == 0 and not slot.hand.visible)
+	game.start(false)
+	kit.grant(0,kit.HAND)
+	for j in 1201: kit.tick(dt)
+	assert(slot.kind == 0 and not slot.hand.visible)
+	game.start(false)
+	kit.grant(0,kit.BALL)
+	kit.fire(0,-1)
+	var shot = kit.shots[0]
+	shot.velocity = game.player.heading.cross(Vector3.UP)*40
+	for j in 120:
+		if kit.advance(shot,dt): break
+	assert(shot.strikes == 3 and shot.deflate <= 0)
+	game.start(false)
+	kit.grant(0,kit.BALL)
+	game.cars[1].position = game.cars[0].position+game.player.heading*6
+	kit.control(dt,true)
+	for j in 10: kit.tick(dt)
+	assert(game.racers[1].damage > 0 and kit.shots.is_empty())
+	game.start(false)
+	kit.grant(0,kit.ROCKET)
+	for j in 36: kit.tick(dt)
+	assert(game.player.rear == 1 and kit.auto_drive())
+	game.chase(1)
+	for i in [1,2,3]:
+		game.cars[i].position = game.cars[0].position-game.player.heading*(i*16)
+	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
+	for j in 100: kit.control(dt,true)
+	kit.aim = Vector2.ZERO
+	kit.control(dt,true)
+	assert(kit.lock_time == 0)
+	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
+	for j in 120: kit.control(dt,true)
+	kit.control(dt,false)
+	assert(kit.shots[0].target == 1)
+	for j in 20: kit.tick(dt)
+	assert(game.racers[1].damage > 0)
+	for j in 2:
+		kit.control(dt,true)
+		kit.control(dt,false)
+		assert(kit.shots[-1].target == -1)
+	for j in 36: kit.tick(dt)
+	assert(not kit.auto_drive() and slot.ammo == 0)
+	game.start(true)
+	assert(not kit.rows[0].visible and kit.shots.is_empty())
+	print("Pickup rotation, shuffle, weapons, damage and recovery passed")

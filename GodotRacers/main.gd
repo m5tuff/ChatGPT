@@ -8,6 +8,7 @@ var racers: Array[Racer] = []
 var player: Racer
 const Rival = preload("res://rival.gd")
 var pilots := []
+var items := preload("res://items.gd").new()
 var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
 var ui = preload("res://ui.gd").new()
@@ -118,7 +119,7 @@ func _ready():
 	add_child(fill)
 	add_child(track)
 	# Pool light under alternating pairs of recessed ceiling fixtures.
-	for i in range(447,505,14):
+	for i in range(447,505,14) if not OS.has_feature("web") else []:
 		var lamp := OmniLight3D.new()
 		lamp.position = track.sample(float(i) / track.sample_count) + Vector3.UP * 6.5
 		lamp.light_color = Color("ffbf70")
@@ -144,6 +145,7 @@ func _ready():
 	asphalt.set_shader_parameter("grain", preload("res://road/circuit_TarmacNormal.png"))
 	asphalt.set_shader_parameter("indirect", preload("res://road/indirect.png"))
 	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
+	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name == "Tarmac":
@@ -174,6 +176,8 @@ func _ready():
 	for hz in [1050, 1300]:
 		tones[hz] = make_tone(hz)
 	add_child(ui)
+	add_child(items)
+	items.setup(self)
 	add_child(tour)
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
@@ -211,6 +215,7 @@ func warm_effects():
 	# loading screen, with the same vertex layouts and instancing as during play.
 	var batch := Node3D.new()
 	cam.add_child(batch)
+	items.prewarm(batch)
 	batch.position = Vector3(-0.49, 0, -1)
 	batch.scale = Vector3.ONE * 0.035
 	for effect in [cars[0]._jets, cars[0]._sparks]:
@@ -251,7 +256,13 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 	cam.fov = 62
 	chase(1.0)
 	if DisplayServer.get_name() != "headless":
+		if ui.sound: await score.prepare()
 		await warm_effects()
+		if OS.has_feature("web"):
+			for sample in [407,442,480,506]:
+				cam.position = track.sample(float(sample)/track.sample_count)+Vector3.UP*3.25
+				cam.look_at(track.sample(float(sample+17)/track.sample_count)+Vector3.UP)
+				await RenderingServer.frame_post_draw
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
 	leaves.hide()
@@ -319,6 +330,7 @@ func start(is_trial:bool, touring := false):
 		cars[i].reset_bonk()
 		racers.append(Racer.new(self,i,[0.0,-0.5,-4.5,-5.0][i],[0.0 if trial else -1.65,2.4,-3.0,0.1][i]))
 	player = racers[0]
+	items.reset(is_trial)
 	for i in 3: cars[i+1].visible = not trial
 	grid(0,0)
 	for car in cars: car.reset_physics_interpolation()
@@ -370,12 +382,13 @@ func slope_heading() -> Vector3:
 	return (player.heading + Vector3.UP*grade*player.heading.dot(tangent)).normalized()
 
 func chase(delta:float):
-	var dir := slope_heading()
+	var dir := slope_heading().rotated(Vector3.UP,PI*player.rear)
+	dir.y *= cos(PI*player.rear)
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
-	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
+	cam.look_at(pos+Vector3.UP*(0.95+player.rear*0.95)+dir*3.3)
 
 func _physics_process(delta):
 	if state != "race": return
@@ -388,11 +401,20 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool):
 	var before := elapsed
 	elapsed += dt
 	if absf(elapsed) < 0.00001: elapsed = 0.0
+	if not trial and elapsed >= 0:
+		items.control(dt,slide)
+		if items.auto_drive():
+			steer = items.steering()
+			gas = true
+			brake = false
+		slide = Input.is_key_pressed(KEY_SHIFT) or (slide and not items.consumed)
+		if items.auto_drive(): slide = false
 	player.drive(self,before,dt,steer,gas,brake,slide)
 	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
 	if not trial:
 		for i in 3: pilots[i].drive(self,i,before,dt)
 		separate_karts()
+		if elapsed >= 0: items.tick(dt)
 	grid(dt,steer)
 	var lap := clampi(1+floori(player.progress_m/track.length),1,3)
 	if ui.sound and elapsed >= 0 and lap > score.lap: score.advance(lap)
@@ -417,6 +439,7 @@ func separate_karts():
 			var a := racers[i]
 			var b := racers[j]
 			if absf(wrapf(a.progress_m-b.progress_m,-track.length*0.5,track.length*0.5)) >= 2.45: continue
+			if a.damage > 0 or b.damage > 0: continue
 			var gap := a.lateral-b.lateral
 			if absf(gap) >= 1.6: continue
 			var push := (1.6-absf(gap))*0.5*(1 if gap >= 0 else -1)
@@ -442,5 +465,16 @@ func grid(dt: float, _steer: float):
 		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
 		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/Racer.SPIN_TIME)
+		if r.damage > 0:
+			# Spin about the kart center while the chase camera follows the chassis.
+			var time := 2.0-r.damage
+			var arc := time/1.0 if time < 1 else ((time-1)/0.6 if time < 1.6 else (time-1.6)/0.4)
+			var height := 2.65 if time < 1 else (1.0 if time < 1.6 else 0.42)
+			var angle := -TAU*smoothstep(0,1,time)
+			r.car.model.rotation.x = angle
+			var pivot := Vector3.UP*0.85
+			r.car.model.position = pivot-pivot.rotated(Vector3.RIGHT,angle)+Vector3.UP*height*4*arc*(1-arc)
+		else:
+			r.car.model.rotation.y += PI*r.rear
 		r.car.animate(r.speed,r.steer,r.drift,r.boost>0,dt)
 	marks.trace(cars[0]._wheels, track, player.drift and player.spin == 0)

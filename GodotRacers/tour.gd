@@ -8,13 +8,14 @@ var time := 0.0
 
 func _ready():
 	cue.stream = preload("res://soundtrack/tour.ogg")
-	cue.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	cue.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if OS.has_feature("web") else AudioServer.PLAYBACK_TYPE_STREAM
 	cue.volume_db = -7.5
 	add_child(cue)
 	for sample in [preload("res://shore.ogg"), preload("res://grove.ogg"), preload("res://avenue.ogg")]:
 		var bed := AudioStreamPlayer.new()
 		sample.loop = true
 		bed.stream = sample
+		bed.playback_type = cue.playback_type
 		bed.volume_db = -80
 		add_child(bed)
 		beds.append(bed)

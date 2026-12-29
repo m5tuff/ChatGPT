@@ -4,6 +4,7 @@ const HEADS := preload("res://mini_heads.svg")
 const INK := Color("#121942db")
 const RADIUS := 113.0
 const SAMPLES := 256
+var ribbon := ArrayMesh.new()
 var route := PackedVector2Array()
 var draw_order: Array[int] = []
 var icons := PackedVector2Array()
@@ -20,6 +21,32 @@ func setup(track) -> void:
 	for i in SAMPLES:
 		route[i] = (route[i]-bounds.get_center())*2*RADIUS/bounds.size[bounds.size.max_axis_index()]
 	route.append(route[0])
+	_build_ribbon(track)
+
+func _build_ribbon(track) -> void:
+	# Cache the loop once. Preserve the 14:20 road ratio at HUD scale and
+	# feather both edges by one pixel, including across the lap seam.
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var clear := Color(INK,0)
+	var palette := PackedColorArray([clear,INK,INK,Color.WHITE,Color.WHITE,INK,INK,clear])
+	for i in SAMPLES:
+		var normal := (route[i+1]-route[posmod(i-1,SAMPLES)]).normalized().orthogonal()
+		var w: float = track.half_width(float(i)/SAMPLES)*3.0/7.0
+		for offset in [-w-3,-w-2,-w-0.5,-w+0.5,w-0.5,w+0.5,w+2,w+3]:
+			points.append(route[i]+normal*offset)
+		colors.append_array(palette)
+		for j in 7:
+			var a := i*8+j
+			var b := ((i+1)%SAMPLES)*8+j
+			indices.append_array(PackedInt32Array([a,b,a+1,b,b+1,a+1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	ribbon.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 
 func point_at(t: float) -> Vector2:
 	var sample := fposmod(t,1.0)*SAMPLES
@@ -38,8 +65,7 @@ func update_positions(game) -> void:
 
 func _draw() -> void:
 	if route.is_empty(): return
-	draw_polyline(route,INK,11,true)
-	draw_polyline(route,Color.WHITE,6,true)
+	draw_mesh(ribbon,null)
 	for i in draw_order:
 		var at := icons[i]
 		var r := 19.0 if i==0 else 15.0

@@ -8,6 +8,9 @@ var blockers: Array[Transform3D] = []
 var targets: Array[MeshInstance3D] = []
 var bounds: Array[AABB] = []
 var last_eye := Vector3.INF
+var hidden_targets := PackedByteArray()
+var cull_batch := 0
+const BATCHES := 5
 
 var web := OS.has_feature("web")
 
@@ -54,6 +57,7 @@ func configure(track: Node3D):
 			if not mesh.ignore_occlusion_culling and box.get_longest_axis_size() < 150:
 				bounds.append(box)
 				targets.append(mesh)
+		hidden_targets.resize(targets.size())
 
 func set_flythrough(enabled: bool):
 	for tree in distant:
@@ -139,12 +143,19 @@ func cull(eye: Vector3):
 		elif dist < second_dist:
 			second = i
 			second_dist = dist
+	# Recheck anything hidden on every move, especially at the tunnel exits.
+	# Stagger new hides so a portal transition cannot trigger a scene-wide
+	# set of shadow mode changes on a single frame.
+	cull_batch = (cull_batch+1)%BATCHES
 	for i in targets.size():
+		if not hidden_targets[i] and (best < 0 or i%BATCHES != cull_batch): continue
 		var hidden := best >= 0 and blocked(bounds[i],blockers[best],eye)
 		if not hidden and second >= 0: hidden = blocked(bounds[i],blockers[second],eye)
+		if hidden_targets[i] == int(hidden): continue
+		hidden_targets[i] = int(hidden)
 		# Occlusion from the camera does not mean occlusion from the sun.
 		var mesh := targets[i]
 		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			if mesh.visible == hidden: mesh.visible = not hidden
-		elif hidden != (mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY):
+			mesh.visible = not hidden
+		else:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if hidden else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

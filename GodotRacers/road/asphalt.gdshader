@@ -5,6 +5,7 @@ uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D grain : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D indirect : filter_linear, repeat_disable;
 uniform bool baked_bounce;
+uniform bool baked_lamps;
 
 void fragment() {
     // The exported strip wraps its albedo 150 times per lap. The light atlas
@@ -21,7 +22,16 @@ void fragment() {
     SPECULAR = 0.35;
     AO = mix(0.28,1.0,lighting.r);
     AO_LIGHT_AFFECT = 0.12;
+    EMISSION = vec3(0.0);
+    // Web uses the same five pools along the strip as the desktop omnis.
+    // Avoid a light loop over every mesh whose bounds touch the tunnel.
+    if (baked_lamps) {
+        float along = sample_uv.y * 1800.0;
+        float lamp = clamp(round((along - 447.0) / 14.0), 0.0, 4.0);
+        vec2 delta = vec2((UV.x - 0.5) * 14.0, (along - 447.0 - lamp * 14.0) * 1.12);
+        EMISSION += base * vec3(0.48,0.31,0.15) * (1.0 - smoothstep(0.0,92.0,dot(delta,delta)));
+    }
     if (baked_bounce) {
-        EMISSION = base*vec3(lighting.g,lighting.b,lighting.b*0.61)*1.6;
+        EMISSION += base*vec3(lighting.g,lighting.b,lighting.b*0.61)*1.6;
     }
 }

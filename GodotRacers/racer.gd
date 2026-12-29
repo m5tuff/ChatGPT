@@ -19,6 +19,23 @@ var drift_side := 0.0
 var slip := 0.0
 var drift := false
 
+var damage := 0.0
+var impact_speed := 0.0
+var rear := 0.0
+
+func hit():
+	if damage > 0: return
+	damage = 2.0
+	speed *= 0.5
+	impact_speed = speed
+	boost = 0
+	charge = 0
+	drift = false
+	slip = 0
+	air = 0
+	steer = 0
+	car.reset_bonk()
+
 var wall_cooldown := 0.0
 var steer := 0.0
 var car: Node3D
@@ -82,6 +99,17 @@ func update_slide(game, dt: float, held: bool):
 
 func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, slide: bool):
 	var track = game.track
+	if damage > 0:
+		speed = impact_speed * maxf(0,damage-1.0)
+		if speed != 0: move(game,dt,progress_m/track.length)
+		damage = maxf(0,damage-dt)
+		speed = impact_speed * maxf(0,damage-1.0)
+		space_down = slide
+		if damage < 0.00001:
+			damage = 0
+			heading = game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
+			car.land_glitter()
+		return
 	steer = turn
 	update_launch(game, before, gas)
 	if game.elapsed >= 0:
@@ -108,27 +136,32 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 			# Countersteering opens the arc without switching drift sides.
 			steering = drift_side * 0.18
 		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
-		var next: Vector3 = car.position + heading * speed * dt
-		var length_m:float = track.length
-		var offset:float = track.closest_meters(next)
-		# Unwrap the start line in both directions so reversing cannot add laps.
-		progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
-		var fraction := offset / length_m
-		var right: Vector3 = game.forward(fraction).cross(Vector3.UP).normalized()
-		next.y = track.sample(fraction).y
-		lateral = (next - track.sample(fraction)).dot(right)
-		car.position = next
-		var limit: float = track.half_width(fraction)-0.85
-		if absf(lateral)>limit:
-			var side := signf(lateral)
-			lateral = side*(limit-0.01)
-			car.position = track.sample(fraction) + right*lateral
-			glance(right,side,dt)
-		for pad in track.pads:
-			var center:float = (floor(t)+pad)*track.length
-			if t*track.length < center and progress_m>=center:
-				boost = 1.4
-				if human: game.beep(1050)
+		move(game,dt,t)
+
+func move(game,dt:float,t:float):
+	var track = game.track
+	var next: Vector3 = car.position + heading * speed * dt
+	var length_m:float = track.length
+	var offset:float = track.closest_meters(next)
+	# Unwrap the start line in both directions so reversing cannot add laps.
+	progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
+	var fraction := offset / length_m
+	var right: Vector3 = game.forward(fraction).cross(Vector3.UP).normalized()
+	next.y = track.sample(fraction).y
+	lateral = (next - track.sample(fraction)).dot(right)
+	car.position = next
+	var limit: float = track.half_width(fraction)-0.85
+	if absf(lateral)>limit:
+		var side := signf(lateral)
+		lateral = side*(limit-0.01)
+		car.position = track.sample(fraction) + right*lateral
+		if damage <= 0: glance(right,side,dt)
+	if damage > 0: return
+	for pad in track.pads:
+		var center:float = (floor(t)+pad)*track.length
+		if t*track.length < center and progress_m>=center:
+			boost = maxf(boost,1.4)
+			if human: game.beep(1050)
 
 func glance(right: Vector3, side: float, dt: float):
 	# A wall only corrects outward motion. Stop steering as soon as the

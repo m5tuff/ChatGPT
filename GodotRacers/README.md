@@ -8,9 +8,22 @@ Race three rivals or set a solo three-lap record. Use W/S or up/down for throttl
 
 Drive the blue Godot kart against a bird, fox and turtle. The 2.016 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel city skybridge and Sunset Drive beachfront. The paved road widens from 14 m to 20 m through the countryside. Best times use a separate record key for the new route. Options controls sound and camera shake. Lobby Lagoon continues through loading while the game renders the grid, driver and both ends of all four camera pans. Race Carts Ready plays for the 15-second tour. Start Race plays at its original speed during the two-second orbit, followed by a two-second hold before the countdown. Chromatic Crescendo starts at GO and crossfades over half a second on each lap change. Space skips the tour or orbit.
 
-The white minimap follows the circuit with a gold rim around your driver. Overlapping heads stay on course, with your kart above the leading rival. Time Trial shows only your kart.
+The white minimap follows the road width and circuit with a gold rim around your driver. Overlapping heads stay on course, with your kart above the leading rival. Time Trial shows only your kart.
 
 Both renderers use ACES tone mapping, ambient occlusion, filtered sun shadows and backlit foliage. Desktop Forward+ adds HDR rendering, SDFGI, screen-space indirect lighting and reflections, and thin volumetric fog. The WebGL build uses a cool ambient fill and approximates bounced light on asphalt with a texture baked from the track scenery. Display output is tone-mapped SDR. Regenerate the road lighting after changing the route or scenery, before reimporting in Godot.
+
+## Race items
+
+Drive through the blue question boxes before the tunnel, on the city approach, on the shopping straight or near the Ferris wheel. The wheel spins for 1.15 seconds. Each racer draws all four prizes in shuffled order before the set refreshes. The last prize cannot immediately repeat. Spend your item before taking another. Boxes return after 2.5 seconds. Time Trial has no items.
+
+- **Beach ball** — Press Space to throw forward. Ground bounces are free. The third rail hit deflates it.
+- **Rockets** — The kart drives itself while you face backward. Aim with the mouse. Tap Space for a straight shot or hold the same rival inside the circle for two seconds and release for a homing shot. The third shot restores manual steering.
+- **Turbo** — Ten seconds of boost start automatically.
+- **Slap** — Press Space for a short dash and a wide robotic slap. The hand lasts five strikes or twenty seconds.
+
+Use Shift to hop or drift while holding the ball or hand. Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
+
+The web build prepares all three lap tracks as reusable Web Audio samples during loading. This costs about 222 MiB of browser memory. The web tunnel uses simulated lamp pools on the asphalt and pre-renders its approaches before the tour.
 
 ## Rebuild art
 

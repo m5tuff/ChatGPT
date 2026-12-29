@@ -15,14 +15,23 @@ var fade_left := 0.0
 func _ready():
 	for song in SONGS:
 		var deck := AudioStreamPlayer.new()
-		# Stream long songs on WebGL to avoid decoding all three into RAM.
-		deck.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		# Web Audio plays samples independently of the single-threaded game loop.
+		deck.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if OS.has_feature("web") else AudioServer.PLAYBACK_TYPE_STREAM
 		song.loop = true
 		deck.stream = song
 		add_child(deck)
 		decks.append(deck)
 	signal_player.volume_db = -4.5
 	add_child(signal_player)
+
+func prepare() -> void:
+	if not OS.has_feature("web"): return
+	# Keep the resource-backed buffers across retries. Register under the
+	# loading screen so neither GO nor a lap change has to decode a song.
+	for song in SONGS:
+		if not AudioServer.is_stream_registered_as_sample(song):
+			AudioServer.register_stream_as_sample(song)
+			await RenderingServer.frame_post_draw
 
 func reset():
 	for deck in decks: deck.stop()
