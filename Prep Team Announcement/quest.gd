@@ -23,7 +23,8 @@ const TASKS := ["Approve approval","Align synergies","Move to Thursday","Estimat
 const TARGETS := [Vector2(0,0),Vector2(.16,.065),Vector2(-.15,-.085),Vector2(-.14,.055),Vector2(.15,-.084),Vector2(0,.046)]
 const EYE := Vector3(.519,1.22,11.54)
 const SCREEN := Vector3(.162,1.07,12.65)
-const REST := Vector3(1.235,.727,12.22)
+const REST := Vector3(1.097,.709,12.131)
+const ARM := preload("res://player_arm.gd")
 const PIN := Vector2(.134,.049)
 var moving := false
 var removing := false
@@ -33,8 +34,8 @@ var button: MeshInstance3D
 var caption: Label3D
 var count_text: Label3D
 var arms: Node3D
-var limbs := []
-var hands := []
+var click_time := 0.0
+var hands: Array[ARM] = []
 var old_rotation := Vector3.ZERO
 var motion_from := Vector3.ZERO
 var motion_to := Vector3.ZERO
@@ -64,7 +65,7 @@ var ui := Control.new()
 var seat := Camera3D.new()
 var phones := AudioStreamPlayer.new()
 var source := AudioStreamPlayer3D.new()
-var headset := Node3D.new()
+var headset := preload("res://Headset.glb").instantiate() as Node3D
 
 var devices: Array[Node3D] = []
 var leds: Array[MeshInstance3D] = []
@@ -211,6 +212,7 @@ func complete_task() -> void:
     if not started:
         started = true
         remaining = 2.4
+    click_time = .18
     work += 1
     refresh_screen()
     pressure = maxf(0,pressure-9)
@@ -344,6 +346,7 @@ func move_seat(sit: bool, side := 0.0) -> void:
 
 func seat_motion(t: float) -> void:
     var mix := smoothstep(0,1,t)
+    work_pose(smoothstep(.62,1,t) if sitting_down else 1.0-smoothstep(0,.38,t))
     var lift := smoothstep(.18,.95,t) if sitting_down else smoothstep(.05,.72,t)
     seat.position = motion_from.lerp(motion_to,mix)
     seat.position.y = lerpf(motion_from.y,motion_to.y,lift)-.045*sin(t*PI)
@@ -352,6 +355,7 @@ func seat_motion(t: float) -> void:
 
 func finish_motion() -> void:
     seated = sitting_down
+    work_pose(1.0 if seated else 0.0)
     if not seated:
         player.rotation.y = seat.rotation.y
         $"../Player/Eyes".rotation.x = seat.rotation.x
@@ -359,83 +363,83 @@ func finish_motion() -> void:
     moving = false
 
 func setup_hands() -> void:
-    arms = Node3D.new()
-    add_child(arms)
-    arms.hide()
-    headset.position = REST
+    # The headset stays under Quest, in office coordinates, even after release.
+    headset.name = "DeskHeadset"
     headset.hide()
-    for i in 21:
-        var a: float = i*PI/20
-        var piece := block(headset,Vector3(.112*cos(a),.132*sin(a),0),Vector3(.019,.028,.04),INK)
-        piece.rotation.z = a
-    var skin := Color("bd805e")
-    for side in [-1,1]:
-        block(headset,Vector3(side*.115,0,0),Vector3(.066,.14,.118),INK,true)
-        block(headset,Vector3(side*.088,0,0),Vector3(.032,.122,.098),Color("354348"),true)
-        block(headset,Vector3(side*.145,0,0),Vector3(.012,.077,.073),MINT,true)
-        var hand := Node3D.new()
-        arms.add_child(hand)
-        hands.append(hand)
-        block(hand,Vector3.ZERO,Vector3(.052,.109,.099),skin,true)
-        for j in 4:
-            var y: float = .038-j*.023
-            block(hand,Vector3(-side*.017,y,.046),Vector3(.029,.024,.069),skin,true)
-            block(hand,Vector3(-side*.044,y,.071),Vector3(.059,.021,.022),skin,true)
-        block(hand,Vector3(-side*.014,-.012,-.048),Vector3(.044,.045,.077),skin,true)
-        limbs.append(block(arms,Vector3.ZERO,Vector3.ONE,Color("224b59"),true))
-        limbs.append(block(arms,Vector3.ZERO,Vector3.ONE,Color("316773"),true))
-        limbs.append(block(arms,Vector3.ZERO,Vector3.ONE,skin,true))
+    arms = Node3D.new()
+    arms.name = "PlayerArms"
+    add_child(arms)
+    for i in 2:
+        var wrist := ARM.new()
+        arms.add_child(wrist)
+        hands.append(wrist)
+        wrist.build(i == 1)
+    work_pose(1.0)
 
-func segment(part: MeshInstance3D, a: Vector3, b: Vector3, radius: float) -> void:
-    var direction := b-a
-    part.transform = Transform3D(Basis(Quaternion(Vector3.UP,direction.normalized()))*Basis.from_scale(Vector3(radius,direction.length()+.045,radius)),(a+b)*.5)
+func work_wrist(i: int) -> Transform3D:
+    # Local +Y runs down the fingers and -Z is the palm.
+    var side := 2.0*i - 1.0
+    var pos := Vector3(.676,.751,12.145) if i == 0 else Vector3(.136,.757,12.172)
+    var press := sin(PI*clampf(click_time/.18,0,1))
+    pos.y -= press * (.005 if i == 0 else .008)
+    var rotation := Basis(Vector3.UP,side*.12) * Basis(Vector3.RIGHT,PI/2) * Basis(Vector3.UP,PI)
+    return Transform3D(rotation,pos)
+
+func work_pose(amount: float) -> void:
+    arms.visible = amount > 0
+    for i in 2:
+        var pose := work_wrist(i)
+        pose.origin.z -= (1-amount)*.5
+        pose.origin.y += .06*sin(PI*amount) - .21*(1-amount)
+        hands[i].pose(pose,EYE,Basis(Vector3.UP,PI))
 
 func take_off() -> void:
+    if removing or stage != 1:
+        return
     removing = true
     held = 0
-    arms.show()
     headset.show()
     old_rotation = seat.rotation
     remove_pose(0.0)
     var tween := create_tween()
-    tween.tween_method(remove_pose,0.0,1.0,2.25)
+    tween.tween_method(remove_pose,0.0,1.0,2.65)
     tween.tween_callback(done_removing)
 
 func remove_pose(t: float) -> void:
-    var grip := smoothstep(0,.23,t)
-    var lift := smoothstep(.22,.51,t)
-    var down := smoothstep(.50,.84,t)
-    var release := smoothstep(.84,1,t)
-    var turn := smoothstep(.17,.65,t)
+    var grip := smoothstep(0,.24,t)
+    var lift := smoothstep(.24,.54,t)
+    var down := smoothstep(.54,.81,t)
+    var release := smoothstep(.81,1,t)
     var target := Basis.looking_at(REST-EYE).get_euler()
-    seat.rotation = Vector3(lerp_angle(old_rotation.x,target.x,turn),lerp_angle(old_rotation.y,target.y,turn),0)
-    var head := seat.global_basis
-    var center := EYE+head*Vector3(0,.015,-.004)
-    var carry := EYE+head*Vector3(0,.01,-.46)
-    center = center.lerp(carry,lift) + Vector3.UP*.135*sin(PI*lift)
-    headset.position = center.lerp(REST,down)
-    headset.quaternion = head.get_rotation_quaternion().slerp(Basis(Vector3.RIGHT,-PI/2).get_rotation_quaternion()*Quaternion(Vector3.FORWARD,PI),down)
+    # Straighten up before clearing the headband, then follow it to the desk.
+    var yaw := lerp_angle(old_rotation.y,target.y,smoothstep(0,.49,t))
+    var pitch := lerp_angle(old_rotation.x,0,smoothstep(0,.24,t))
+    seat.rotation = Vector3(lerpf(pitch,target.x,smoothstep(.35,.76,t)),yaw,0)
+    var heading := Basis(Vector3.UP,yaw)
+    var center := EYE + heading*Vector3(0,-.035-.095*lift,.016-.435*lift)
+    center.y += .137*sin(PI*lift)
+    headset.position = center.lerp(REST,down) + Vector3.UP*(.074*sin(PI*down))
+    # Tip the headband down until it rests on the same plane as the ear pads.
+    headset.basis = heading * Basis(Vector3.RIGHT,-.41*lift - 1.35*down)
     if t >= .32 and phones.playing:
         resume_at = phones.get_playback_position()
         phones.stop()
     for i in 2:
         var side := float(i*2-1)
-        var hand: Node3D = hands[i]
-        var shoulder := EYE + head*Vector3(.195*side,-.23,.035)
-        var rest := EYE + head*Vector3(.27*side,-.48,-.31)
-        var reach := grip*(1-release)
-        var palm := headset.position + headset.basis.x*(.173*side)
-        hand.position = rest.lerp(palm,reach)
-        hand.quaternion = headset.quaternion
-        var wrist := hand.position + Vector3.DOWN*.039
-        var elbow := (shoulder+wrist)*.5+head*Vector3(side*.105,-.145,.017)
-        var cuff := elbow.lerp(wrist,.69)
-        segment(limbs[i*3],shoulder,elbow,.116)
-        segment(limbs[i*3+1],elbow,cuff,.098)
-        segment(limbs[i*3+2],cuff,wrist,.067)
+        var work := work_wrist(i)
+        var sweep := grip*(1-release)
+        var palm := headset.position + heading * Vector3(.112*side,.011*down,0)
+        var fingers := heading * Basis(Vector3.RIGHT,-.78*lift-.84*down) * Basis(Vector3.UP,side*PI/2)
+        var grasp := Transform3D(fingers,palm - fingers.y*.077)
+        var pose := work.interpolate_with(grasp,sweep)
+        # Open out to clear the cups before coming back to the keyboard.
+        pose.origin += heading*Vector3(side*.126,.14,.026)*sin(PI*sweep)
+        hands[i].pose(pose,EYE,Basis(Vector3.UP,lerp_angle(PI,yaw,sweep)))
 
 func done_removing() -> void:
-    arms.hide()
+    remove_pose(1.0)
+    headset.position = REST
+    headset.show()
     removing = false
     stage = 2
     remaining = 5.0
@@ -552,6 +556,10 @@ func _process(delta: float) -> void:
     ui.queue_redraw()
     if finished:
         return
+    if click_time > 0:
+        click_time = maxf(0,click_time-delta)
+        if seated and not moving and not removing:
+            work_pose(1.0)
     message_time -= delta
     if started and not removing and (stage==0 or (stage==2 and not source.playing)):
         remaining -= delta

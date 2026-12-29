@@ -66,6 +66,12 @@ func run() -> void:
         return
     q.finished = false
     q.pressure = 0.0
+    q.stage = 1
+    if not check_headset(q):
+        fail("Headset placement and desk persistence")
+        return
+    print("Headset placed and retained through standing, walking and sitting")
+    q.points = 0
     q.stage = 3
     q.seated = false
     p.position = q.SCRUM
@@ -106,6 +112,9 @@ func run() -> void:
         fail("Silence route")
         return
     print("All ten sources, loop offset, both wins, permits, purchases and overtime checked")
+    if not q.headset.visible or q.headset.position != q.REST:
+        fail("Headset disappeared before the end of the shift")
+        return
     print("Office checks passed")
     quit()
 
@@ -162,3 +171,41 @@ func check_visits(q) -> bool:
         if not worker.position.is_equal_approx(worker.SEAT) or worker.speech.visible:
             return false
     return met.size() == 2
+
+func check_headset(q) -> bool:
+    if q.headset.visible or q.hands.size() != 2:
+        return false
+    for wrist in q.hands:
+        var arm: MeshInstance3D = wrist.find_child("Player arm*",true,false)
+        if not arm or not arm.skin or arm.skin.get_bind_count() != 19:
+            return false
+    q.seat.rotation.y += PI/2
+    q.left_down = true
+    q.update_hold(q.focus(),2.1)
+    if not q.removing:
+        return false
+    var removal: Tween = get_processed_tweens().back()
+    removal.custom_step(1.45)
+    if not q.headset.visible or not q.arms.visible or q.headset.position.y < .9:
+        return false
+    removal.custom_step(1.3)
+    var placed: Transform3D = q.headset.global_transform
+    if q.stage != 2 or not q.laptop_pending or q.remaining != 5 or placed.origin != q.REST:
+        return false
+    var ray := PhysicsRayQueryParameters3D.create(placed.origin,placed.origin+Vector3.DOWN*.1)
+    var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+    if hit.is_empty() or hit.collider.get_parent().name != &"desk_020" or absf(hit.position.y+.048-placed.origin.y) > .002:
+        return false
+    q.move_seat(false)
+    get_processed_tweens().back().custom_step(1)
+    if q.seated or q.arms.visible or not q.headset.visible:
+        return false
+    q.player.position += Vector3.RIGHT * 3
+    q.player.rotation.y += 1
+    if not q.headset.global_transform.is_equal_approx(placed):
+        return false
+    q.player.position = Vector3(.52,.01,10.58)
+    q.move_seat(true)
+    get_processed_tweens().back().custom_step(1)
+    q.seat.look_at(q.SCREEN)
+    return q.seated and q.arms.visible and q.headset.visible and q.headset.global_transform.is_equal_approx(placed)
