@@ -48,12 +48,15 @@ func shot(camera: Camera3D, track, ui):
 			eye = Vector3(84,46,-46).lerp(Vector3(105,40,-54),u)
 			focus = Vector3(117,22,-104)
 		2:
-			eye = track.sample((752+16*u)/track.sample_count)+Vector3.UP*5
+			# Stay above the right carriageway and clear the median canopy.
+			var t: float = (748+18*u)/track.sample_count
+			var right: Vector3 = (track.sample(t+0.001)-track.sample(t-0.001)).cross(Vector3.UP).normalized()
+			eye = track.sample(t)+right*5.6+Vector3.UP*lerpf(13,10,u)
 			focus = track.sample(790.0/track.sample_count)+Vector3.UP*6
 		3:
-			# Pan seaward of the boardwalk, facing the wheel and skyline.
-			eye = Vector3(-216,44,236).lerp(Vector3(-240,36,248),u)
-			focus = Vector3(-262,14,198)
+			# Follow the racing line toward the grid with the wheel on the right.
+			eye = Vector3(-337,37,158).lerp(Vector3(-313,31,161),u)
+			focus = Vector3(-254,13,181)
 		_:
 			eye = Vector3(19,5,164).lerp(Vector3(11,2,168),u)
 			focus = Vector3(-2,3.8,170)

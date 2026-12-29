@@ -95,10 +95,16 @@ func run():
 	for shot in 5:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
-		if shot==3:
-			assert(game.ui.tour_title.text=="04   /   Sunset Pier")
-			assert(game.cam.is_position_in_frustum(Vector3(-262,18,198)))
-		game._process(game.tour.SECONDS)
+		for frame in 16:
+			if shot==2:
+				assert(game.cam.position.y>10)
+				assert(game.cam.is_position_in_frustum(game.track.sample(790.0/1800)+Vector3.UP*6))
+			if shot==3:
+				assert(game.ui.tour_title.text=="04   /   Sunset Pier")
+				assert(game.cam.is_position_in_frustum(Vector3(-262,18,198)))
+				var view:Vector3 = -game.cam.global_basis.z
+				assert(view.dot(game.forward(1574.0/1800))>0.9)
+			game._process(game.tour.SECONDS/16)
 	assert(game.state == "driver")
 	assert(root.mesh_lod_threshold == threshold and game.sun.directional_shadow_max_distance == distance)
 	game._process(2)
