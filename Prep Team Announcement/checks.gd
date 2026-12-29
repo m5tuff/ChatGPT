@@ -39,6 +39,9 @@ func run() -> void:
             fail("Step down %s" % p.position)
             return
     var q = scene.get_node("Quest")
+    if not check_captions(q):
+        fail("Song captions")
+        return
     if not check_visits(q):
         fail("Worker visit cycle")
         return
@@ -185,6 +188,24 @@ func run() -> void:
 func fail(reason: String) -> void:
     push_error(reason)
     quit(1)
+
+func check_captions(q) -> bool:
+    var previous := 0.0
+    var cues := preload("res://song_captions.gd")
+    for cue in cues.CUES:
+        if cue[0]<previous or cue[1]<=cue[0] or cue[1]>q.phones.stream.get_length():
+            return false
+        if "[" in cue[2] or "]" in cue[2] or cues.at(cue[0])!=cue[2]:
+            return false
+        if ThemeDB.fallback_font.get_string_size(cue[2],HORIZONTAL_ALIGNMENT_LEFT,-1,23).x>1100:
+            return false
+        previous = cue[1]
+    if not q.current_lyric().is_empty() or not cues.at(22.0).is_empty():
+        return false
+    if not cues.at(214.).begins_with("There's no") or not cues.at(24.).begins_with("We've got"):
+        return false
+    print(cues.CUES.size()," song cues, instrumental breaks and loop point checked")
+    return true
 
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans

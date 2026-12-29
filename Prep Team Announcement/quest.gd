@@ -1,5 +1,6 @@
 extends Node3D
 
+const CAPTIONS := preload("res://song_captions.gd")
 const SONG = preload("res://prep.ogg")
 const HOME := Vector3(0.52,1,11.54)
 var staff := preload("res://staff.gd").new()
@@ -634,13 +635,41 @@ func instruction() -> String:
         return "Follow signal %s   ·   %.1f m" % [arrow,offset.length()]
     return "Follow the music   ·   %ds approved" % ceili(seconds)
 
+func current_lyric() -> String:
+    # The stream position follows handoffs, seeking and the 22-second repeat.
+    var position_seconds: float
+    if finished:
+        return ""
+    if phones.playing and not phones.stream_paused:
+        position_seconds = phones.get_playback_position()
+    elif source.playing and not source.stream_paused:
+        position_seconds = source.get_playback_position()
+    else:
+        return ""
+    return CAPTIONS.at(position_seconds + AudioServer.get_time_since_last_mix() - output_latency)
+
+var output_latency := AudioServer.get_output_latency()
+
+func draw_lyric() -> void:
+    var lyric := current_lyric()
+    if lyric.is_empty():
+        return
+    var font := ThemeDB.fallback_font
+    var size := 23
+    var extent := font.get_string_size(lyric,HORIZONTAL_ALIGNMENT_LEFT,-1,size)
+    var corner := Vector2((ui.size.x-extent.x)*.5,ui.size.y-extent.y-36).floor()
+    card(Rect2(corner-Vector2(16,8),extent+Vector2(32,16)),Color("0a141fde"))
+    write(lyric,corner+Vector2.DOWN*font.get_ascent(size),size,Color.WHITE)
+
 func paint() -> void:
     if moving or removing:
+        draw_lyric()
         return
     card(Rect2(967,18,164,50),INK)
     write("%d SP   ·   %d/%d" % [points,cleared,sources.size()],Vector2(984,50),19,MINT)
     if shopping:
         draw_shop()
+    draw_lyric()
     var center := pointer if shopping else ui.size*.5
     var text := "" if shopping else instruction()
     var font := ThemeDB.fallback_font

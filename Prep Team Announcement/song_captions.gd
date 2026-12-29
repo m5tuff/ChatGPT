@@ -1,0 +1,77 @@
+extends RefCounted
+
+# Start (inclusive) and end (exclusive) in seconds on prep.ogg.
+# Leave gaps for instrumental passages. Responses have their own cues.
+const CUES := [
+    [2.28, 6.40, "Ladies and gentlemen, I have an important corporate update."],
+    [10.08, 19.65, "The Prep Team is looking for you!"],
+    [23.68, 26.68, "We've got a little team that likes to plan"],
+    [26.68, 29.26, "And we're looking for another woman or man"],
+    [29.26, 31.32, "We do important things, or so they say"],
+    [31.32, 34.18, "What important things? Well, it's hard to say"],
+    [34.38, 36.50, "You'll get invited to a meeting, it's true"],
+    [36.50, 39.37, "And sometimes we'll ask what you think we should do"],
+    [39.37, 41.16, "That's preparation!"],
+    [41.95, 44.68, "That's what we do!"],
+    [44.68, 47.40, "We're the super mega Prep Team!"],
+    [47.40, 50.12, "(Prep Team! Prep Team!)"],
+    [50.12, 53.46, "Living out the corporate dream!"],
+    [53.46, 55.17, "(The dream! The dream!)"],
+    [55.17, 59.72, "Making little plans that are surprisingly grand"],
+    [59.72, 65.85, "And you could be a part of what we haven't planned!"],
+    [67.86, 69.98, "You might be wondering, what's in it for me?"],
+    [69.98, 72.31, "Well, let me explain this opportunity"],
+    [72.72, 74.92, "You'll get a calendar invite with your name"],
+    [74.92, 77.32, "And after that, your life won't be the same!"],
+    [77.32, 78.72, "Thursday, we're discussing"],
+    [78.72, 79.76, "Thursday, we prepare"],
+    [79.76, 81.27, "Thursday, something important happens"],
+    [81.27, 82.30, "And you get to be there!"],
+    [82.30, 83.64, "Will it take an hour?"],
+    [83.64, 84.92, "Will it take a week?"],
+    [84.92, 87.32, "These are the important answers that we seek!"],
+    [87.32, 88.61, "Someone says eleven,"],
+    [88.61, 89.96, "Someone says fourteen,"],
+    [89.96, 92.28, "Let's just call it twelve and feel like a machine!"],
+    [92.28, 94.53, "We estimate the tasks with mathematical grace"],
+    [94.53, 97.08, "Then put a little number in its designated place!"],
+    [97.52, 99.96, "Is there money? What a question!"],
+    [99.96, 102.26, "Is there glory? Absolutely!"],
+    [102.48, 105.34, "Will you get a little feeling of importance?"],
+    [105.34, 109.14, "Quite possibly!"],
+    [109.14, 111.84, "We're the super mega Prep Team!"],
+    [111.84, 115.10, "(Prep Team! Prep Team!)"],
+    [115.10, 118.38, "Living out the corporate dream!"],
+    [118.38, 119.87, "(The dream! The dream!)"],
+    [119.87, 124.42, "We're the finest little team that Thursday can provide"],
+    [124.42, 129.68, "And the financial benefits are classified!"],
+    [129.68, 132.18, "Ba-da ba-do, preparation!"],
+    [132.18, 134.45, "Ba-da ba-do, estimation!"],
+    [134.45, 137.22, "Bap-a-da-bap, how long will it take?"],
+    [137.22, 140.31, "Three little hours and a coffee break!"],
+    [142.25, 147.10, "Maybe you've been searching for a purpose in your life"],
+    [148.33, 152.70, "Maybe you've been dreaming of a meeting every night"],
+    [153.25, 159.91, "Maybe there's a little empty checkbox waiting for you..."],
+    [159.91, 162.14, "And only you..."],
+    [163.15, 164.44, "Can tick it!"],
+    [166.48, 169.17, "We're the super mega Prep Team!"],
+    [169.17, 171.59, "(Prep Team!)"],
+    [171.59, 175.20, "The greatest team you've ever seen!"],
+    [175.20, 176.87, "(Ever seen!)"],
+    [176.87, 181.75, "Making history with every little plan"],
+    [181.75, 187.02, "We just need another human!"],
+    [187.02, 193.10, "Prep Team!"],
+    [193.44, 197.29, "Super mega Prep Team!"],
+    [197.29, 198.89, "(So important!)"],
+    [199.48, 204.27, "Super mega—"],
+    [204.27, 212.40, "Super mega Prep Team!"],
+    [212.84, 216.09, "There's no additional compensation."],
+]
+
+static func at(seconds: float) -> String:
+    for cue in CUES:
+        if seconds < cue[0]:
+            return ""
+        if seconds < cue[1]:
+            return cue[2]
+    return ""
