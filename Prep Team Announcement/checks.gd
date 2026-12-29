@@ -222,15 +222,31 @@ func check_visits(q) -> bool:
         if "PenMount" in props:
             if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas")): return false
             tablets += 1
+    var counts := {}
+    var mobile := 0
     for worker in q.people:
         var id: int = worker.home
-        var model = worker.find_child("Worker_body_low*",true,false)
-        shirts[model.material_override.get_shader_parameter("dye")] = true
+        var model = worker.find_child("Worker_body_low*" if worker.design=="Finn" else "Uniform",true,false)
+        if not model or not model.material_override or not model.skin: return false
+        if not (model.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR): return false
+        if not model.material_override.get_shader_parameter("uniform_map") or not model.material_override.get_shader_parameter("detail"):return false
+        var color = model.material_override.get_shader_parameter("dye")
+        var signature = str(worker.design,color)
+        if shirts.has(signature): return false
+        shirts[signature] = true
+        counts[worker.design] = counts.get(worker.design,0)+1
+        if worker.mobile: mobile += 1
+        elif worker.design in ["Otto","Kit","Ravi","Boss","June"]: return false
         var rig: Skeleton3D = worker.find_child("Skeleton3D",true,false)
+        if not rig or rig.get_bone_count()<18 or worker.animation.current_animation_length<8.: return false
         var hand := rig.to_global(rig.get_bone_global_pose(rig.find_bone("Fingers.R")).origin)
-        if hand.distance_to(worker.base*Vector3(.36,.71,.16))>.115:
+        var err := hand.distance_to(worker.base*Vector3(.36,.71,.16))
+        if err>.115:
             print("Hand off mouse ",id,hand)
             return false
+    if mobile!=15 or counts.size()!=10 or q.people[0].design!="June" or q.people[1].design!="Boss": return false
+    for unique in ["Kit","Ravi","Otto","June","Boss"]:
+        if counts.get(unique)!=1:return false
     if tablets!=8 or shirts.size()!=25: return false
     print("50 unique desks, eight mounted pen displays and 25 dressed rigs")
     var world = q.get_world_3d().direct_space_state
@@ -257,7 +273,11 @@ func check_visits(q) -> bool:
     for worker in q.people:
         worker.remaining=0
         worker.advance(.03)
-        if worker.state!=worker.State.LEAVE: return false
+        if not worker.mobile:
+            worker.advance(600.)
+            if worker.state!=worker.State.WORK or q.staff.book(worker) or worker.position!=worker.seat: return false
+            continue
+        if worker.state!=worker.State.LEAVE or worker.partner.design==worker.design: return false
         var heard := {}
         var yielded := false
         var spawn: Vector3 = q.player.position
@@ -289,7 +309,7 @@ func check_visits(q) -> bool:
             if worker.state==worker.State.WORK: break
         if not yielded or heard.size()!=2 or worker.state!=worker.State.WORK: return false
         if not worker.position.is_equal_approx(worker.seat) or worker.speech.visible: return false
-    print("600 directed routes, ",sampled.size()," waypoints and 25 return visits checked")
+    print("600 directed routes, ",sampled.size()," waypoints, 15 return visits and 10 fixed workers checked")
     return q.staff.occupied.is_empty() and q.staff.reservations.is_empty()
 
 func check_headset(q) -> bool:

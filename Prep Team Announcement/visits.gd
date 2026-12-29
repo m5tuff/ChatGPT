@@ -1,7 +1,8 @@
 extends Node3D
 
 # The character faces local -Z. Distances are in metres.
-const WORKER := preload("res://coworker.glb")
+var design: String
+var mobile: bool
 const SPEED := 1.08
 const DIALOGUE := [
     [
@@ -42,17 +43,20 @@ var original_yaw: float
 var lines: Array
 var speech := Label3D.new()
 var animation: AnimationPlayer
+var model: Node3D
 var collider := CollisionShape3D.new()
 var capsule := CapsuleShape3D.new()
 @onready var quest = get_parent()
 
 
 func _ready() -> void:
-    var model := WORKER.instantiate()
+    model = staff.CAST[design].instantiate()
     add_child(model)
     staff.dress(self,model)
     remaining = randf_range(12,104)
     if home==15: remaining=8
+    if home==6: remaining=15
+    if home==19: remaining=30
     if home==14: remaining=22
     if home==9: remaining=43
     heading = base.basis.get_euler().y
@@ -95,6 +99,11 @@ func pose_at_chair(time: float) -> void:
     rotation.y = heading - side*PI/2 * smoothstep(.49, 1.19, time)
     chair.rotation.y = PI + rotation.y
     var rise := smoothstep(1.2, 2.55, time)
+    # Adjust seated reach for each build and release the offset when standing.
+    var reach := Vector3.ZERO
+    if design=="Leon": reach = Vector3(0,-.055,-.065)
+    elif design!="Finn": reach = Vector3(0,-.028,-.028)
+    model.position = reach * (1.-rise)
     position = chair.position.lerp(exit_point, rise)
     capsule.height = lerpf(1.46, 1.76, rise)
     collider.position.y = capsule.height / 2
@@ -178,6 +187,7 @@ func advance(delta: float) -> void:
                 var dist := position.distance_squared_to(quest.seat.position if quest.seated else quest.player.position)
                 next_sample = elapsed + (.05 if dist<25 else (.16 if dist<100 else .6))
                 animation.seek(fmod(elapsed, 2), true)
+            if not mobile: return
             remaining -= delta
             if remaining <= 0 and not guest and not blocked(turn_point):
                 if not staff.book(self): remaining=randf_range(2,6)

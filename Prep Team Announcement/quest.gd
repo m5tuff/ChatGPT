@@ -111,6 +111,10 @@ func _ready() -> void:
     var track := SONG.duplicate() as AudioStreamOggVorbis
     track.loop = true
     track.loop_offset = 22.0
+    # Stream both players on Web too, so seeks, loop offset and the lyric
+    # clock all use the same Ogg playback timeline.
+    phones.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+    source.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
     phones.stream = track
     phones.volume_db = -10
     add_child(phones)
