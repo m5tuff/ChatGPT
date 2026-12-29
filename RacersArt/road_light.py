@@ -33,7 +33,11 @@ rays=[]
 for j in range(40):
     r=math.sqrt((j+.5)/40)
     rays.append(Vector((r*math.cos(j*2.4),r*math.sin(j*2.4),math.sqrt(1-r*r))))
-sun=Vector((.679,-.493,.545)).normalized()
+# Godot's light points along local -Z. Convert the direction toward
+# the sun from Godot XYZ to Blender X, -Z, Y for the bounce rays.
+elevation, yaw = map(math.radians, (33, 10))
+sun = Vector((math.cos(elevation)*math.sin(yaw),
+              -math.cos(elevation)*math.cos(yaw), math.sin(elevation)))
 result=np.zeros((len(path),25,3))
 for i,p in enumerate(path):
     side=np.cross(path[(i+1)%len(path)]-path[i-1],[0,1,0])

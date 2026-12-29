@@ -96,7 +96,8 @@ func _ready():
 	world.environment = env
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
-	sun.rotation_degrees = RACE_SUN
+	# Keep the world sun aligned with RacersArt/road_light.py across all cameras.
+	sun.rotation_degrees = Vector3(-33, 10, 0)
 	sun.shadow_enabled = true
 	# Keep detail around the kart and include the uphill shell of the
 	# tunnel in the nearest cascade even when its roof is behind the eye.
@@ -297,20 +298,12 @@ func warm_effects():
 	cars[0].reset_bonk()
 	batch.queue_free()
 
-const RACE_SUN := Vector3(-33, 54, 0)
-const LIGHTHOUSE_SUN := Vector3(-33, 10, 0)
-
-func show_tour_shot():
-	sun.rotation_degrees = LIGHTHOUSE_SUN if tour.time < tour.SECONDS else RACE_SUN
-	tour.shot(cam,track,ui)
-
 func set_flythrough(enabled: bool):
 	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
 	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
 	scenery.set_flythrough(enabled)
 
 func end_tour():
-	sun.rotation_degrees = RACE_SUN
 	set_flythrough(false)
 	tour.cue.stop()
 	ui.tour_bar.hide()
@@ -342,7 +335,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 	for i in range(count-1,-1,-1):
 		for fraction in [0.999,0.0]:
 			tour.time = (i+fraction)*tour.SECONDS
-			show_tour_shot()
+			tour.shot(cam,track,ui)
 			progress.value += 30.0/(count*2)
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
@@ -358,7 +351,7 @@ func begin_tour(is_trial: bool):
 	leaves.visible = false
 	if ui.sound: tour.cue.play()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	show_tour_shot()
+	tour.shot(cam,track,ui)
 
 func driver_view(t: float):
 	var blend := smoothstep(0.0,1.0,t)
@@ -433,7 +426,7 @@ func _update_view(delta):
 			driver_view(0)
 			if ui.sound: score.cue(preload("res://soundtrack/grid.ogg"))
 		else:
-			show_tour_shot()
+			tour.shot(cam,track,ui)
 		return
 	if state == "driver":
 		tour.time += delta

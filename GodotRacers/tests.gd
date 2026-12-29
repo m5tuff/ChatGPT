@@ -103,18 +103,16 @@ func run():
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
 	var threshold: float = root.mesh_lod_threshold
 	var distance: float = game.sun.directional_shadow_max_distance
-	var race_sun: Vector3 = game.sun.rotation_degrees
+	var race_sun := Vector3(-33, 10, 0)
+	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	game.begin_tour(false)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
 	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
 	for shot in 5:
-		if shot == 0:
-			assert(game.sun.rotation_degrees.is_equal_approx(Vector3(-33, 10, 0)))
-		else:
-			assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
 		for frame in 16:
+			assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 			if shot==0:
 				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
 				assert(game.cam.is_position_in_frustum(Vector3(160,0,215)))
@@ -132,6 +130,7 @@ func run():
 				assert(view.dot(game.forward(1574.0/1800))>0.9)
 			game._process(game.tour.SECONDS/16)
 	assert(game.state == "driver")
+	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	assert(root.mesh_lod_threshold == threshold and game.sun.directional_shadow_max_distance == distance)
 	game._process(2)
 	var settled: Vector3 = game.cam.position
@@ -139,6 +138,7 @@ func run():
 	assert(game.state == "driver" and game.cam.position.is_equal_approx(settled))
 	game._process(0.01)
 	assert(game.state == "race" and game.elapsed == -3)
+	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	var minimap = game.ui.minimap
 	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
 	assert(minimap.point_at(-0.25).is_equal_approx(minimap.point_at(0.75)))
