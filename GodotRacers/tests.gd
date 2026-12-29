@@ -91,7 +91,7 @@ func run():
 	var distance: float = game.sun.directional_shadow_max_distance
 	game.begin_tour(false)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
-	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==15)
+	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
 	for shot in 5:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))

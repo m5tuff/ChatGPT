@@ -1,7 +1,7 @@
 extends Node
 const TITLES := ["Beacon Island", "Pinecrest Mills", "Bay Walk", "Sunset Pier", "Sunberry Grid"]
 const REGIONS := [0, 1, 2, 0, 0]
-const SECONDS := 3.0
+const SECONDS := 4.0
 var cue := AudioStreamPlayer.new()
 var beds: Array[AudioStreamPlayer] = []
 var time := 0.0
