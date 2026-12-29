@@ -8,8 +8,6 @@ const ROWS := [[0,1],[3],[6],[9,10],[12,14],[15],[19],
 const LANES := [0,1,1,2,2,3,3,4,5,5,6,7,8,8,9,10,11,12,10,11]
 var actors := {}
 var occupied := {}
-var cloth: ArrayMesh
-var fabric: StandardMaterial3D
 
 # Desk IDs keep the cast stable across restarts. Only the five repeatable
 # designs have additional outfits. A visitor can talk to a seated host.
@@ -39,21 +37,30 @@ const OUTFITS := {
     42:"206c62", 44:"93a2df", 46:"394e93", 48:"c4a060", 50:"a73741"
 }
 
+var bodies := {}
+
 func dress(person,model: Node3D) -> void:
     var original: bool = person.design=="Finn"
     var body := model.find_child("Worker_body_low*" if original else "Uniform",true,false) as MeshInstance3D
-    if original:
-        if not cloth:
-            var arrays := body.mesh.surface_get_arrays(0)
-            var mask := PackedColorArray()
-            for v in arrays[Mesh.ARRAY_VERTEX]:
-                mask.append(Color(1 if v.y>.87 and v.y<1.375 else 0,0,0))
-            arrays[Mesh.ARRAY_COLOR] = mask
-            cloth = ArrayMesh.new()
-            cloth.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-            fabric = body.mesh.surface_get_material(0)
-        body.mesh = cloth
-    var material := fabric if original else body.mesh.surface_get_material(0) as StandardMaterial3D
+    var material := body.mesh.surface_get_material(0) as StandardMaterial3D
+    if not bodies.has(person.design):
+        var arrays := body.mesh.surface_get_arrays(0)
+        var mask := PackedColorArray()
+        var face := PackedVector2Array()
+        var mouth: float = preload("res://expressions.gd").LANDMARKS[person.design][0]
+        for i in arrays[Mesh.ARRAY_VERTEX].size():
+            var v: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+            var tint: float = float(v.y>.87 and v.y<1.375) if original else arrays[Mesh.ARRAY_COLOR][i].r
+            mask.append(Color(tint,1. if v.z>.038 and v.y>1.24 else 0.,0.))
+            # UV2 follows the head through all skeletal animation, including turns.
+            face.append(Vector2(v.x*1000.,mouth-v.y*1000.))
+        arrays[Mesh.ARRAY_COLOR]=mask
+        arrays[Mesh.ARRAY_TEX_UV2]=face
+        var mesh := ArrayMesh.new()
+        mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        mesh.surface_set_material(0,material)
+        bodies[person.design]=mesh
+    body.mesh=bodies[person.design]
     var shirt := ShaderMaterial.new()
     shirt.shader = preload("res://shirt.gdshader")
     shirt.set_shader_parameter("uniform_map",material.albedo_texture)
@@ -61,6 +68,7 @@ func dress(person,model: Node3D) -> void:
     shirt.set_shader_parameter("dye",Color(OUTFITS.get(person.home,"ffffff")))
     shirt.set_shader_parameter("style",["","Leon","Nina","Milo"].find(person.design) if OUTFITS.has(person.home) else 0)
     body.material_override = shirt
+    person.expression.setup(person,shirt)
 
 func populate(quest,office: Node3D) -> void:
     setup_grid()
@@ -144,6 +152,7 @@ func book(worker) -> bool:
     choices.shuffle()
     for id in choices:
         var other = actors[id]
+        if id==14 and worker.quest.warning_pending: continue
         if occupied.has(other.lane) or other.guest or other.state!=ACTOR.State.WORK: continue
         if id==worker.last_host and choices.size()>1: continue
         var path := route(worker,other)
@@ -169,3 +178,33 @@ func release(worker) -> void:
                 var key := cell(p)+Vector2i(x,z)
                 reservations[key]-=1
                 if reservations[key]==0: reservations.erase(key)
+
+# Snap an aisle endpoint to the nearest traversable cell. Player positions
+# can be outside the navigation grid at chairs, steps and doorways.
+func nearest_cell(point: Vector3) -> Vector2i:
+    var center := cell(point)
+    var best := center
+    var distance := INF
+    for radius in 12:
+        for x in range(-radius,radius+1):
+            for z in range(-radius,radius+1):
+                if maxi(absi(x),absi(z))!=radius: continue
+                var key := center+Vector2i(x,z)
+                if not nav.region.has_point(key) or nav.is_point_solid(key): continue
+                var d := Vector2(x,z).length_squared()
+                if d<distance:
+                    distance=d
+                    best=key
+        if distance<=(radius+1)*(radius+1): break
+    return best
+
+func follow_path(start: Vector3, destination: Vector3) -> Array[Vector3]:
+    var result: Array[Vector3] = []
+    var a := nearest_cell(start)
+    var b := nearest_cell(destination)
+    if not nav.region.has_point(a) or not nav.region.has_point(b): return result
+    for id in nav.get_id_path(a,b):
+        var i := id-ORIGIN
+        var p := Vector3(id.x*.2,float(GRID[i.y][i.x])*.22,id.y*.2)
+        if p.distance_to(start)>.12: result.append(p)
+    return result

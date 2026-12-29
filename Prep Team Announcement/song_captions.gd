@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Start (inclusive) and end (exclusive) in seconds on prep.ogg.
+# Start (inclusive) and end (exclusive) in seconds on anthem.mp3.
 # Leave gaps for instrumental passages. Responses have their own cues.
 const CUES := [
     [2.28, 6.40, "Ladies and gentlemen, I have an important corporate update."],

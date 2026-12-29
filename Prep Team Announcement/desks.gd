@@ -1,6 +1,8 @@
 extends Node3D
 const KIT := preload("res://DeskKit.glb")
 const TABLETS := [3,13,18,24,30,37,43,47]
+const CAFFEINE := 15
+const STAFF := preload("res://staff.gd")
 const OVERFLOW := 10
 const ARTIST := 37
 const REMINDERS := 46
@@ -18,6 +20,17 @@ func build(office: Node3D) -> void:
         if piece is MeshInstance3D:
             parts[str(piece.name)] = piece.mesh
     kit.free()
+    var dark := StandardMaterial3D.new()
+    dark.albedo_color = Color("101321")
+    dark.roughness = .32
+    for key in ["Screenmailbox","Canvas0"]:
+        var blank: Mesh = parts[key].duplicate()
+        for surface in blank.get_surface_count():
+            blank.surface_set_material(surface,dark)
+        parts["Off"+key] = blank
+    var colors := [Color("adf226"),Color("ff4763"),Color("29def4")]
+    for i in colors.size():
+        parts["Buzz"+str(i)] = preload("res://cans.gd").make(colors[i])
     var batches := {}
     for desk in office.get_children():
         if not str(desk.name).begins_with("desk") or desk.name == &"desk_020":
@@ -70,19 +83,31 @@ func stack(x:float,d:float,count:int) -> void:
 func decorate(id:int) -> void:
     put("Shell",0,0,0,0)
     put("Input",jitter(.019),jitter(.016),jitter(.049))
+    var powered := STAFF.ROSTER.has(id)
     var pen := id in TABLETS
     var single := id in [REMINDERS,2,7,9,16,22,25,28,33,38,41,50]
     var hand := -1 if id in [3,18,30,43] else 1
     var shift := jitter(.036) if id!=REMINDERS else 0.
     var display_x := shift if single else shift-.352*hand
     put("Display",display_x)
-    put("Screenmailbox" if id%3 or single else "Screenprojectdesk",display_x)
+    put(("Screenmailbox" if id%3 or single else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
     if pen:
         put("PenMount",.359*hand)
-        put("Canvas"+str(TABLETS.find(id)%6),.359*hand)
+        put("Canvas"+str(TABLETS.find(id)%6) if powered else "OffCanvas0",.359*hand)
     elif not single:
         put("Display",.352+shift)
-        put("Screenprojectdesk" if id%3 else "Screenmailbox",.352+shift)
+        put(("Screenprojectdesk" if id%3 else "Screenmailbox") if powered else "OffScreenmailbox",.352+shift)
+    if id==CAFFEINE:
+        # Two stepped walls, spare cans and one fallen soldier.
+        for side in [-1,1]:
+            for row in 6:
+                for tier in (6-row if side==1 else 4-row/2):
+                    for col in 2:
+                        put("Buzz"+str((tier+row+col)%3),side*(.775+.077*col),-.35+row*.085,-.65+jitter(.4),Z+.146*tier)
+            for i in 6:
+                put("Buzz"+str(i%3),side*(.47+.086*(i%3)),.135+.095*floorf(i/3.),jitter(.8))
+        put("Buzz1",-.82,.403,.25,Z+.034,0,1.,PI/2)
+        return
     var occupied := id in [ARTIST,OVERFLOW,REMINDERS]
     var count := 0 if id in QUIET else rng.randi_range(1,8)
     for k in count:

@@ -1,0 +1,24 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1600" height="96" viewBox="0 0 1600 96">
+<defs>
+<linearGradient id="depth" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#310f1a"/><stop offset="1" stop-color="#802e2a"/></linearGradient>
+<linearGradient id="tooth" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#edc0ae"/><stop offset="1" stop-color="#fff9ee"/></linearGradient>
+<g id="laugh">
+<path fill="url(#depth)" stroke="#922f25" stroke-width="3" d="M25 29 Q80 41 135 29 C125 94 37 94 25 29Z"/>
+<path fill="url(#tooth)" d="M32 31 Q80 41 128 31 L123 43 Q80 54 37 43Z"/>
+<path fill="#ed766e" d="M48 65 Q75 48 109 66 Q78 86 48 65"/>
+</g>
+<g id="round"><ellipse cx="80" cy="50" rx="18" ry="22" fill="url(#depth)" stroke="#ae503e" stroke-width="3"/><path fill="#eb7466" d="M68 64 Q79 53 92 64 Q80 76 68 64"/></g>
+</defs>
+<g fill="none" stroke="#923d2b" stroke-width="5" stroke-linecap="round">
+<path d="M19 37 Q80 71 141 37"/>
+<path d="M521 58 Q548 24 598 48"/>
+<path d="M675 44 Q718 61 765 36"/>
+</g>
+<use xlink:href="#laugh" x="160"/>
+<use xlink:href="#round" x="320"/>
+<g transform="translate(814,17) scale(.83,.63)"><use xlink:href="#laugh"/></g>
+<use xlink:href="#laugh" x="960"/>
+<g transform="translate(1135,0) scale(.81,1)"><use xlink:href="#round"/></g>
+<g transform="translate(1288,7) scale(.9,.85)"><use xlink:href="#laugh"/></g>
+<g transform="translate(1436,-6) scale(1.05,1.12)"><use xlink:href="#laugh"/></g>
+</svg>

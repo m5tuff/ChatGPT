@@ -1,7 +1,8 @@
 extends Node3D
 
 const CAPTIONS := preload("res://song_captions.gd")
-const SONG = preload("res://prep.ogg")
+const SONG = preload("res://anthem.mp3")
+var audio := preload("res://soundtrack.gd").new()
 const HOME := Vector3(0.52,1,11.54)
 var staff := preload("res://staff.gd").new()
 const NAMES := ["conference speaker","paperclip","coffee mug","alarm clock","stapler","pocket radio","calculator","desk fan","tissue box","singing paper tray",
@@ -108,11 +109,11 @@ func _ready() -> void:
     setup_screen()
     seat.current = true
     seat.near = .035
-    var track := SONG.duplicate() as AudioStreamOggVorbis
+    var track := SONG.duplicate() as AudioStreamMP3
     track.loop = true
     track.loop_offset = 22.0
-    # Stream both players on Web too, so seeks, loop offset and the lyric
-    # clock all use the same Ogg playback timeline.
+    audio.prepare(track)
+    # Native stream fallback when browser decoding is unavailable.
     phones.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
     source.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
     phones.stream = track
@@ -155,19 +156,34 @@ func note(text: String) -> void:
     message = text
     message_time = 3.2
 
-func transfer(to_room: bool, pos: Vector3) -> void:
-    var offset := resume_at
-    if phones.playing:
-        offset = phones.get_playback_position()
-    elif source.playing:
-        offset = source.get_playback_position()
+func _exit_tree() -> void:
+    if audio.mixer: audio.mixer.close()
+
+func playing(room: bool) -> bool:
+    if audio.active: return audio.room==room
+    return source.playing if room else phones.playing
+
+func playhead() -> float:
+    if audio.active: return audio.mixer.position()
+    if phones.playing: return phones.get_playback_position()
+    if source.playing: return source.get_playback_position()
+    return resume_at
+
+func stop_song() -> void:
+    resume_at = playhead()
+    audio.stop()
     source.stop()
     phones.stop()
-    if to_room:
-        source.position = pos
-        source.play(offset)
+
+func transfer(to_room: bool, pos: Vector3) -> void:
+    stop_song()
+    if to_room: source.position = pos
+    if audio.start(to_room,resume_at):
+        audio.update(get_viewport().get_camera_3d(),pos)
+    elif to_room:
+        source.play(resume_at)
     else:
-        phones.play(offset)
+        phones.play(resume_at)
 
 func advance() -> void:
     stage += 1
@@ -180,8 +196,7 @@ func advance() -> void:
             note("A / S / D   Stand up to investigate")
 
 func mute_laptop() -> void:
-    resume_at = source.get_playback_position()
-    source.stop()
+    stop_song()
     remaining = quiet_gap()
     points += 1
     note("Laptop muted   +1 SP")
@@ -189,8 +204,7 @@ func mute_laptop() -> void:
 func end_shift(text: String) -> void:
     result = text
     finished = true
-    phones.stop()
-    source.stop()
+    stop_song()
 
 func complete_task() -> void:
     if moving or removing or finished:
@@ -202,6 +216,7 @@ func complete_task() -> void:
     work += 1
     refresh_screen()
     pressure = maxf(0,pressure-9)
+    if pressure<50: warned=false
     if work >= 24:
         end_shift("Work complete. Nobody asked you to fix the music.")
 
@@ -236,8 +251,7 @@ func silence() -> void:
         block(devices[cleared],Vector3(0,.14,0),Vector3(.4,.28,.32),Color("bd683b"))
         for k in [-1,1]:
             block(devices[cleared],Vector3(k*.12,.285,0),Vector3(.043,.012,.33),GOLD)
-    resume_at = source.get_playback_position()
-    source.stop()
+    stop_song()
     leds[cleared].hide()
     points += 3
     cleared += 1
@@ -248,11 +262,16 @@ func silence() -> void:
         note("+3 SP   ·   %d of %d quiet" % [cleared,sources.size()])
 
 func tick_clock(delta: float) -> void:
+    if seated or moving or shopping or dialogue or finished or warning_pending: return
     if seconds > 0:
         seconds = maxf(0,seconds-delta)
     else:
         pressure = minf(100,pressure+delta*2)
-        if pressure >= 100:
+        if pressure >= 50 and not warned:
+            pressure=50
+            warning_pending=true
+            note("June is coming to find you.")
+        elif pressure >= 100:
             end_shift("Fired for unauthorised audio research.")
 
 func screen_text(pos: Vector3, text: String, size: int, color: Color) -> Label3D:
@@ -341,6 +360,7 @@ func seat_motion(t: float) -> void:
 
 func finish_motion() -> void:
     seated = sitting_down
+    if seated: warning_pending=false
     work_pose(1.0 if seated else 0.0)
     if not seated:
         player.rotation.y = seat.rotation.y
@@ -407,9 +427,8 @@ func remove_pose(t: float) -> void:
     headset.position = center.lerp(REST,down) + Vector3.UP*(.074*sin(PI*down))
     # Tip the headband down until it rests on the same plane as the ear pads.
     headset.basis = heading * Basis(Vector3.RIGHT,-.41*lift - 1.35*down)
-    if t >= .32 and phones.playing:
-        resume_at = phones.get_playback_position()
-        phones.stop()
+    if t >= .32 and playing(false):
+        stop_song()
     for i in 2:
         var side := float(i*2-1)
         var work := work_wrist(i)
@@ -444,18 +463,19 @@ func aimed_device(pos: Vector3, size: Vector3) -> bool:
     return true
 
 func focus() -> String:
+    if dialogue: return ""
     if shopping and not finished:
         return shop_focus()
     if removing or moving or finished:
         return ""
     if seated and stage==1 and away():
         return "headphones"
-    if stage==2 and source.playing and aimed_device(laptop.global_position,LAPTOP_SIZE):
+    if stage==2 and playing(true) and aimed_device(laptop.global_position,LAPTOP_SIZE):
         return "laptop"
     if not seated:
         if near(manager(1)) and aimed_device(manager(1),Vector3(.65,1.5,.65)):
             return "boss"
-        if near(manager(0)) and aimed_device(manager(0),Vector3(.65,1.5,.65)):
+        if not warning_pending and near(manager(0)) and aimed_device(manager(0),Vector3(.65,1.5,.65)):
             return "scrum"
         if chair_hit:
             return "chair"
@@ -506,6 +526,7 @@ func press_primary(what: String) -> void:
         left_down = true
 
 func _input(event: InputEvent) -> void:
+    if audio.mixer and event is InputEventMouseButton and event.pressed: audio.mixer.unlock()
     if finished:
         if event is InputEventKey and event.pressed and event.keycode == KEY_R:
             get_tree().reload_current_scene()
@@ -521,14 +542,15 @@ func _input(event: InputEvent) -> void:
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
             return
         if event.pressed:
-            press_primary(focus())
+            if dialogue: answer_warning(excuse_at_pointer())
+            else: press_primary(focus())
         else:
             left_down = false
             held = 0
         return
     if moving or removing or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
         return
-    if shopping:
+    if shopping or dialogue:
         if event is InputEventMouseMotion:
             pointer = (pointer+event.relative).clamp(Vector2(4,4),Vector2(1148,644))
         return
@@ -558,7 +580,7 @@ func tick_audio(delta: float) -> void:
         if remaining==0:
             transfer(true,sources[cleared])
         return
-    if started and not removing and (stage==0 or (stage==2 and not source.playing)):
+    if started and not removing and (stage==0 or (stage==2 and not playing(true))):
         remaining -= delta
         if remaining <= 0:
             if stage==2 and laptop_pending:
@@ -569,6 +591,7 @@ func tick_audio(delta: float) -> void:
                 advance()
 
 func _process(delta: float) -> void:
+    audio.update(get_viewport().get_camera_3d(),source.position)
     update_outline()
     ui.queue_redraw()
     if finished:
@@ -579,6 +602,9 @@ func _process(delta: float) -> void:
             work_pose(1.0)
     message_time -= delta
     tick_audio(delta)
+    if dialogue:
+        turn_to_june(delta)
+        return
     for i in sources.size():
         leds[i].visible = stage==3 and remaining<=0 and i==cleared and sin(Time.get_ticks_msec()*.008)>0
     if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
@@ -615,7 +641,7 @@ func instruction() -> String:
             return "Aim at the green task and click"
         if stage==1:
             return "Keep working or look away"
-        if stage==2 and source.playing:
+        if stage==2 and playing(true):
             return "Aim at the laptop to mute it"
         if stage>=2:
             return "A / S / D   Stand up"
@@ -624,9 +650,9 @@ func instruction() -> String:
         return "Aim at your chair to sit"
     if near(manager(1)) or near(manager(0)):
         return "Aim at the boss to shop" if near(manager(1)) else "Aim at the Scrum Master for time"
-    if stage==2 and source.playing:
+    if stage==2 and playing(true):
         return "Mute the laptop at your desk"
-    if stage>=2 and not source.playing:
+    if stage>=2 and not playing(true):
         return "Quiet for now   ·   %ds approved" % ceili(seconds)
     if stage==3 and near(sources[cleared]):
         return "Aim at the music source"
@@ -644,9 +670,10 @@ func current_lyric() -> String:
     var position_seconds: float
     if finished:
         return ""
-    if phones.playing and not phones.stream_paused:
+    if audio.active: return CAPTIONS.at(playhead())
+    if playing(false) and not phones.stream_paused:
         position_seconds = phones.get_playback_position()
-    elif source.playing and not source.stream_paused:
+    elif playing(true) and not source.stream_paused:
         position_seconds = source.get_playback_position()
     else:
         return ""
@@ -671,6 +698,10 @@ func paint() -> void:
         return
     card(Rect2(967,18,164,50),INK)
     write("%d SP   ·   %d/%d" % [points,cleared,sources.size()],Vector2(984,50),19,MINT)
+    if dialogue:
+        draw_warning()
+        draw_lyric()
+        return
     if shopping:
         draw_shop()
     draw_lyric()
@@ -891,3 +922,75 @@ func build_sources() -> void:
         var led := block(obj,Vector3(0,size.y+.023,0),Vector3(.026,.026,.026),GOLD,true)
         led.hide()
         leds.append(led)
+
+const EXCUSES := [
+    "I’m testing the wireless range of my chair.",
+    "This is a walking meeting. Attendance is down.",
+    "I’m looking for the person who scheduled this song."
+]
+var used_excuses: Array[int] = []
+var warning_pending := false
+var dialogue := false
+var warning_elapsed := 0.
+var warned := false
+
+func begin_warning() -> void:
+    dialogue=true
+    warned=true
+    warning_pending=false
+    warning_elapsed=0.
+    pointer=Vector2(576,392)
+    held=0.
+    left_down=false
+    player.velocity=Vector3.ZERO
+
+func turn_to_june(delta: float) -> void:
+    warning_elapsed+=delta
+    var eyes := player.get_node("Eyes") as Camera3D
+    var offset := people[0].global_position+Vector3.UP*1.43-eyes.global_position
+    var target := Basis.looking_at(offset).get_euler()
+    var weight := 1.-exp(-delta*9.)
+    player.rotation.y=lerp_angle(player.rotation.y,target.y,weight)
+    eyes.rotation.x=lerp_angle(eyes.rotation.x,target.x,weight)
+
+func excuse_rect(i:int) -> Rect2:
+    return Rect2(256,409+48*i,640,42)
+
+func excuse_at_pointer() -> int:
+    if warning_elapsed<.65: return -1
+    for i in 3:
+        if excuse_rect(i).has_point(pointer): return i
+    return -1
+
+func answer_warning(index:int) -> void:
+    if not dialogue or warning_elapsed<.65: return
+    if used_excuses.size()==3:
+        if index!=0: return
+        note("June: No more excuses. Back to work!")
+    else:
+        if index<0 or index>=3 or index in used_excuses: return
+        used_excuses.append(index)
+        pressure=0.
+        seconds=20.
+        warned=false
+        note("June: Fair enough. You have 20 seconds.")
+    dialogue=false
+    left_down=false
+    held=0.
+
+func draw_warning() -> void:
+    if warning_elapsed<.42: return
+    var exhausted := used_excuses.size()==3
+    card(Rect2(237,328,678,142 if exhausted else 244),INK)
+    write("JUNE   /   SCRUM MASTER",Vector2(260,353),15,MINT)
+    write("You need to get back to work.",Vector2(260,380),23,CREAM)
+    write("No excuses left." if exhausted else "Choose an excuse. Each can only be used once.   %d left" % (3-used_excuses.size()), Vector2(260,401),16,GOLD)
+    for i in (1 if exhausted else 3):
+        var used := not exhausted and i in used_excuses
+        var hover := not used and excuse_at_pointer()==i
+        var rect := excuse_rect(i)
+        card(rect,MINT if hover else Color("152631" if used else "254456"))
+        var line: String = "Understood. Back to work." if exhausted else EXCUSES[i]
+        write(line,rect.position+Vector2(13,27),17,Color("98a7af") if used else (INK if hover else CREAM))
+        if used: write("USED",rect.position+Vector2(573,27),14,GOLD)
+    ui.draw_circle(pointer,5,CREAM)
