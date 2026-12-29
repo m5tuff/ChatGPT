@@ -173,6 +173,15 @@ func conversation(delta: float) -> void:
         change(State.RETURN)
 
 func _physics_process(delta: float) -> void:
+    if quest.opening.reserve(home):
+        var scene_time:float=quest.opening.time
+        var looking:bool=home==19 and quest.opening.mode=="look"
+        expression.update(delta,looking and scene_time>1.45 and scene_time<2.09,looking,false)
+        if looking and scene_time>=5. and scene_time<5.55:
+            expression.shader.set_shader_parameter("expression",2)
+            expression.last=-1
+        if not looking: animation.seek(fmod(Time.get_ticks_msec()*.001,2.),true)
+        return
     var paused: bool=not quest.started or quest.finished or quest.shopping
     var speaking: bool=state==State.TALK and elapsed>.45 and elapsed<3.45
     var listening: bool=state==State.TALK and elapsed>=3.45
@@ -181,6 +190,9 @@ func _physics_process(delta: float) -> void:
         listening=guest.elapsed<3.45
     if state==State.WARN or chair_warning:
         speaking=quest.dialogue and quest.warning_elapsed<2.8
+        if quest.opening.greeting:
+            var t:float=quest.warning_elapsed
+            speaking=(t>.59 and t<1.38) or (t>1.86 and t<2.88)
     if home==14 and quest.focused=="scrum" and quest.left_down: listening=true
     expression.update(delta,speaking and not paused,listening,on_call)
     if paused:
@@ -298,7 +310,7 @@ func seek(delta: float) -> void:
     if not quest.warning_pending:
         head_home()
         return
-    if not quest.moving and visible_player():
+    if not quest.moving and quest.opening.mode=="" and visible_player():
         change(State.WARN)
         quest.begin_warning()
         return

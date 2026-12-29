@@ -2,6 +2,7 @@ extends Node3D
 
 const CAPTIONS := preload("res://song_captions.gd")
 const SONG = preload("res://anthem.mp3")
+var opening := preload("res://opening.gd").new()
 var audio := preload("res://soundtrack.gd").new()
 const HOME := Vector3(0.52,1,11.54)
 var staff := preload("res://staff.gd").new()
@@ -68,6 +69,7 @@ var message_time := 0.0
 var ui := Control.new()
 var seat := Camera3D.new()
 var phones := AudioStreamPlayer.new()
+var normal_db:=0.
 var source := AudioStreamPlayer3D.new()
 var headset := preload("res://Headset.glb").instantiate() as Node3D
 
@@ -124,6 +126,7 @@ func _ready() -> void:
     source.volume_db = -6
     source.panning_strength = 1.6
     source.max_db = -5
+    normal_db=source.volume_db
     add_child(source)
     add_child(headset)
     setup_hands()
@@ -148,6 +151,7 @@ func _ready() -> void:
         furniture.add_child(collider)
 
     staff.populate(self,$"../Office")
+    opening.setup(self,layer)
     outline.shader = preload("res://outline.gdshader")
     build_sources()
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -207,7 +211,7 @@ func end_shift(text: String) -> void:
     stop_song()
 
 func complete_task() -> void:
-    if moving or removing or finished:
+    if (started and stage==0) or moving or removing or finished or opening.intro() or opening.mode!="":
         return
     if not started:
         started = true
@@ -328,7 +332,7 @@ func _physics_process(_dt: float) -> void:
         chair_hit = hit.collider.get_parent().name == &"Task_chair_desk_020"
 
 func move_seat(sit: bool, side := 0.0) -> void:
-    if moving or removing or stage < 2:
+    if moving or removing or stage < 2 or opening.mode!="" or (not sit and stage==2 and not opening.closed):
         return
     moving = true
     sitting_down = sit
@@ -363,6 +367,7 @@ func finish_motion() -> void:
     if seated: warning_pending=false
     work_pose(1.0 if seated else 0.0)
     if not seated:
+        opening.stand()
         player.rotation.y = seat.rotation.y
         $"../Player/Eyes".rotation.x = seat.rotation.x
         $"../Player/Eyes".current = true
@@ -400,7 +405,7 @@ func work_pose(amount: float) -> void:
         hands[i].pose(pose,EYE,Basis(Vector3.UP,PI))
 
 func take_off() -> void:
-    if removing or stage != 1:
+    if removing or stage != 1 or opening.intro():
         return
     removing = true
     held = 0
@@ -447,8 +452,9 @@ func done_removing() -> void:
     headset.show()
     removing = false
     stage = 2
-    remaining = quiet_gap()
+    remaining = 5.
     laptop_pending = true
+    opening.begin("look")
     points += 1
     note("Headset removed   +1 SP")
 
@@ -463,7 +469,7 @@ func aimed_device(pos: Vector3, size: Vector3) -> bool:
     return true
 
 func focus() -> String:
-    if dialogue: return ""
+    if dialogue or opening.mode!="" or opening.intro() or (opening.greeting and warning_pending): return ""
     if shopping and not finished:
         return shop_focus()
     if removing or moving or finished:
@@ -501,9 +507,9 @@ func update_hold(what: String, delta: float) -> void:
     held = 0
     match what:
         "headphones": take_off()
-        "laptop": mute_laptop()
+        "laptop": opening.begin("close")
         "chair": move_seat(true)
-        "device": silence()
+        "device": opening.begin("tap")
         "scrum": request_time()
 
 # Shop actions consume one press, including clicks on the empty panel.
@@ -537,6 +543,7 @@ func _input(event: InputEvent) -> void:
         left_down = false
         held = 0
         return
+    if opening.mode!="" or opening.greeting: return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -565,7 +572,9 @@ func _input(event: InputEvent) -> void:
             eyes.rotation.x = clampf(eyes.rotation.x-movement.y,-1.5,1.5)
     if event is InputEventKey and event.pressed and not event.echo:
         if seated and event.physical_keycode in [KEY_A,KEY_S,KEY_D]:
-            if stage<2:
+            if stage==2 and not opening.closed:
+                note("Close the laptop first")
+            elif stage<2:
                 note("Look away to remove the headset" if stage==1 else "File a task to start")
             else:
                 move_seat(false,1.0 if event.physical_keycode==KEY_A else (-1.0 if event.physical_keycode==KEY_D else 0.0))
@@ -575,23 +584,24 @@ func quiet_gap() -> float:
 
 func tick_audio(delta: float) -> void:
     if finished: return
+    if opening.mode!="" or opening.greeting: return
     if stage==3 and remaining>0:
         remaining = maxf(0.,remaining-delta)
         if remaining==0:
             transfer(true,sources[cleared])
         return
-    if started and not removing and (stage==0 or (stage==2 and not playing(true))):
+    if started and not removing and (stage==0 or (stage==2 and opening.closed)):
         remaining -= delta
         if remaining <= 0:
-            if stage==2 and laptop_pending:
-                laptop_pending = false
-                transfer(true,laptop.global_position)
-            else:
-                remaining = 0.
-                advance()
+            remaining = 0.
+            advance()
 
 func _process(delta: float) -> void:
+    audio.duck=0.12 if opening.greeting else 1.
+    source.volume_db=-20. if opening.greeting else normal_db
     audio.update(get_viewport().get_camera_3d(),source.position)
+    if opening.mode!="": opening.cut(delta)
+    opening.update_blur()
     update_outline()
     ui.queue_redraw()
     if finished:
@@ -602,8 +612,17 @@ func _process(delta: float) -> void:
             work_pose(1.0)
     message_time -= delta
     tick_audio(delta)
+    if opening.greeting and not dialogue:
+        var eyes:Camera3D=$"../Player/Eyes"
+        var towards:Vector3=people[0].position+Vector3.UP*1.43-eyes.global_position
+        var target:=Basis.looking_at(towards).get_euler()
+        player.rotation.y=lerp_angle(player.rotation.y,target.y,1.-exp(-delta*3.))
+        eyes.rotation.x=lerp_angle(eyes.rotation.x,target.x,1.-exp(-delta*3.))
+        return
+    if opening.mode!="":return
     if dialogue:
-        turn_to_june(delta)
+        if opening.greeting: opening.conversation(delta)
+        else: turn_to_june(delta)
         return
     for i in sources.size():
         leds[i].visible = stage==3 and remaining<=0 and i==cleared and sin(Time.get_ticks_msec()*.008)>0
@@ -625,7 +644,7 @@ func instruction() -> String:
     match focus():
         "chair": return "Hold to sit down"
         "headphones": return "Hold to remove headset"
-        "laptop": return "Hold to mute laptop"
+        "laptop": return "Hold to close laptop"
         "boss": return "Click to browse equipment"
         "scrum": return "Hold 5s to request time" if message_time<=0 else message
         "device":
@@ -642,7 +661,7 @@ func instruction() -> String:
         if stage==1:
             return "Keep working or look away"
         if stage==2 and playing(true):
-            return "Aim at the laptop to mute it"
+            return "Aim at the laptop to close it"
         if stage>=2:
             return "A / S / D   Stand up"
         return ""
@@ -688,11 +707,27 @@ func draw_lyric() -> void:
     var font := ThemeDB.fallback_font
     var size := 23
     var extent := font.get_string_size(lyric,HORIZONTAL_ALIGNMENT_LEFT,-1,size)
-    var corner := Vector2((ui.size.x-extent.x)*.5,ui.size.y-extent.y-36).floor()
+    var corner := Vector2((ui.size.x-extent.x)*.5,ui.size.y*.75-extent.y*.5).floor()
     card(Rect2(corner-Vector2(16,8),extent+Vector2(32,16)),Color("0a141fde"))
     write(lyric,corner+Vector2.DOWN*font.get_ascent(size),size,Color.WHITE)
 
 func paint() -> void:
+    if opening.intro() and (not current_lyric().is_empty() or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED):
+        opening.titles()
+        return
+    if opening.mode!="":
+        if opening.mode=="look" and opening.time>1.38 and opening.time<2.86:
+            opening.line("What was that?",486,29)
+        draw_lyric()
+        return
+    if opening.greeting and not dialogue:
+        draw_lyric()
+        return
+    if dialogue and opening.greeting:
+        if warning_elapsed>=.42:
+            opening.line("We are very busy. You need to go back to work.",402,27)
+        draw_lyric()
+        return
     if moving or removing:
         draw_lyric()
         return
@@ -723,7 +758,7 @@ func update_outline() -> void:
     var key := ""
     if not finished and not shopping and not removing and not moving and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         key = focus()
-        if seated and aims_at(button.position,PIN):
+        if seated and not opening.intro() and opening.mode=="" and aims_at(button.position,PIN):
             key = "task"
     if key==focused:
         return
@@ -784,7 +819,7 @@ func draw_shop() -> void:
     write("Click to return to office",Vector2(472,512),17,INK if selected=="close" else CREAM)
 
 func build_sources() -> void:
-    var desks := [0,1,3,4,5,6,7,9,11,12,13,14,15,16,18,19,21,23,24,25,26,28,29,30,31,33,34,35,36,38,40,41,43,44,45,47,48,49]
+    var desks := [0,1,3,4,5,6,7,9,11,12,13,14,15,16,18,19,21,23,24,25,26,28,29,30,31,33,34,35,36,38,40,41,43,45,47,48,49]
     desks.shuffle()
     for i in NAMES.size():
         var yaw := 0.
@@ -936,7 +971,7 @@ var warned := false
 
 func begin_warning() -> void:
     dialogue=true
-    warned=true
+    if not opening.greeting: warned=true
     warning_pending=false
     warning_elapsed=0.
     pointer=Vector2(576,392)
@@ -963,7 +998,7 @@ func excuse_at_pointer() -> int:
     return -1
 
 func answer_warning(index:int) -> void:
-    if not dialogue or warning_elapsed<.65: return
+    if opening.greeting or not dialogue or warning_elapsed<.65: return
     if used_excuses.size()==3:
         if index!=0: return
         note("June: No more excuses. Back to work!")

@@ -1,7 +1,7 @@
 extends Node3D
 const KIT := preload("res://DeskKit.glb")
 const TABLETS := [3,13,18,24,30,37,43,47]
-const CAFFEINE := 15
+const CAFFEINE := 44
 const STAFF := preload("res://staff.gd")
 const OVERFLOW := 10
 const ARTIST := 37

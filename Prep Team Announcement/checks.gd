@@ -50,6 +50,13 @@ func run() -> void:
         fail("Initial task aim")
         return
     q.stage = 1
+    q.phones.play(3.)
+    q.opening.update_blur()
+    if not q.opening.intro() or q.focus()!="" or not q.opening.blur.visible:
+        fail("Opening announcement")
+        return
+    q.phones.stop()
+    q.resume_at=20.
     q.left_down = true
     q.update_hold("headphones",1.0)
     q.update_hold("",0.1)
@@ -82,15 +89,36 @@ func run() -> void:
     print("Laptop position ",q.laptop.global_position)
     q.seat.look_at(q.SCREEN)
     print("Headset placed and retained through standing, walking and sitting")
-    q.tick_audio(q.remaining-.1)
+    q.opening.cut(4.9)
     if q.source.playing:
         fail("Laptop started before the end of the gap")
         return
-    q.tick_audio(.2)
+    q.opening.cut(.2)
     if not q.source.playing or q.laptop_pending:
         fail("Laptop music did not start")
         return
-    q.mute_laptop()
+    q.opening.cut(1.3)
+    q.opening.update_blur()
+    if not q.opening.blur.visible or q.focus()!="laptop":
+        fail("Laptop framing")
+        return
+    q.left_down=true
+    q.update_hold(q.focus(),2.1)
+    q.opening.cut(.66)
+    if not q.source.playing or q.opening.lid.rotation.x<=0:
+        fail("Hinge motion before mute")
+        return
+    q.opening.cut(.8)
+    q.opening.update_blur()
+    if q.laptop.mesh.get_surface_count()!=2 or q.opening.lid.get_child(0).mesh.get_surface_count()!=3:
+        fail("Laptop base or display geometry missing")
+        return
+    if not q.opening.closed or q.opening.blur.visible:
+        fail("Closed lid")
+        return
+    if not check_stand(q):
+        fail("First stand")
+        return
     if q.remaining<5 or q.remaining>10 or q.source.playing:
         fail("Laptop mute did not give a quiet gap")
         return
@@ -165,7 +193,12 @@ func run() -> void:
             q.press_primary("close")
         q.left_down = true
         q.update_hold("device",2.01)
-        if q.cleared != i+1:
+        q.opening.cut(.16)
+        if q.cleared!=i or not q.arms.visible:
+            fail("Mute before touch")
+            return
+        q.opening.cut(.31)
+        if q.cleared != i+1 or q.arms.visible:
             fail("Source interaction %d" % i)
             return
         if i==1:
@@ -183,6 +216,8 @@ func run() -> void:
     if not q.headset.visible or q.headset.position != q.REST:
         fail("Headset disappeared before the end of the shift")
         return
+    q.opening.voice.stop()
+    await create_timer(.36).timeout
     print("Office checks passed")
     quit()
 
@@ -223,7 +258,7 @@ func check_visits(q) -> bool:
         var powered: bool = q.staff.actors.has(id)
         var off := props.count("OffScreenmailbox")+props.count("OffCanvas0")
         if off!=(0 if powered else props.count("Display")+props.count("PenMount")): return false
-        if id==15 and props.filter(func(n):return n.begins_with("Buzz")).size()<60:return false
+        if id==44 and props.filter(func(n):return n.begins_with("Buzz")).size()<60:return false
         if "PenMount" in props:
             if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas") or n=="OffCanvas0"): return false
             tablets += 1
@@ -348,10 +383,27 @@ func check_headset(q) -> bool:
     var hit := root.world_3d.direct_space_state.intersect_ray(ray)
     if hit.is_empty() or hit.collider.get_parent().name != &"desk_020" or absf(hit.position.y+.048-placed.origin.y) > .002:
         return false
+    return q.opening.mode=="look"
+
+func check_stand(q) -> bool:
+    var placed:Transform3D=q.headset.global_transform
     q.move_seat(false)
     get_processed_tweens().back().custom_step(1)
     if q.seated or q.arms.visible or not q.headset.visible:
         return false
+    var june=q.people[0]
+    for i in 800:
+        june.advance(.04)
+        if q.dialogue:break
+    if not q.dialogue or not q.opening.greeting:return false
+    q.opening.conversation(.5)
+    if q.opening.voice.stream!=q.opening.JUNE:return false
+    q.opening.conversation(3.2)
+    if q.dialogue or q.opening.first or q.warned or q.used_excuses.size():return false
+    for i in 800:
+        june.advance(.04)
+        if june.state==june.State.WORK:break
+    print("Intro, Ravi, laptop hinge, first stand and June greeting checked")
     q.player.position += Vector3.RIGHT * 3
     q.player.rotation.y += 1
     if not q.headset.global_transform.is_equal_approx(placed):

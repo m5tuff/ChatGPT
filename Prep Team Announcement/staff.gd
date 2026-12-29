@@ -141,6 +141,7 @@ func route(worker,other) -> Array[Vector3]:
     return []
 
 func book(worker) -> bool:
+    if worker.quest.started and worker.quest.opening.first and worker.lane==actors[14].lane: return false
     if not worker.mobile or occupied.has(worker.lane) or worker.guest:
         return false
     var choices: Array = ROWS[worker.row].duplicate()
@@ -152,7 +153,8 @@ func book(worker) -> bool:
     choices.shuffle()
     for id in choices:
         var other = actors[id]
-        if id==14 and worker.quest.warning_pending: continue
+        if worker.quest.started and worker.quest.opening.first and other.lane==actors[14].lane: continue
+        if worker.quest.opening.reserve(id) or (id==14 and worker.quest.warning_pending): continue
         if occupied.has(other.lane) or other.guest or other.state!=ACTOR.State.WORK: continue
         if id==worker.last_host and choices.size()>1: continue
         var path := route(worker,other)

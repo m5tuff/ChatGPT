@@ -2,6 +2,7 @@ extends RefCounted
 
 # A single predecoded browser buffer runs independently of scene rendering.
 # The audio context clock also drives lyrics and the stop/resume bookmark.
+var duck:=1.
 var mixer
 var room := false
 
@@ -64,7 +65,7 @@ func update(camera: Camera3D, point: Vector3) -> void:
     if not active: return
     if room:
         var local := camera.to_local(point)
-        mixer.mix(clampf(local.normalized().x*1.35,-1,1),minf(.56,1.6/maxf(.1,local.length())))
+        mixer.mix(clampf(local.normalized().x*1.35,-1,1),duck*minf(.56,1.6/maxf(.1,local.length())))
     else:
         mixer.mix(0,.316)
 

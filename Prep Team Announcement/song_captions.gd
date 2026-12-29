@@ -3,8 +3,9 @@ extends RefCounted
 # Start (inclusive) and end (exclusive) in seconds on anthem.mp3.
 # Leave gaps for instrumental passages. Responses have their own cues.
 const CUES := [
-    [2.28, 6.40, "Ladies and gentlemen, I have an important corporate update."],
-    [10.08, 19.65, "The Prep Team is looking for you!"],
+    [2.28, 3.78, "Ladies and gentlemen,"],
+    [3.78, 6.40, "I have an important\ncorporate update."],
+    [10.08, 19.65, "The Prep Team\nis looking for you!"],
     [23.68, 26.68, "We've got a little team that likes to plan"],
     [26.68, 29.26, "And we're looking for another woman or man"],
     [29.26, 31.32, "We do important things, or so they say"],
