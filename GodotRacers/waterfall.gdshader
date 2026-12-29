@@ -25,6 +25,12 @@ void fragment() {
 		vec3 pool = mix(vec3(.045,.34,.43)*(.6+wave*.48), vec3(.87,.98,1.),froth);
 		vec3 slope = normalize(cross(dFdx(world), dFdy(world)));
 		water = mix(water,pool,smoothstep(.42,.91,abs(slope.y)));
+		// Irregular whitewater along the two plunge lines, fading downstream.
+		float distance_to_drop = min(length((world.yz-vec2(19.2,-227.))*vec2(.75,1.)),
+			length(world.yz-vec2(34.5,-233.))*1.55);
+		float churn = texture(ripples,world.xz*.54+vec2(.14,-.6)*TIME).r;
+		float whitewater = 1.-smoothstep(.6,4.7,distance_to_drop+2.4*(.54-churn));
+		water = mix(water,vec3(.86,.97,1.),whitewater*(.72+.28*churn));
 	}
 	ALBEDO = water;
 	EMISSION = water * .4;

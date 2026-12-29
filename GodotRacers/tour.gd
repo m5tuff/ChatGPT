@@ -46,7 +46,7 @@ func shot(camera: Camera3D, track, ui):
 			focus = Vector3(149,6,179)
 		1:
 			eye = Vector3(92,33,-50).lerp(Vector3(104,28,-61),u)
-			focus = Vector3(121,17,-111)
+			focus = Vector3(121,lerpf(25,22,u),-111)
 		2:
 			# Stay above the right carriageway and clear the median canopy.
 			var t: float = (748+18*u)/track.sample_count

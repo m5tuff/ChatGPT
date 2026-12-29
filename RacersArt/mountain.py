@@ -342,6 +342,11 @@ for name,(verts,faces,uv) in buffers.items():
     # Recess the cliff and scree behind the falls, keeping the tunnel untouched.
     def spillway(v):
         x,depth,y=v
+        # Carve a saddle along the headwater behind the falls.
+        if depth>241 and abs(x-96)<37:
+            weight=min(1,(37-abs(x-96))/15,(depth-241)/14)
+            y-=weight*max(0,min(23,y-54))
+            v=(x,depth,y)
         if depth<217 or depth>263 or abs(x-96)>11:
             return v
         weight=min(1,(11-abs(x-96))/5,(263-depth)/10)

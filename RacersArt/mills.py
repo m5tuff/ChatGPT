@@ -179,9 +179,10 @@ for section in (pools,source):
                 r=rand(2.4,3.46) if abs(d-crossing[2])>15 else 2
                 crag(x,10,d,r,v-8.7,'granite')
                 shrub(x,v+.49,d,rand(.6,1.24))
-for x in (71,124):
+# Abutments on the two mountain shoulders, beyond the waterfall lip.
+for x in (55,137):
     for j in range(10):
-        crag(x+rand(-4,4),13,rand(-177,-167),rand(6,10),rand(29,38),'granite')
+        crag(x+rand(-4,4),48,rand(-275,-259),rand(9,14),rand(35,47),'granite')
 for j in range(55):
     x,z=rand(103,106),rand(-100,-93)
     fern(x,17.1,z,rand(.75,1.71))
@@ -204,12 +205,14 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((96,44,-173),-.12)
+frame((96,79,-267),-.08)
+# Span the saddle with wider masonry arches and footings below the ridge.
+rot=rot @ np.diag([1.25,1,1])
 box(0,1,0,72,1.65,4.4,'slate')
 box(0,2,0,72,.38,4.8,'chalk')
 for i in range(-3,4):
     x=i*10
-    box(x,-13,0,1.94,27,4,'granite')
+    box(x,-18,0,1.94,37,4,'granite')
     box(x,-3,0,2.42,.66,4.34,'stone')
     if i==3: break
     for j in range(12):

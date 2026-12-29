@@ -185,6 +185,8 @@ func _ready():
 			falls.set_shader_parameter("mill_race",mesh.name == "Mill stream")
 			falls.set_shader_parameter("ripples",preload("res://ripples.png"))
 			mesh.material_override = falls
+			if mesh.name == "Mill stream":
+				_add_mill_spray()
 		elif mesh.name == "Bay water":
 			var water := ShaderMaterial.new()
 			water.shader = preload("res://ocean.gdshader")
@@ -224,6 +226,23 @@ func _ready():
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
+
+
+func _add_mill_spray():
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://mill_mist.gdshader")
+	mist.set_shader_parameter("ripples", preload("res://ripples.png"))
+	for tier in 2:
+		var cloud := MeshInstance3D.new()
+		var plane := QuadMesh.new()
+		plane.size = Vector2(18,12) if tier == 0 else Vector2(13,6)
+		cloud.name = "Mill spray " + str(tier)
+		cloud.mesh = plane
+		cloud.material_override = mist
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cloud.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		cloud.position = Vector3(96,24,-225.4) if tier == 0 else Vector3(96,36,-231.8)
+		track.add_child(cloud)
 
 
 func beep(hz:int):
