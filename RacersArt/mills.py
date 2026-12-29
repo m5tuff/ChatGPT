@@ -87,7 +87,7 @@ for s in (-1,1):
     oval(-4+s*.19,3.19,.25,.18,.12,.08,'azure')
 save('Guardian light')
 
-frame((96,22,-119),-.18)
+frame((96,18,-119),-.18)
 box(0,1.7,0,13,11,10,'cream')
 box(0,-.7,0,13.4,6,10.45,'stone')
 for x in (-6.4,-3.2,0,3.2,6.4):
@@ -121,40 +121,77 @@ beam((5,3.7,4),(5,3.7,8.7),1.46,'beam',sides=12)
 beam((5,3.7,8.7),(5,3.7,9),.77,'sun',sides=10)
 save('Watermill')
 
-# Linked pools step down under the footbridge.
-pools=[(94,15,-88),(98,18,-94),(101,19,-96),(102,21.5,-97),
-       (103,22,-105),(103,23,-106),(104,23,-114),(108,26,-129),
-       (109,27,-135),(109,54,-140),(110,55,-148)]
+# The waterfall feeds two open culverts at the road beyond the tunnel.
+from mill_channel import channel_x
+crossing=path[526]
+assert abs(crossing[0]-96)<.5
+inlet,outlet=crossing[2]-11,crossing[2]+11
+def level(z):
+    return 18.76-.017*(z-inlet)
+
 frame((0,0,0))
-for a,b in zip(pools,pools[1:]):
-    for j in range(6):
-        def edge(p,k):
-            return (p[0]+(k-3)*1.59,p[1],p[2]+.32*cos(k*4))
-        shape([edge(a,j),edge(a,j+1),edge(b,j+1),edge(b,j)],[(0,1,2,3)],'shine')
+for x in (94.25,97.75):
+    def rim(z,a,r):
+        return (x+r*cos(a),level(z)+.44+r*sin(a),z)
+    for j in range(24):
+        a,b=j*pi/12,(j+1)*pi/12
+        def sleeve(z,w,r,m):
+            shape([rim(z,a,r),rim(z,b,r),rim(w,b,r),rim(w,a,r)],[(0,1,2,3)],m)
+        sleeve(outlet,inlet,1.29,'iron')
+        sleeve(inlet,outlet,1.54,'slate')
+        for z,s in [(inlet,-1),(outlet,1)]:
+            sleeve(z-.52*s,z,1.64,'granite')
+            shape([rim(z,a,1.29),rim(z,a,1.64),rim(z,b,1.64),rim(z,b,1.29)],
+                  [tuple(range(4))[::s]],'chalk')
+    # Pipe crown sits below the lowest edge of the road slab.
+    assert level(inlet)+.44+1.64 < crossing[1]-.3
+box(96,20.99,crossing[2],13,.22,20.6,'granite')
+for x in (90.9,101.1):
+    box(x,17,crossing[2],3.72,7.88,21.1,'stone')
+box(96,17,crossing[2],12,1.35,21,'slate')
+box(96,19.1,crossing[2],.32,3.8,21,'slate')
+save('Mill storm drains')
+
+frame((0,0,0))
+for x in (94.25,97.75):
+    shape([(x+s*1.21,level(z),z) for s,z in [(-1,outlet),(1,outlet),(1,inlet),(-1,inlet)]],[(0,1,2,3)],'shine')
+pools=[(-88,14.7),(-94,16.3),(-100,16.85),(-109,17.1),(-114,17.27),
+       (-126,17.4),(-136,17.55),(-149,17.74),(-159,17.97),(-175,18.1),
+       (-190,18.25),(outlet,level(outlet))]
+source=[(inlet,level(inlet)),(-224,18.89),(-227,19.2),(-231,34),
+        (-234,35),(-241,56),(-245,56.2)]
+for section in (pools,source):
+    for (z,y),(w,h) in zip(section,section[1:]):
+        def edge(d,v,k):
+            r=3 if d in (inlet,outlet) else 4.65
+            return (channel_x(d)+k*r/3,v,d)
+        for k in range(-3,3):
+            shape([edge(z,y,k),edge(z,y,k+1),edge(w,h,k+1),edge(w,h,k)],[(0,1,2,3)],'shine')
 save('Mill stream')
 frame((0,0,0))
-for a,b in zip(pools,pools[1:]):
-    for s in (-1,1):
-        for t in np.arange(0,1,.25):
-            x,y,z=np.array(a)*(1-t)+np.array(b)*t
-            x+=s*rand(5.1,6.6)
-            crag(x,12,z,rand(2,3.8),y-11,'granite')
-            shrub(x,y+.22,z,rand(.46,1.42))
-for j in range(22):
-    x=rand(88,121)
-    z=rand(-154,-146)
-    h=rand(35,47)
-    crag(x,14,z,rand(4,8),h,'slate')
-    shrub(x,13+h,z,3)
-for x in (61,125):
-    for j in range(8):
-        crag(x+rand(-4,4),13,rand(-146,-131),rand(7,11),rand(28,38),"granite")
+for section in (pools,source):
+    for (z,y),(w,h) in zip(section,section[1:]):
+        for t in np.arange(0,1,1/max(1,np.ceil(abs(z-w)/2.6))):
+            d=z+(w-z)*t
+            v=y+(h-y)*t
+            for side in (-1,1):
+                x=channel_x(d)+side*rand(5.9,6.65)
+                r=rand(2.4,3.46) if abs(d-crossing[2])>15 else 2
+                crag(x,10,d,r,v-8.7,'granite')
+                shrub(x,v+.49,d,rand(.6,1.24))
+for x in (71,124):
+    for j in range(10):
+        crag(x+rand(-4,4),13,rand(-177,-167),rand(6,10),rand(29,38),'granite')
 for j in range(55):
     x,z=rand(103,106),rand(-100,-93)
     fern(x,17.1,z,rand(.75,1.71))
 save('Mill banks')
 
 frame((102,22,-100),-.24)
+for s in (-1,1):
+    for j in range(7):
+        box(s*8.46,-5.24+j*.72,0,3.3,.7,4.2,"stone" if j%2 else "granite")
+    box(s*8.46,-.57,0,3.62,.21,4.43,"chalk")
 for i in range(-9,9):
     h=1.6-.026*i*i
     k=1.6-.026*(i+1)**2
@@ -167,7 +204,7 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((95,39,-136),-.12)
+frame((96,44,-173),-.12)
 box(0,1,0,72,1.65,4.4,'slate')
 box(0,2,0,72,.38,4.8,'chalk')
 for i in range(-3,4):

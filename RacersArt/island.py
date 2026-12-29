@@ -1,6 +1,7 @@
 """Generate Sunberry's coastal, mountain and urban districts with Blender 5.3."""
 from pathlib import Path
 import bpy, json, random
+from mill_channel import bed, channel_x, clear_mouth
 import numpy as np
 from math import sin,cos,tau
 from PIL import Image
@@ -42,6 +43,7 @@ distant=False
 spray_index=0
 crown=None
 def spray(x,y,z,a,width,length,tilt,tile,roll=0):
+    if clear_mouth(x,z): return
     v,f,u,normals=cells.setdefault((int(x//48),int(z//48)),([],[],[],[]))
     global spray_index
     if distant:
@@ -168,7 +170,7 @@ roots=[]
 def tree(x,y,z,s,kind):
     global crown
     # Preserve the random stream while opening sightlines along the mill race.
-    if (90<x<111 and -142<z<-86) or (119<x<134 and -81<z<-62):
+    if (-230<z<-140 and abs(x-channel_x(z))<7) or (90<x<111 and -142<z<-86) or (119<x<134 and -81<z<-62):
         if kind=="maple": pick([0,0,0,1,2])
         for _ in range(170 if kind=="maple" else 286): rng.random()
         return
@@ -318,7 +320,7 @@ for i in range(121):
         c='ffda87' if max(z,x)>179 else ('81bf47' if y<11 else '649445')
         if c not in colors: colors.append(c)
         k=colors.index(c)
-        verts.append((x,-z,y))
+        verts.append((x,-z,bed(x,z,y)))
         coords.append(((k%8+rand(.1,.88))/8,(k//8+rand(.45,.94))/8))
         if i*j:
             a=len(verts)-1

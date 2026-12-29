@@ -201,6 +201,10 @@ def drape(p,direction,size):
     face('Ivy',[end-axis,end+axis,p+axis,p-axis])
 def rock(p,w,h,moss=True,axis=None,depth=1):
     """Fractured granite blocks, with tilted bedding and worn corners."""
+    # Keep whole boulders on the banks of the outflow.
+    if -200<p[2]<-182 and abs(p[0]-96)<5+w:
+        p=p.copy()
+        p[0]=96+np.sign(p[0]-96)*(5+w)
     if axis is None:
         a=rng.uniform(0,pi)
         axis=np.array([cos(a),0,sin(a)])
@@ -335,7 +339,14 @@ for name,(verts,faces,uv) in buffers.items():
         lookup={v:j for j,v in enumerate(dict.fromkeys(verts))}
         faces=[[lookup[verts[j]] for j in f] for f in faces]
         verts=list(lookup)
-    mesh.from_pydata(verts,[],faces)
+    # Recess the cliff and scree behind the falls, keeping the tunnel untouched.
+    def spillway(v):
+        x,depth,y=v
+        if depth<217 or depth>263 or abs(x-96)>11:
+            return v
+        weight=min(1,(11-abs(x-96))/5,(263-depth)/10)
+        return x,depth+weight*max(0,231+.43*(y-18)-depth),y
+    mesh.from_pydata([spillway(v) for v in verts],[],faces)
     if name in ('Granite','Meadow','Ice'):
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=.79)

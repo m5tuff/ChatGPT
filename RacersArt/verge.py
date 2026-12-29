@@ -2,6 +2,7 @@
 import json
 from math import cos, sin, tau
 from pathlib import Path
+from mill_channel import clear_mouth
 from random import Random
 from tempfile import TemporaryDirectory
 
@@ -157,6 +158,7 @@ def polygon(points, index, uv=((0, 0), (1, 0), (1, 1), (0, 1))):
 
 
 def spray(p, angle, width, height, index, lean=.2):
+    if clear_mouth(p[0],p[2]): return
     x, y, z = p
     c, s = cos(angle), sin(angle)
     polygon([(x+a*width*c-s*lean*b*height, y+height*b, z+a*width*s+c*lean*b*height)
@@ -164,6 +166,9 @@ def spray(p, angle, width, height, index, lean=.2):
 
 
 def stump(p, r):
+    if clear_mouth(p[0],p[2]):
+        p=p.copy()
+        p[0]+=9 if p[0]>96 else -9
     # Irregular sawn cap above fluted buttress roots.
     x, y, z = p
     h = rand(.84, 1.42)*r
