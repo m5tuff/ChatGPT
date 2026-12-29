@@ -16,7 +16,9 @@ var held := false
 var trigger := false
 var aiming := false
 var yaw := 0.0
-var vertical_ready := true
+var rear_view := false
+var sweep := 0.0
+var elevation_target := -1
 var hidden_boxes: Array[Node3D] = []
 var aim := CENTER
 var locked := -1
@@ -160,7 +162,7 @@ func collect(dt:float):
 		box.rotation.y += dt*1.65
 		for i in 4:
 			var slot: Slot = slots[i]
-			if slot.kind or slot.pending or slot.slap or game.racers[i].damage: continue
+			if slot.kind or slot.pending or slot.slap or game.racers[i].damage or game.racers[i].lost: continue
 			if box.position.distance_squared_to(game.cars[i].position+Vector3.UP) < 3.24:
 				take(slot,box)
 				break
@@ -173,7 +175,7 @@ func collect(dt:float):
 		for i in 4:
 			var r = game.racers[i]
 			var slot: Slot = slots[i]
-			if slot.kind or slot.pending or r.damage or slot.slap: continue
+			if slot.kind or slot.pending or r.damage or r.lost or slot.slap: continue
 			var index: float = r.progress_m/game.track.length*game.track.sample_count
 			if absf(fposmod(index,game.track.sample_count)-ROWS[j]) > 1.15: continue
 			var nearest: Node3D
@@ -193,24 +195,27 @@ func steering() -> float:
 	var r = game.player
 	var target: Vector3 = game.track.sample((r.progress_m+11)/game.track.length)
 	var vector: Vector3 = (target-game.cars[0].position).slide(Vector3.UP).normalized()
+	if game.track.on_bridge(r.car.position):
+		vector = game.track.bridge_direction(r.car.position).slide(Vector3.UP).normalized()
 	return clampf(-r.heading.signed_angle_to(vector,Vector3.UP)*6,-1,1)
 
-func control(dt:float,down:bool,horizontal:=0.0,vertical:=0.0):
+func control(dt:float,down:bool,horizontal:=0.0,view:=0.0):
 	var r = game.player
 	var slot: Slot = slots[0]
 	var pressed := down and not held
 	held = down
-	if r.damage > 0: return
+	if r.damage > 0 or r.lost > 0: return
 	if not aiming:
-		yaw = move_toward(yaw,0,dt*6.5)
+		yaw = move_toward(wrapf(yaw,-PI,PI),0,dt*6.5)
 		if not pressed: return
 		match slot.kind:
 			ROCKET:
 				aiming = true
-				yaw = 0
+				rear_view = view < 0
+				sweep = 0
+				yaw = PI if rear_view else 0
 				aim = CENTER
-				# Throttle was usually held when entering aim mode.
-				vertical_ready = vertical == 0
+				elevation_target = -1
 				clear_lock()
 			TURBO:
 				if not slot.turbo_active:
@@ -218,24 +223,24 @@ func control(dt:float,down:bool,horizontal:=0.0,vertical:=0.0):
 					r.boost = slot.remaining
 			HAND,BALL: fire(0,-1)
 		return
-	# Orbit the sight independently from the kart's physical heading.
-	yaw = wrapf(yaw-horizontal*dt*2.7,-PI,PI)
-	if vertical == 0: vertical_ready = true
-	if vertical_ready: aim.y = clampf(aim.y-vertical*dt*340,72,648)
+	# W and S select a hemisphere. Releasing both keeps the current view.
+	if view != 0 and rear_view != (view < 0):
+		rear_view = view < 0
+		sweep = 0
+		clear_lock()
+	sweep = clampf(sweep-horizontal*dt*2.7,-PI/2,PI/2)
+	yaw = (PI if rear_view else 0.0)+sweep
 	if pressed: trigger = true
+	elevation_target = in_sight()
+	var y := CENTER.y
+	if elevation_target >= 0:
+		var pos: Vector3 = game.cars[elevation_target].position+Vector3.UP
+		y = clampf(game.cam.unproject_position(pos).y,72,648)
+	aim.y = lerpf(aim.y,y,1-exp(-dt*18))
 	if down and trigger and lock_time < 2:
-		var candidate := in_sight()
-		if candidate != locked: clear_lock()
-		locked = candidate
+		if elevation_target != locked: clear_lock()
+		locked = elevation_target
 		if locked >= 0:
-			# Gently assist only inside the ring. Manual input takes priority.
-			var focus: Vector3 = game.cars[locked].position+Vector3.UP
-			var screen: Vector2 = game.cam.unproject_position(focus)
-			if vertical == 0: aim.y = lerpf(aim.y,clampf(screen.y,72,648),1-exp(-dt*5))
-			if horizontal == 0:
-				var direction: Vector3 = (focus-game.cars[0].position).slide(Vector3.UP).normalized()
-				var bearing: float = r.heading.signed_angle_to(direction,Vector3.UP)
-				yaw = lerp_angle(yaw,bearing,1-exp(-dt*3))
 			lock_time = minf(2,lock_time+dt)
 			if lock_time >= 1.99999: lock_time = 2
 	if trigger and not down:
@@ -249,11 +254,13 @@ func in_sight() -> int:
 	var result := -1
 	for i in range(1,4):
 		var pos: Vector3 = game.cars[i].position+Vector3.UP
-		if game.racers[i].damage or game.cam.is_position_behind(pos): continue
+		if game.racers[i].damage or game.racers[i].lost or game.cam.is_position_behind(pos): continue
 		if (pos-game.cars[0].position).dot(game.player.heading.rotated(Vector3.UP,yaw)) <= 0: continue
-		var delta: Vector2 = game.cam.unproject_position(pos)-aim
-		if delta.length() <= best:
-			best = delta.length()
+		var screen: Vector2 = game.cam.unproject_position(pos)
+		if screen.y < 12 or screen.y > 708: continue
+		var distance := absf(screen.x-CENTER.x)
+		if distance <= best:
+			best = distance
 			result = i
 	return result
 
@@ -280,11 +287,13 @@ func fire(i:int,target:int):
 			s.velocity = dir*44+Vector3.UP*6.8
 		else:
 			if i == 0:
-				# Use the orbit bearing directly. Camera smoothing must never
-				# steer a shot back toward the previous view during a fast pan.
-				var pitch := atan((CENTER.y-aim.y)/CENTER.y*tan(deg_to_rad(game.cam.fov)*0.5))
-				var slope: Vector3 = game.slope_heading()
-				dir = dir.rotated(dir.cross(Vector3.UP),pitch+asin(slope.y)*cos(yaw))
+				# Match elevation without changing the horizontal firing line.
+				var slope: Vector3 = game.slope_heading(game.player)
+				var pitch := asin(slope.y)*cos(yaw)
+				if elevation_target >= 0:
+					var delta: Vector3 = game.cars[elevation_target].position+Vector3.UP-s.node.position
+					pitch = atan2(delta.y,maxf(1,delta.slide(Vector3.UP).length()))
+				dir = dir.rotated(dir.cross(Vector3.UP),pitch)
 			s.velocity = dir*56
 			slot.delay = 0.0
 		s.node.reset_physics_interpolation()
@@ -294,8 +303,12 @@ func fire(i:int,target:int):
 
 func hit(i:int):
 	var r = game.racers[i]
-	if r.damage > 0: return
+	if r.damage or r.lost: return
 	r.hit()
+	cancel(i)
+	if game.ui.sound: game.engine.spin_out(i==0)
+
+func cancel(i:int):
 	slots[i].kind = EMPTY
 	slots[i].slap = 0
 	slots[i].pending = 0
@@ -303,7 +316,6 @@ func hit(i:int):
 		trigger = false
 		aiming = false
 		clear_lock()
-	if game.ui.sound: game.engine.spin_out(i==0)
 
 func tick(dt:float):
 	collect(dt)
@@ -337,6 +349,7 @@ func tick(dt:float):
 		hud.spin(player.pending,1-player.roll/ROLL)
 		return
 	hud.aiming = aiming
+	hud.rear = rear_view
 	hud.active_turbo = player.turbo_active
 	hud.cooldown = player.delay
 	hud.display(player.kind,player.ammo,player.remaining,aim,lock_time,game.player.damage)
@@ -371,7 +384,7 @@ func rival_use(i:int,slot:Slot,dt:float):
 		slot.delay = maxf(slot.delay,2 if target < 0 else 0.9)
 
 func hand_reaches(i:int,j:int) -> bool:
-	if j == i or game.racers[j].damage > 0: return false
+	if j == i or game.racers[j].damage or game.racers[j].lost: return false
 	var local: Vector3 = game.cars[i].to_local(game.cars[j].position)
 	return absf(local.x) < 4.25 and absf(local.y) < 2.5 and local.z < 0 and local.z > -10
 
@@ -412,7 +425,6 @@ func animate_hand(i:int,slot:Slot,dt:float):
 				break
 	slot.slap = maxf(0,slot.slap-dt)
 	var phase := 1-slot.slap/0.54
-	var strike := smoothstep(0,0.18,phase)*(1-smoothstep(0.24,0.52,phase))
 	var swing := smoothstep(0,0.18,phase)*(1-smoothstep(0.3,1,phase))
 	var tracking := slot.grab_target >= 0 and (slot.slap <= 0 or phase < 0.25)
 	if tracking:
@@ -421,16 +433,14 @@ func animate_hand(i:int,slot:Slot,dt:float):
 		slot.reach_to = slot.reach_to.lerp(offset,1-exp(-dt*38))
 	slot.grip = move_toward(slot.grip,1 if tracking else 0,dt*7)
 	var grip := smoothstep(0,1,slot.grip)
-	var close := grip*(1-strike)
-	# Reach around the rival from the side so the curling fingers remain
-	# visible over its roof. The claw is a targeting cue, never a restraint.
+	# Keep the open palm anchored and turn only the wrist until the strike.
 	var rest := Vector3(3.0,2.1,-2.5)
-	var above := slot.reach_to + Vector3(-0.48,3.35,0)
+	var limit := deg_to_rad(20)
+	var bearing := clampf(atan2(-slot.reach_to.x,-slot.reach_to.z),-limit,limit)
 	var slap_at := Vector3(0,1.05,-6).lerp(slot.reach_to+Vector3.UP*1.05,grip)
-	hand.position = rest.lerp(above,grip).lerp(slap_at,swing)
-	hand.rotation = Vector3(0.78*(1-grip)*(1-swing),1.25*grip,-0.8*(1-grip)*(1-swing))
-	hand.scale = Vector3.ONE*lerpf(lerpf(0.38,0.79,grip),1,swing)
-	Art.flex(hand,close*(0.9+0.1*sin(game.elapsed*13)))
+	hand.position = rest.lerp(slap_at,swing)
+	hand.rotation = Vector3(0.78,bearing*grip,-0.8)*(1-swing)
+	hand.scale = Vector3.ONE*lerpf(0.38,1,swing)
 	var wrist: Vector3 = hand.transform*Vector3(0,0,3.55)
 	var root := Vector3(0.45,0.65,-0.98)
 	slot.piston.position = (root+wrist)*0.5
@@ -452,12 +462,13 @@ func advance(s:Shot,dt:float) -> bool:
 	if s.age > 7: return true
 	var p := s.node.position
 	if s.target >= 0:
+		if game.racers[s.target].lost: return true
 		var dest: Vector3 = game.cars[s.target].position+Vector3.UP
 		s.velocity = (dest-p).normalized()*56
 	if s.velocity.length_squared() > 0: s.node.look_at(p+s.velocity)
 	var next := p+s.velocity*dt
 	for i in 4:
-		if i == s.source or game.racers[i].damage: continue
+		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
 		var center: Vector3 = game.cars[i].position+Vector3.UP
 		var closest := Geometry3D.get_closest_point_to_segment(center,p,next)
 		if closest.distance_to(center) < 1.18:
@@ -469,7 +480,7 @@ func advance(s:Shot,dt:float) -> bool:
 		var tangent: Vector3 = game.forward(t)
 		var right := tangent.cross(Vector3.UP).normalized()
 		var lateral := (next-floor_point).dot(right)
-		if next.y < floor_point.y or next.y>floor_point.y+12: return true
-		if lateral < -game.track.half_width(t) or lateral > game.track.right_width(t): return true
+		if next.y < game.track.surface_y(next,t) or next.y>floor_point.y+12: return true
+		if not game.track.on_bridge(next) and (lateral < -game.track.half_width(t) or lateral > game.track.right_width(t)): return true
 	s.node.position = next
 	return false

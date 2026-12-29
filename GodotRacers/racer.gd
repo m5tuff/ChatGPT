@@ -19,6 +19,8 @@ var drift_side := 0.0
 var slip := 0.0
 var drift := false
 
+const RESPAWN := 0.5
+var lost := 0.0
 var damage := 0.0
 var impact_speed := 0.0
 const DASH_SPEED := 48.0
@@ -107,6 +109,18 @@ func update_slide(game, dt: float, held: bool):
 
 func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, slide: bool):
 	var track = game.track
+	if lost > 0:
+		space_down = slide
+		lost = maxf(0,lost-dt)
+		if lost < 0.00001:
+			lost = 0
+			# progress_m already contains the closest road projection, unwrapped
+			# for the current lap. Never return to a checkpoint on a prior lap.
+			lateral = 0
+			heading = game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
+			game.place(car,progress_m,0,0)
+			car.reset_physics_interpolation()
+		return
 	if damage > 0:
 		speed = impact_speed * maxf(0,damage-1.0)
 		if speed != 0: move(game,dt,progress_m/track.length)
@@ -169,15 +183,31 @@ func move(game,dt:float,t:float):
 		offset = track.closest_meters(next)
 		fraction = offset/length_m
 	# Unwrap only after the actual contact point is known.
+	# The nearest shoreline can jump between bends across the bay.
+	var branch: float = track.bridge_fraction(next)
+	if branch >= 0: offset = branch*length_m
 	progress_m += wrapf(offset - progress_m, -length_m/2, length_m/2)
 	var right: Vector3 = game.forward(fraction).cross(Vector3.UP).normalized()
-	next.y = track.sample(fraction).y
+	next.y = track.surface_y(next,fraction)
 	lateral = (next - track.sample(fraction)).dot(right)
 	car.position = next
+	if air <= 0 and track.is_water(next,fraction):
+		lost = RESPAWN
+		speed = 0
+		steer = 0
+		boost = 0
+		dash_left = 0
+		damage = 0
+		charge = 0
+		drift = false
+		slip = 0
+		wall_cooldown = 0
+		car.reset_bonk()
+		return
 	if damage > 0: return
 	for pad in track.pads:
 		var center:float = (floor(t)+pad)*track.length
-		if t*track.length < center and progress_m>=center:
+		if t*track.length < center and progress_m>=center and absf(lateral) <= track.half_width(pad):
 			boost = maxf(boost,1.4)
 			if human: game.beep(1050)
 

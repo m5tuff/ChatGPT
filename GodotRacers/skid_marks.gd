@@ -28,7 +28,7 @@ func trace(wheels: Array[MeshInstance3D], track, active: bool):
 		return
 	for i in wheels.size():
 		var point := to_local(wheels[i].global_position)
-		point.y = track.sample(track.closest_meters(point) / track.length).y + 0.021
+		point.y = track.surface_y(point,track.closest_meters(point) / track.length) + 0.021
 		if i == previous.size():
 			previous.append(point)
 			continue

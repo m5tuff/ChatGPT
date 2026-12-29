@@ -361,6 +361,10 @@ for i in range(960,1750):
     right/=np.linalg.norm(right)
     for side in (-1,1):
         if i%14==(2 if side>0 else 8):
+            if side==1 and i in (1388,1402):
+                # Leave the bridge entrance clear, retaining later palette seeds.
+                for _ in range(14): rng.random()
+                continue
             x,y,z=path[i]+right*side*12.3
             tree(x,y,z,rand(.87,1.46),'palm')
 # Northwest financial district, bayside campus and two quieter clusters.

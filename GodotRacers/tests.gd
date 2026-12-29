@@ -122,6 +122,7 @@ func run():
 	print("Tour, score and rival launch checks passed")
 	check_driver(game)
 	check_moves(game)
+	check_bay(game)
 	check_items(game)
 	check_impacts_and_rewards(game)
 	for i in 1000:
@@ -275,6 +276,7 @@ func check_impacts_and_rewards(game):
 	a.speed = 25
 	b.speed = 23
 	b.lateral = a.lateral
+	game.place(b.car,b.progress_m,b.lateral,0)
 	var first: Vector3 = a.heading
 	var second: Vector3 = b.heading
 	game.separate_karts()
@@ -349,6 +351,9 @@ func check_items(game):
 		game.cars[i].position = game.cars[0].to_global(Vector3(i,0,-6))
 	for j in 14: kit.tick(dt)
 	assert(slot.grip > 0.9 and slot.grab_target == 1)
+	assert(slot.hand.position.is_equal_approx(Vector3(3,2.1,-2.5)))
+	assert(slot.hand.rotation.y < 0 and absf(slot.hand.rotation.y) <= deg_to_rad(20.01))
+	assert(slot.hand.get_node("Fingers").rotation == Vector3.ZERO)
 	for j in 5:
 		kit.control(dt,true)
 		assert(game.player.speed > game.Racer.BOOST_SPEED and slot.delay == 1.5)
@@ -400,9 +405,16 @@ func check_items(game):
 	assert(kit.aim == kit.CENTER and slot.ammo == 3)
 	kit.control(dt,false)
 	kit.control(dt,false,0,1)
-	assert(kit.aim.y < kit.CENTER.y)
+	assert(kit.aim.y == kit.CENTER.y)
 	for j in 70: kit.control(dt,false,1)
-	assert(absf(kit.yaw) > 3.1)
+	assert(is_equal_approx(kit.yaw,-PI/2))
+	kit.control(dt,false,0,-1)
+	assert(is_equal_approx(kit.yaw,PI))
+	for j in 70: kit.control(dt,false,-1,-1)
+	assert(is_equal_approx(kit.yaw,1.5*PI))
+	kit.control(dt,false,0,1)
+	assert(kit.yaw == 0)
+	kit.control(dt,false,0,-1)
 	game.grid(dt,0)
 	assert(absf(game.cars[0].model.rotation.y)<0.01)
 	game.chase(1)
@@ -410,9 +422,10 @@ func check_items(game):
 		game.cars[i].position = game.cars[0].position-game.player.heading*(i*16)
 	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
 	for j in 100: kit.control(dt,true)
-	kit.aim = Vector2.ZERO
+	for i in [1,2,3]: game.cars[i].position += game.player.heading*100
 	kit.control(dt,true)
 	assert(kit.lock_time == 0)
+	for i in [1,2,3]: game.cars[i].position -= game.player.heading*100
 	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
 	for j in 120: kit.control(dt,true)
 	kit.control(dt,false)
@@ -442,3 +455,39 @@ func check_items(game):
 		kit.tick(dt)
 		assert(slot.pending and game.player.lateral > 28)
 	print("Park, pickups, aim, impacts and recovery passed")
+
+func check_bay(game):
+	game.start(true)
+	game.elapsed = 1
+	var dt := 1.0/60
+	var road = game.track
+	var r = game.player
+	for point in road.bridge:
+		var t: float = road.closest_meters(point)/road.length
+		assert(road.on_bridge(point) and not road.is_water(point,t))
+		assert(road.constrain(point,t,0.85).distance_to(point)<0.02)
+		assert(absf(road.surface_y(point,t)-point.y)<0.02)
+	var coast: float = 1465.0/road.sample_count
+	r.progress_m = (1+coast)*road.length
+	r.car.position = road._park_point(1465,18)
+	r.heading = game.forward(coast).cross(Vector3.UP).normalized()
+	r.speed = 22
+	game.chase(1)
+	for i in 55:
+		game.step(dt,0,true,false,false)
+		if r.lost: break
+		game.chase(dt)
+	assert(r.lost == 0.5)
+	var camera: Transform3D = game.cam.transform
+	var nearest: float = road.closest_meters(r.car.position)
+	for i in 29:
+		game.step(dt,0,true,false,false)
+		game.chase(dt)
+		assert(game.cam.transform == camera and r.lost > 0)
+	game.step(dt,0,true,false,false)
+	assert(r.lost == 0 and game.blackout.color.a == 1)
+	assert(absf(r.progress_m-road.length-nearest)<0.01)
+	assert(r.car.position.distance_to(road.sample(nearest/road.length))<0.01)
+	for i in 22: game.step(dt,0,false,false,false)
+	assert(game.blackout.color.a == 0)
+	print("Bridge clearance, beach drive and water recovery passed")

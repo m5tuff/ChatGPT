@@ -8,6 +8,9 @@ var length := 0.0
 const CELL := 8.0
 const REACH := 12.0
 var _cells: Dictionary[Vector2i, Array] = {}
+var bridge := PackedVector3Array()
+var _deck := PackedVector2Array()
+var _bridge_cells: Dictionary[Vector2i, Array] = {}
 var _points := PackedVector3Array()
 var _flat := PackedVector2Array()
 
@@ -26,7 +29,7 @@ func _ready() -> void:
 	for p in _points: _flat.append(Vector2(p.x,p.z))
 	for i in sample_count:
 		length += _points[i].distance_to(_points[i+1])
-		var reach := 66.0 if i >= 1540 and i <= 1641 else REACH
+		var reach := 120.0 if i >= 1380 and i <= 1641 else REACH
 		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
 		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*reach)/CELL).floor()
 		for x in range(int(low.x),int(high.x)+1):
@@ -35,8 +38,22 @@ func _ready() -> void:
 				if not _cells.has(key): _cells[key] = []
 				_cells[key].append(i)
 	add_child(preload("res://road/circuit.glb").instantiate())
+	var route: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/bridge.json"))
+	for v in route:
+		bridge.append(Vector3(v[0],v[1],v[2]))
+		var point := Vector2(v[0],v[2])
+		_deck.append(point)
+		var center := Vector2i((point/CELL).floor())
+		for x in range(-2,3):
+			for y in range(-2,3):
+				var key := center + Vector2i(x,y)
+				if not _bridge_cells.has(key): _bridge_cells[key] = []
+				_bridge_cells[key].append(bridge.size()-1)
 	for i in range(1541,1642):
 		_edge.append(_park_point(i,right_width(float(i)/sample_count)))
+	for i in range(1416,1542,14):
+		var palm := _park_point(i,12.3)
+		_islands.append(Vector3(palm.x,0.5,palm.z))
 	for spec in ISLANDS:
 		var loc := _park_point(spec[0],spec[1])
 		_islands.append(Vector3(loc.x,spec[2],loc.z))
@@ -73,8 +90,72 @@ func _project(p: Vector2, candidates: Array, limit: float) -> float:
 	var blend := clampf((p-_flat[index]).dot(segment)/segment.length_squared(),0,1)
 	return (index + blend) * length / sample_count
 
+# The deck is a separate branch. Keep lap counting on the original course.
+const DECK_HALF := 6.0
+const SEA := -2.82
+
+func _deck_index(p:Vector3) -> float:
+	var point := Vector2(p.x,p.z)
+	var key := Vector2i((point/CELL).floor())
+	if not _bridge_cells.has(key): return -1
+	var best := 100.0
+	var index := -1
+	for i: int in _bridge_cells[key]:
+		var d := point.distance_squared_to(_deck[i])
+		if d < best:
+			index = i
+			best = d
+	if index < 0: return -1
+	var tangent := _deck[mini(index+1,_deck.size()-1)]-_deck[maxi(0,index-1)]
+	var advance := (point-_deck[index]).dot(tangent)
+	if index == 0 and advance < 0: return -1
+	if index == _deck.size()-1 and advance > 0: return -1
+	var start := clampi(index if advance>0 else index-1,0,_deck.size()-2)
+	var segment := _deck[start+1]-_deck[start]
+	return start+clampf((point-_deck[start]).dot(segment)/segment.length_squared(),0,1)
+
+func _bridge_sample(index:float) -> Vector3:
+	var i := mini(floori(index),bridge.size()-2)
+	return bridge[i].lerp(bridge[i+1],index-i)
+
+func _over_deck(p:Vector3,index:float) -> bool:
+	if index < 0: return false
+	var d := (_bridge_sample(index)-p).slide(Vector3.UP).length_squared()
+	return d <= DECK_HALF*DECK_HALF
+
+func on_bridge(p:Vector3) -> bool:
+	return _over_deck(p,_deck_index(p))
+
+func bridge_direction(p:Vector3) -> Vector3:
+	var index := maxf(_deck_index(p),0)
+	return (_bridge_sample(index+6)-p).slide(Vector3.UP).normalized()
+
+func bridge_fraction(p:Vector3) -> float:
+	var index := _deck_index(p)
+	if not _over_deck(p,index): return -1
+	return lerpf(1386,1589,index/(bridge.size()-1))/sample_count
+
+func _lateral(p:Vector3,t:float) -> float:
+	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
+	return (p-sample(t)).dot(right)
+
+func surface_y(p:Vector3,t:float) -> float:
+	var i := fposmod(t,1.0)*sample_count
+	var road := sample(t).y
+	if i<1382 or i>1640: return road
+	var index := _deck_index(p)
+	if _over_deck(p,index): return _bridge_sample(index).y
+	if i>=1542: return road
+	return lerpf(road,SEA,clampf((_lateral(p,t)-12.3)/19.7,0,1))
+
+func is_water(p:Vector3,t:float) -> bool:
+	var i := fposmod(t,1.0)*sample_count
+	if i<1382 or i>=1542 or _lateral(p,t)<32: return false
+	return not on_bridge(p)
+
 # Pier dimensions in path sample, right offset, metres. Match coast.py.
-const ISLANDS := [[1574,38,12],[1600,25,7],[1600,49,5],
+const ISLANDS := [[1427,21,2.4],[1469,21,2.4],[1511,21,2.4],
+	[1441,18,1.7],[1483,18,1.7],[1525,18,1.7],[1574,38,12],[1600,25,7],[1600,49,5],
 	[1563,21,2.4],[1618,33,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
 	[1584,12.3,1.65],[1598,12.3,1.65],[1612,12.3,1.65],[1626,12.3,1.65]]
 var _islands := PackedVector3Array()
@@ -98,12 +179,29 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	var idx := fposmod(t,1.0)*sample_count
 	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
 	var lateral := (point-sample(t)).dot(right)
-	if lateral < 0 or idx < 1541 or idx > 1641:
+	if lateral < 0 or idx < 1382 or idx > 1641:
 		var limit := half_width(t)-radius
 		return point-right*(lateral-clampf(lateral,-limit,limit))
+	# The bridge is open at each end. Prevent side entry across the rails.
+	var index := _deck_index(point)
+	if index >= 4:
+		var delta := (point-_bridge_sample(index)).slide(Vector3.UP)
+		var distance := delta.length()
+		if distance <= DECK_HALF:
+			if distance > DECK_HALF-radius:
+				point -= delta.normalized()*(distance-DECK_HALF+radius+0.01)
+			return point
+		if distance < DECK_HALF+radius:
+			point += delta.normalized()*(DECK_HALF+radius-distance+0.01)
+	# The pier fence would otherwise catch slow karts in the overlap at
+	# the bridge landing. Keep a continuous opening between both rails.
+	if idx >= 1582 and idx <= 1596 and lateral > 57:
+		var exit := (bridge[-1]-bridge[-2]).slide(Vector3.UP).normalized()
+		var offset := (point-bridge[-1]).dot(exit.cross(Vector3.UP))
+		if absf(offset) <= DECK_HALF-radius: return point
 	# Project onto the real sloping fence instead of snapping to a lateral
 	# offset. Its long taper forces a glancing blow back along the exit.
-	if lateral > right_width(t)-radius*5:
+	if idx >= 1542 and lateral > right_width(t)-radius*5:
 		var best := INF
 		var closest := point
 		var outward := right

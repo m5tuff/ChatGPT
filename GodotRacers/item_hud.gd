@@ -12,6 +12,7 @@ const COLORS := [WHITE, SKY, PINK, GOLD, MINT]
 const TITLES := ["", "BEACH BALL", "ROCKETS", "TURBO", "SLAP"]
 const HEADING := preload("res://type/Lilita.ttf")
 var aiming := false
+var rear := false
 var active_turbo := false
 var cooldown := 0.0
 var _kind := 0
@@ -95,7 +96,7 @@ func _draw() -> void:
 			_rocket()
 			title += "   ×%d" % _ammo
 			action = "F   Fire • Hold to lock" if aiming else "F   Enter aim mode"
-			hint = "WASD   Aim 360°" if aiming else "Space   Hop / drift"
+			hint = "A/D aim  W front  S rear" if aiming else "Space   Hop / drift"
 		3:
 			_lightning()
 			title += "   %.1fs" % _remaining
@@ -109,7 +110,10 @@ func _draw() -> void:
 	draw_string(HEADING, Vector2(132,155), title,HORIZONTAL_ALIGNMENT_LEFT,-1,25,accent)
 	draw_string(ThemeDB.fallback_font,Vector2(132,182),action,HORIZONTAL_ALIGNMENT_LEFT,-1,17,WHITE)
 	draw_string(ThemeDB.fallback_font,Vector2(132,205),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#cfdafe"))
-	if _kind == 2 and aiming: _crosshair()
+	if _kind == 2 and aiming:
+		draw_style_box(_panel,Rect2(568,26,144,42))
+		draw_string(HEADING,Vector2(568,55),"REAR" if rear else "FRONT",HORIZONTAL_ALIGNMENT_CENTER,144,22,GOLD if rear else MINT)
+		_crosshair()
 
 func _crosshair() -> void:
 	var color := MINT if _lock >= 1 else WHITE

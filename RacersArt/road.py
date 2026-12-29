@@ -173,7 +173,7 @@ for i in range(N):
                 strip(mat,i,-b,-a,h if k is None else k,h)
         forest = 231 <= i < 652
         city = 669 <= i < 1750
-        if side==1 and 1542<=i<1640:
+        if side==1 and 1382<=i<1640:
             if i%6 < 3: lane("cream",6.32,6.51,.013)
             continue
         if forest:
@@ -203,7 +203,7 @@ for i in range(N):
                 box('wall',at(i,9.25*side,.44),F[i],.18,1.08,.22)
                 box('gold',at(i,8.94*side,.76),F[i],.22,.13,.06)
     bend = np.dot(F[(i+7)%N]-F[i-7],R[i])
-    if abs(bend)>.235 and i%14==0 and not 437<i<510:
+    if abs(bend)>.235 and i%14==0 and not 437<i<510 and not (1382<=i<1542 and bend<0):
         side = -np.sign(bend)
         axis = F[i]*.80 + R[i]*side*.6
         right = np.cross(axis,up)*(-side)

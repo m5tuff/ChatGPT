@@ -5,6 +5,9 @@ const INK := Color("#121942db")
 const RADIUS := 113.0
 const SAMPLES := 256
 var ribbon := ArrayMesh.new()
+var branch := PackedVector2Array()
+var map_center := Vector2.ZERO
+var map_scale := 1.0
 var route := PackedVector2Array()
 var draw_order: Array[int] = []
 var icons := PackedVector2Array()
@@ -18,8 +21,14 @@ func setup(track) -> void:
 		var point := Vector2(p.x,p.z)
 		route.append(point)
 		bounds = bounds.expand(point)
+	for p in track.bridge:
+		bounds = bounds.expand(Vector2(p.x,p.z))
+	map_center = bounds.get_center()
+	map_scale = 2*RADIUS/bounds.size[bounds.size.max_axis_index()]
+	for p in track.bridge:
+		branch.append((Vector2(p.x,p.z)-map_center)*map_scale)
 	for i in SAMPLES:
-		route[i] = (route[i]-bounds.get_center())*2*RADIUS/bounds.size[bounds.size.max_axis_index()]
+		route[i] = (route[i]-map_center)*map_scale
 	route.append(route[0])
 	_build_ribbon(track)
 
@@ -60,10 +69,9 @@ func update_positions(game) -> void:
 	for i in range(1 if game.trial else 4):
 		var t: float = game.racers[i].progress_m/game.track.length
 		var point := point_at(t)
-		# Preserve lane separation in the open plaza only.
-		if game.racers[i].lateral > game.track.half_width(t):
-			var normal := (point_at(t+0.002)-point_at(t-0.002)).normalized().orthogonal()
-			point -= normal*(game.racers[i].lateral-game.track.half_width(t))*3.0/7.0
+		var pos: Vector3 = game.cars[i].position
+		if game.racers[i].lateral > game.track.half_width(t) or game.track.on_bridge(pos):
+			point = (Vector2(pos.x,pos.z)-map_center)*map_scale
 		icons.append(point)
 		if i != 0: draw_order.append(i)
 	draw_order.sort_custom(func(a,b): return game.racers[a].progress_m < game.racers[b].progress_m)
@@ -72,7 +80,9 @@ func update_positions(game) -> void:
 
 func _draw() -> void:
 	if route.is_empty(): return
+	draw_polyline(branch,INK,9,true)
 	draw_mesh(ribbon,null)
+	draw_polyline(branch,Color.WHITE,5,true)
 	for i in draw_order:
 		var at := icons[i]
 		var r := 19.0 if i==0 else 15.0

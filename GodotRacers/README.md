@@ -19,11 +19,11 @@ Drive through the blue question boxes before the tunnel, on the city approach, o
 Press **F** to use an item. Space always hops or drifts during racing.
 
 - **Beach ball** — Throw forward. The ball bounces off the road, rails and other karts for ten seconds before it deflates. Look for the yellow stars at each impact.
-- **Rockets** — Press F to enter forward-facing aim mode. The kart follows the course automatically. Use A/D to orbit all the way around and W/S to raise or lower the sight. If W was held on entry, release it first. Tap F for a straight shot or hold the same rival inside the circle for two seconds and release for a homing shot. The third shot restores steering.
+- **Rockets** — Press F to enter forward-facing aim mode. The kart follows the course automatically. W selects the front 180° and S selects the rear 180°. A/D sweeps horizontally within that view. Height adjusts automatically. Tap F for a straight shot or hold the same rival inside the circle for two seconds and release for a homing shot. The third shot restores steering.
 - **Turbo** — Press F for ten seconds of boost.
-- **Slap** — The hand reaches for nearby rivals ahead. Press F for a wide strike and an instant half-second dash. Allow 1.5 seconds between strikes. The hand lasts five strikes or twenty seconds.
+- **Slap** — The whole palm turns up to 20° toward nearby rivals ahead. Press F for a wide strike and an instant half-second dash. Allow 1.5 seconds between strikes. The hand lasts five strikes or twenty seconds.
 
-Sunset Pier opens on the right beside the Ferris wheel. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
+Stay left for the short road to Sunset Pier or take the wide right fork across the bridge to the far side of the Ferris wheel. You can drive on the sand between routes. Landing in water returns you to the nearest point on the road after half a second. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
 
 Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
 

@@ -134,7 +134,7 @@ func advance(s,dt:float,items) -> bool:
 	s.velocity.y -= 19*dt
 	var next: Vector3 = p+s.velocity*dt
 	for i in 4:
-		if i == s.source or game.racers[i].damage: continue
+		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
 		var center: Vector3 = game.cars[i].position+Vector3.UP
 		var closest := Geometry3D.get_closest_point_to_segment(center,p,next)
 		if closest.distance_to(center) >= 1.92: continue
@@ -153,9 +153,9 @@ func advance(s,dt:float,items) -> bool:
 			s.velocity = s.velocity.bounce(normal)*0.96
 			s.strikes += 1
 			_impact(s,next+normal,-normal)
-	var ground: Vector3 = game.track.sample(t)
-	if next.y <= ground.y+1:
-		next.y = ground.y+1
+	var ground: float = game.track.surface_y(next,t)
+	if next.y <= ground+1:
+		next.y = ground+1
 		s.velocity.y = clampf(absf(s.velocity.y)*0.88,5.5,8.0)
 		_impact(s,next-Vector3.UP,Vector3.UP)
 	s.node.position = next

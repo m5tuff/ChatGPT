@@ -31,6 +31,7 @@ var note := AudioStreamPlayer.new()
 var record := ConfigFile.new()
 var persist_records := true
 var clock := 0.0
+var blackout := ColorRect.new()
 
 func _ready():
 	add_child(marks)
@@ -178,6 +179,10 @@ func _ready():
 	add_child(ui)
 	add_child(items)
 	items.setup(self)
+	blackout.color = Color(0,0,0,0)
+	blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.hud.add_child(blackout)
+	blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(tour)
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
@@ -293,7 +298,7 @@ func begin_tour(is_trial: bool):
 
 func driver_view(t: float):
 	var blend := smoothstep(0.0,1.0,t)
-	var dir := slope_heading()
+	var dir := slope_heading(player)
 	var pos := cars[0].position
 	var angle := lerpf(-PI*0.77,0.0,blend)
 	cam.fov = lerpf(43,62,blend)
@@ -331,6 +336,7 @@ func start(is_trial:bool, touring := false):
 		racers.append(Racer.new(self,i,[0.0,-0.5,-4.5,-5.0][i],[0.0 if trial else -1.65,2.4,-3.0,0.1][i]))
 	player = racers[0]
 	items.reset(is_trial)
+	blackout.color.a = 0
 	for i in 3: cars[i+1].visible = not trial
 	grid(0,0)
 	for car in cars: car.reset_physics_interpolation()
@@ -373,16 +379,21 @@ func _update_view(delta):
 	engine.active(ui.sound and state == "race")
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
-	if state == "race":
+	if state == "race" and player.lost == 0:
 		cam.fov = lerpf(cam.fov,62+player.speed*0.38,1-exp(-delta*5))
 
-func slope_heading() -> Vector3:
-	var tangent := forward(player.progress_m/track.length)
+func slope_heading(r: Racer) -> Vector3:
+	var t: float = r.progress_m/track.length
+	if track.on_bridge(r.car.position):
+		var grade: float = track.surface_y(r.car.position+r.heading,t)-track.surface_y(r.car.position-r.heading,t)
+		return (r.heading+Vector3.UP*grade*0.5).normalized()
+	var tangent := forward(t)
 	var grade := tangent.y / tangent.slide(Vector3.UP).length()
-	return (player.heading + Vector3.UP*grade*player.heading.dot(tangent)).normalized()
+	return (r.heading + Vector3.UP*grade*r.heading.dot(tangent)).normalized()
 
 func chase(delta:float):
-	var dir := slope_heading().rotated(Vector3.UP,items.yaw)
+	if player.lost > 0: return
+	var dir := slope_heading(player).rotated(Vector3.UP,items.yaw)
 	dir.y *= cos(items.yaw)
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
@@ -402,12 +413,31 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	elapsed += dt
 	if absf(elapsed) < 0.00001: elapsed = 0.0
 	if not trial and elapsed >= 0:
+		var previous_yaw: float = items.yaw
 		items.control(dt,use_item,steer,float(gas)-float(brake))
+		if absf(items.yaw-previous_yaw) >= PI/2:
+			chase(1)
+			cam.reset_physics_interpolation()
 		if items.auto_drive():
 			steer = items.steering()
 			gas = true
 			brake = false
+	var was_lost := player.lost > 0
 	player.drive(self,before,dt,steer,gas,brake,slide)
+	if player.lost > 0:
+		gas = false
+		if not was_lost:
+			cam.reset_physics_interpolation()
+			items.cancel(0)
+			items.yaw = 0
+		blackout.color.a = 1-smoothstep(0.06,0.46,player.lost)
+	elif was_lost:
+		blackout.color.a = 1
+		cam.fov = 62
+		chase(1)
+		cam.reset_physics_interpolation()
+	elif blackout.color.a > 0:
+		blackout.color.a = maxf(0,blackout.color.a-dt/0.35)
 	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
 	if not trial:
 		for i in 3: pilots[i].drive(self,i,before,dt)
@@ -437,7 +467,8 @@ func separate_karts():
 			var a := racers[i]
 			var b := racers[j]
 			if absf(wrapf(a.progress_m-b.progress_m,-track.length*0.5,track.length*0.5)) >= 2.45: continue
-			if a.damage > 0 or b.damage > 0: continue
+			if a.damage or b.damage or a.lost or b.lost: continue
+			if a.car.position.distance_squared_to(b.car.position)>9: continue
 			var gap := a.lateral-b.lateral
 			if absf(gap) >= 1.6: continue
 			var push := (1.6-absf(gap))*0.5*(1 if gap >= 0 else -1)
@@ -450,7 +481,10 @@ func separate_karts():
 				var t: float = r.progress_m/track.length
 				var right := forward(t).cross(Vector3.UP).normalized()
 				var center: Vector3 = track.sample(t)
-				r.car.position = track.constrain(center+right*r.lateral,t,0.88)
+				if track.on_bridge(r.car.position):
+					right = track.bridge_direction(r.car.position).cross(Vector3.UP)
+				r.car.position = track.constrain(r.car.position+right*(push if r==a else -push),t,0.88)
+				r.car.position.y = track.surface_y(r.car.position,t)
 				r.lateral = (r.car.position-center).dot(right)
 
 func grid(dt: float, _steer: float):
@@ -458,13 +492,13 @@ func grid(dt: float, _steer: float):
 	for i in range(1 if trial else 4):
 		var r := racers[i]
 		if r.progress_m > player.progress_m: rank += 1
-		var tangent := forward(r.progress_m/track.length)
-		var grade := tangent.y / tangent.slide(Vector3.UP).length()
-		var dir := r.heading + Vector3.UP*grade*r.heading.dot(tangent)
+		var dir := slope_heading(r)
 		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
 		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/Racer.SPIN_TIME)
-		if r.damage > 0:
+		if r.lost > 0:
+			r.car.model.position.y = -2.6*smoothstep(0.0,0.36,Racer.RESPAWN-r.lost)
+		elif r.damage > 0:
 			# Spin about the kart center while the chase camera follows the chassis.
 			var time := 2.0-r.damage
 			var arc := time/1.0 if time < 1 else ((time-1)/0.6 if time < 1.6 else (time-1.6)/0.4)
