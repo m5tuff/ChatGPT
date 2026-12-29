@@ -242,7 +242,7 @@ func _add_mill_effects():
 		cloud.material_override = mist
 		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cloud.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		cloud.position = [Vector3(96,24,-225.4), Vector3(96,36,-231.8), Vector3(91.9,38.05,-118.73)][tier]
+		cloud.position = [Vector3(101,23,-225.4), Vector3(104,32,-231.8), Vector3(91.9,38.05,-118.73)][tier]
 		if tier == 2:
 			cloud.name = "Mill chimney plume"
 			cloud.material_override = mist.duplicate()

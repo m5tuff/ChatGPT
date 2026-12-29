@@ -1,5 +1,6 @@
 """Blender 5.3 • Cut-stone pass and alpine massif, in path-relative coordinates."""
 from pathlib import Path
+from mill_channel import channel_x
 import tempfile, json
 from math import sin,cos,pi
 import bpy
@@ -178,6 +179,9 @@ spruce_normals=[]
 def pine(p,h):
     p=p-up*h*.1
     a=rng.uniform(0,pi)
+    # Keep the falling water clear of spruce cards on the ledge.
+    if -251 < p[2] < -210 and abs(p[0]-104) < 5+.25*h:
+        return
     # Three arched sprays form the silhouette on distant ledges. Shared
     # radial normals keep the lighting continuous through their crossings.
     for angle in [a,a+pi/3,a+2*pi/3]:
@@ -348,12 +352,13 @@ for name,(verts,faces,uv) in buffers.items():
         # Carve a saddle along the headwater behind the falls.
         if depth>230 and abs(x-96)<68:
             weight=min(1,(68-abs(x-96))/40,(depth-230)/15)
-            y-=weight*max(0,min(30,y-47))
+            y-=weight*max(0,min(38,y-40))
             v=(x,depth,y)
-        if depth<217 or depth>263 or abs(x-96)>11:
+        offset=abs(x-channel_x(-depth))
+        if depth<217 or depth>263 or offset>11:
             return v
-        weight=min(1,(11-abs(x-96))/5,(263-depth)/10)
-        return x,depth+weight*max(0,231+.49*(y-18)-depth),y
+        weight=min(1,(11-offset)/5,(263-depth)/10)
+        return x,depth+weight*max(0,231+.61*(y-18)-depth),y
     mesh.from_pydata([spillway(v) for v in verts],[],faces)
     if name in ('Granite','Meadow','Ice'):
         mesh.shade_smooth()

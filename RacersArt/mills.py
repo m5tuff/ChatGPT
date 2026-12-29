@@ -131,6 +131,18 @@ for i in range(20):
     beam(wheel(i,4.6,5.6),wheel(i,4.6,8.4),.84,'wood',.19)
 beam((5,3.7,4),(5,3.7,8.7),1.46,'beam',sides=12)
 beam((5,3.7,8.7),(5,3.7,9),.77,'sun',sides=10)
+# Flower boxes and projecting timber brackets below the mill windows.
+for x in (-4.8,-1.6,1.6):
+    box(x,3.32,5.38,2.1,.42,.71,'wood')
+    for s in (-1,1):
+        beam((x+s*.72,2.6,5),(x+s*.72,3.26,5.62),.17,'beam')
+    for j in range(9):
+        u=x+(j-4)*.21
+        oval(u,3.61,5.43,.24,.21,.23,'fern',6)
+        bloom(u,3.8+.08*cos(j*4),5.58,.14,['rose','cream','sun'][j%3])
+for j in range(10):
+    beam(wheel(j*2,1.38,8.35),wheel(j*2+2,1.38,8.35),.24,'wood')
+    oval(*wheel(j*2,1.38,8.52),.105,.105,.08,'sand',6)
 save('Watermill')
 
 # The waterfall feeds two open culverts at the road beyond the tunnel.
@@ -170,8 +182,8 @@ for x in (94.25,97.75):
 pools=[(-88,14.7),(-94,16.3),(-100,16.85),(-109,17.1),(-114,17.27),
        (-126,17.4),(-136,17.55),(-149,17.74),(-159,17.97),(-175,18.1),
        (-190,18.25),(outlet,level(outlet))]
-source=[(inlet,level(inlet)),(-224,18.89),(-227,19.2),(-231,34),
-        (-234,35),(-241,49),(-245,49.2)]
+source=[(inlet,level(inlet)),(-224,18.89),(-227,19.2),(-231,30),
+        (-234,31),(-241,43),(-245,43.2)]
 for section in (pools,source):
     for (z,y),(w,h) in zip(section,section[1:]):
         def edge(d,v,k):
@@ -194,7 +206,7 @@ for section in (pools,source):
 # Abutments on the two mountain shoulders, beyond the waterfall lip.
 for x in (55,137):
     for j in range(10):
-        crag(x+rand(-4,4),39,rand(-275,-259),rand(9,14),rand(30,37),'granite')
+        crag(x+rand(-4,4),32,rand(-275,-259),rand(9,14),rand(30,37),'granite')
 for j in range(55):
     x,z=rand(103,106),rand(-100,-93)
     fern(x,17.1,z,rand(.75,1.71))
@@ -217,7 +229,7 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((96,68,-267),-.08)
+frame((96,61,-267),-.08)
 # Span the saddle with wider masonry arches and footings below the ridge.
 rot=rot @ np.diag([1.25,1,1])
 box(0,1,0,72,1.65,4.4,'slate')
@@ -288,6 +300,10 @@ save('Mill verge')
 frame((0,0,0))
 for x,y,z in lamps:
     box(x,y,z,.51,.6,.51,'sun')
+# Warm pools of light mark the first bend inside the tunnel.
+for i in (446,454,462,470):
+    x,y,z=path[i]
+    box(x,y+10.47,z,1.82,.29,1.32,'sun')
 save('Mill lanterns')
 
 # Blue and lilac hydrangeas with overlapping bracts around the guardian.
@@ -354,3 +370,17 @@ for s,i in [(-1,372),(1,378),(-1,390),(1,408),(-1,414),(1,426)]:
         v=np.cross(u,[0,1,0])*.58
         shape([p-u,p+v,p+u,p-v],[(0,1,2,3)],rng.choice(['rose','rose','cream']))
 save('Blossom banks')
+
+# Break up the bare grass ribbon with low sprays and white daisies.
+frame((0,0,0))
+for s in (-1,1):
+    for i in range(368,437):
+        if sin(i*.51+s)+cos(i*.22)<.12: continue
+        for j in range(3):
+            x,y,z=verge(i,s,rand(.88,2.46),-.12)+rand(0,1)*(path[i+1]-path[i])
+            r=rand(.24,.57)
+            fern(x,y,z,r)
+            if j%2==0:
+                bloom(x,y+r*1.12,z,.126,'cream')
+                bloom(x,y+r*1.12+.071,z,.067,'sun')
+save('Mill wildflowers')

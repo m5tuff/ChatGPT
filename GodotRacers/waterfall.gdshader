@@ -28,7 +28,7 @@ void fragment() {
 		water = mix(water,pool,smoothstep(.42,.91,abs(slope.y)));
 		// Irregular whitewater along the two plunge lines, fading downstream.
 		float distance_to_drop = min(length((world.yz-vec2(19.2,-227.))*vec2(.75,1.)),
-			length(world.yz-vec2(34.5,-233.))*1.55);
+			length(world.yz-vec2(30.5,-233.))*1.55);
 		float churn = texture(ripples,world.xz*.54+vec2(.14,-.6)*TIME).r;
 		float whitewater = 1.-smoothstep(.6,4.7,distance_to_drop+2.4*(.54-churn));
 		water = mix(water,vec3(.86,.97,1.),whitewater*(.72+.28*churn));
