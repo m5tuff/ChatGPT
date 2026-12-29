@@ -278,9 +278,7 @@ def pier(i):
 
 def midway():
     # Keep the optional midway fence and islands aligned with track.gd.
-    def width(i):
-        t=max(0,min((i-1542)/22,(1640-i)/31,1))
-        return 7+55*t*t*(3-2*t)
+    width=quay_width
     def mark(i,d,y=0):
         return P[i]+R[i]*d+up*y
     def rim(i,y=0):
@@ -293,7 +291,7 @@ def midway():
             face('plank',[deck(i,j),deck(i,j+1),deck(i+1,j+1),deck(i+1,j)])
         a,b=rim(i),rim(i+1)
         face('cedar',[a,b,b-6*up,a-6*up])
-        if 1582<=i<1596: continue
+        if 1556<=i<1564: continue
         beam('ocean',a+.31*up,b+.31*up,.32,n=4)
         beam('cream',a+up,b+up,.12,n=5)
         if i%2==0:
@@ -342,7 +340,7 @@ def midway():
                 drum(j*.87-5.22,5.5+end*1.14,.28,.086,.18,'cream',6)
     save('Midway arrivals')
     # Candy-striped kiosks and bunches of helium balloons.
-    for i,d,r,label,paint in [(1563,21,2.4,'GELATO','coral'),(1618,33,3.2,'SPLASH','mint'),(1600,49,5,'ARCADE','plum')]:
+    for i,d,r,label,paint in [(1563,21,2.4,'GELATO','coral'),(1618,27,3.2,'SPLASH','mint')]:
         frame(mark(i,d),-F[i])
         drum(0,-.19,0,r,.5,'cream')
         drum(0,.2,0,r*.91,1.12,paint)
@@ -385,21 +383,51 @@ def midway():
     box('coral',1.23,12.5,0,2.4,1.43,.1)
     save('Sunset carousel')
 
-def surf_bridge():
-    # Cubic tangents keep both the corkscrew approach and last bend drivable.
+def smooth(t):
+    t=min(1,max(0,t))
+    return t*t*(3-2*t)
+
+def quay_width(i):
+    # Race edge curves inland past the wheel, leaving space for the fair.
+    return 7+(59-27*smooth((i-1564)/58))*smooth(min((i-1542)/22,(1640-i)/20))
+
+def terrace(i,d):
+    return edge(i,1,quay_width(i)+d,.08)
+
+def seawall(a,b):
+    for h,k,c in [(0,-.48,'cream'),(-.48,-2.5,'slate'),(-2.5,-5,'ink')]:
+        face(c,[a+h*up,b+h*up,b+k*up,a+k*up])
+
+def promenade():
+    for i in range(1564,1622):
+        for d in range(0,18,3):
+            face('stone' if d in [0,15] else 'plank',
+                 [terrace(i,d),terrace(i,d+3),terrace(i+1,d+3),terrace(i+1,d)])
+        a,b=terrace(i,18),terrace(i+1,18)
+        seawall(a,b)
+        beam('ocean',a+.55*up,b+.55*up,.47,n=4)
+        beam('white',a+up,b+up,.12)
+    seawall(terrace(1564,0),terrace(1564,18))
+    seawall(terrace(1622,18),terrace(1622,0))
+    save('Gelato walk')
+    concessions()
+
+def harbor():
+    global berth
     def cubic(a,b,c,d,steps):
         return [(1-t)**3*a+3*t*(1-t)**2*b+3*t*t*(1-t)*c+t**3*d
                 for t in np.arange(steps)/steps]
     a=edge(1386,1,6.8,.07)
-    m=np.array([-382.,5.7,240.])
-    n=np.array([-303.,5.2,264.])
-    z=edge(1589,1,61.65,.035)
-    path=np.array(cubic(a,np.array([-451.,1.4,177]),np.array([-443.,5.4,218]),m,66)
-                  +cubic(m,np.array([-354.,5.84,250]),np.array([-330.,5.5,264]),n,41)
-                  +cubic(n,np.array([-273.,4.87,264]),z+R[1589]*26+up*2,z,39)+[z])
+    m=np.array([-409.,-.47,212.])
+    n=np.array([-332.,-.47,219.])
+    z=edge(1564,1,58,.045)
+    path=np.array(cubic(a,np.array([-448.,.3,171]),np.array([-443.,-.47,205]),m,46)
+                  +cubic(m,np.array([-388.,-.47,217]),np.array([-355.,-.47,219]),n,39)
+                  +cubic(n,np.array([-309.,-.47,217]),z-F[1564]*13,z,28)+[z])
     (root/'road/bridge.json').write_text(json.dumps(path.round(5).tolist(),separators=(',',':')))
     f=np.gradient(path,axis=0)
     f[:,1]=0
+    f[-1]=F[1564]
     f/=np.linalg.norm(f,axis=1)[:,None]
     right=np.cross(f,up)
     def mark(i,d,y=0):
@@ -407,50 +435,65 @@ def surf_bridge():
     def strip(i,d1,d2,h,c):
         face(c,[mark(i,d1,h),mark(i,d2,h),mark(i+1,d2,h),mark(i+1,d1,h)])
     for i in range(len(path)-1):
-        for j in range(12): strip(i,j-6,j-5,0,'plank')
-        if i%4<2: strip(i,-.085,.085,.023,'cream')
+        for j in range(-8,8,4): strip(i,j,j+4,0,'stone')
+        if i%4<2: strip(i,-.10,.10,.023,'honey')
         for s in [-1,1]:
-            for l,r,c in [(4.97,5.08,'cream'),(5.2,5.71,'coral' if i%2 else 'white'),(5.71,6,'ocean')]:
+            for l,r,c in [(6.6,6.79,'white'),(6.94,7.44,'ocean'),(7.44,8,'cream')]:
                 strip(i,*sorted((s*l,s*r)),.015,c)
-            face('cedar',[mark(i,s*6),mark(i,s*6,-.81),mark(i+1,s*6,-.81),mark(i+1,s*6)],s<0)
+            a,b=mark(i,s*8),mark(i+1,s*8)
+            seawall(a,b) if s>0 else seawall(b,a)
             if i>=4:
-                for h,c,r in [(.29,'ocean',.21),(.68,'cream',.07),(1,'coral',.11)]:
-                    beam(c,mark(i,s*5.96,h),mark(i+1,s*5.96,h),r,n=5)
-                if i%2==0:
-                    beam('white',mark(i,6*s,-.65),mark(i,6*s,1.12),.175)
-                    beam('lemon',mark(i,6*s,1.12),mark(i,6*s,1.28),.19,.12)
-            if i%8==0:
-                foot=mark(i,4.7*s)
-                beam('ocean',foot-up*11,foot-up*.4,.66,n=8)
-                beam('white',foot-up*1.25,foot-up*.41,.85,n=8)
-                beam('ocean',foot-up*3,mark(i,2.38*s,-.51),.32)
-        if i%8==0:
-            beam('blue',mark(i,6,-.56),mark(i,-6,-.56),.48,n=4)
-    save('Coral Crossing')
-    # Suspension towers and drooping cables frame views of the wheel.
-    for i in [8,58,106,138]:
-        frame(path[i],-f[i])
-        for s in [-1,1]:
-            box('coral',s*6.38,6.5,0,1.28,15.2,1.45)
-            box('white',s*6.38,2.1,0,1.51,.85,1.62)
-            box('ocean',s*6.38,.73,0,1.55,1.92,1.68)
-            box('cream',s*6.38,13.4,0,1.45,1.17,1.6)
-            box('lemon',s*6.38,14.4,0,.94,.71,1.12)
-            beam('cream',pt(s*6.38,6,0),pt(s*3,9.3,0),.48,n=4)
-        box('coral',0,10,0,12.7,1.8,1.12)
-        box('white',0,9.1,0,12.7,.25,1.3)
-        panel('PIER',0,10,.61,7.88,1.76)
-    for start,end in [(8,58),(58,106),(106,138)]:
-        for s in [-1,1]:
-            for i in range(start,end+1):
-                t=(i-start)/(end-start)
-                tip=mark(i,6.38*s,13-39*t*(1-t))
-                if i>start:
-                    beam('coral',prev,tip,.185)
-                if i%2==0:
-                    beam('cream',mark(i,6.16*s),tip,.065,n=4)
-                prev=tip
-    save('Suspension towers')
+                beam('slate',a+.36*up,b+.36*up,.48,n=4)
+                beam('lemon' if i%2 else 'ink',a+.72*up,b+.72*up,.19,n=4)
+                if i%4==0: beam('cream',a,a+1.05*up,.19,n=6)
+    save('Marina causeway')
+    # Solid outer apron and breakwater. A continuous crash barrier borders it.
+    corner=np.array([-464.,-.5,268.])
+    def outer(i):
+        if i<=29: return np.array([-464.,-.5,155+(i-12)*113/17])
+        return corner+np.array([(i-29)*54/16,0,0])
+    for i in range(12,45):
+        a,b=outer(i),outer(i+1)
+        for j in range(6):
+            def tile(k,t): return mark(k,8)*(1-t/6)+outer(k)*t/6
+            face('stone',[tile(i,j),tile(i,j+1),tile(i+1,j+1),tile(i+1,j)])
+        seawall(a,b)
+        beam('cream',a,b,.45,n=4)
+    seawall(mark(12,8),outer(12))
+    seawall(outer(45),mark(45,8))
+    # Beacon with a stepped gallery, lantern and striped masonry.
+    frame(np.array([-454.,-.52,256.]),np.array([1.,0.,0.]))
+    for h,k,r,t,c in [(0,2,6,6,'slate'),(2,7,5,4.4,'white'),(7,12,4.4,3.8,'coral'),
+                      (12,17,3.8,3.2,'white'),(17,22,3.2,2.6,'coral'),(22,23,4,4,'ink'),
+                      (23,23.2,4,2.4,'cream'),(23.2,26.8,2.4,2.4,'lemon'),(26.8,30,3.3,.01,'coral')]:
+        beam(c,pt(0,h,0),pt(0,k,0),r,t,20)
+    for j in range(12):
+        x,z=2.4*cos(j*tau/12),2.4*sin(j*tau/12)
+        beam('ink',pt(x,23,z),pt(x,27,z),.14)
+    for x,z in [(-436,248),(-427,248),(-418,248),(-453,217),(-453,199)]:
+        frame(np.array([float(x),-.55,float(z)]),np.array([0.,0.,1.]))
+        for j in range(3):
+            color=paints[(abs(x)+j)%7]
+            box(color,0,1.6,j*4,7,3.2,3.6)
+            for k in range(-3,4): box('cream',k,1.6,j*4+1.8,.11,3.18,.09)
+    # Painted loading bays, wheel stops and cargo stacks.
+    frame(np.array([-445.,-.36,238.]),np.array([0.,0.,1.]))
+    for x in range(-14,28,8):
+        box('honey',x,0,13,.22,.025,23)
+        box('cream',x+3.9,0,24,7.8,.025,.24)
+        box('slate',x+3.9,.16,23,4.8,.42,.48)
+    for x,z in [(-454,233),(-441,224)]:
+        frame(np.array([float(x),-.50,float(z)]),np.array([1.,0.,0.]))
+        for j in range(3):
+            for k in range(2 if j==0 else 1):
+                box('honey',j*2.7,k*2.5+1.25,0,2.4,2.46,2.5)
+                for side in (-1,1):
+                    box('cedar',j*2.7+.82*side,k*2.5+1.25,0,.19,2.55,2.61)
+    save('Beacon and freight wharf')
+    rail=path+8*right
+    def berth(x):
+        return np.array([x,*[np.interp(x,rail[36:,0],rail[36:,k]) for k in (1,2)]])
+    fleet()
 
 assert len(P)==1800
 for start in range(960,1750,60):
@@ -500,7 +543,11 @@ for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(112,155))
 save('Regatta Sunset')
 pier(1574)
 midway()
-surf_bridge()
+for module in ['gelato','marina']:
+    source=Path(__file__).with_name(module+'.py')
+    exec(compile(source.read_text(),str(source),'exec'))
+harbor()
+promenade()
 (root/'road/coast_boxes.json').write_text(json.dumps(boxes))
 print(len(boxes),'buildings',sum(len(o.data.polygons) for o in bpy.context.scene.objects),'polygons')
 bpy.ops.export_scene.gltf(filepath=str(root/'coast.glb'),export_format='GLB',export_yup=True)

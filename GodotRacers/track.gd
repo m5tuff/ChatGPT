@@ -91,7 +91,7 @@ func _project(p: Vector2, candidates: Array, limit: float) -> float:
 	return (index + blend) * length / sample_count
 
 # The deck is a separate branch. Keep lap counting on the original course.
-const DECK_HALF := 6.0
+const DECK_HALF := 8.0
 const SEA := -2.82
 
 func _deck_index(p:Vector3) -> float:
@@ -133,7 +133,7 @@ func bridge_direction(p:Vector3) -> Vector3:
 func bridge_fraction(p:Vector3) -> float:
 	var index := _deck_index(p)
 	if not _over_deck(p,index): return -1
-	return lerpf(1386,1589,index/(bridge.size()-1))/sample_count
+	return lerpf(1386,1564,index/(bridge.size()-1))/sample_count
 
 func _lateral(p:Vector3,t:float) -> float:
 	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
@@ -155,8 +155,8 @@ func is_water(p:Vector3,t:float) -> bool:
 
 # Pier dimensions in path sample, right offset, metres. Match coast.py.
 const ISLANDS := [[1427,21,2.4],[1469,21,2.4],[1511,21,2.4],
-	[1441,18,1.7],[1483,18,1.7],[1525,18,1.7],[1574,38,12],[1600,25,7],[1600,49,5],
-	[1563,21,2.4],[1618,33,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
+	[1441,18,1.7],[1483,18,1.7],[1525,18,1.7],[1574,38,12],[1600,25,7],
+	[1563,21,2.4],[1618,27,3.2],[1556,12.3,1.65],[1570,12.3,1.65],
 	[1584,12.3,1.65],[1598,12.3,1.65],[1612,12.3,1.65],[1626,12.3,1.65]]
 var _islands := PackedVector3Array()
 var _edge := PackedVector3Array()
@@ -170,7 +170,7 @@ func park_prizes() -> PackedVector3Array:
 func right_width(t:float) -> float:
 	var i := fposmod(t,1.0)*sample_count
 	if i <= 1542 or i >= 1640: return half_width(t)
-	return 7.0+55.0*smoothstep(0,1,minf((i-1542)/22,(1640-i)/31))
+	return 7.0+(59.0-27.0*smoothstep(1564,1622,i))*smoothstep(0,1,minf((i-1542)/22,(1640-i)/20))
 
 func wall_normal(point:Vector3,t:float,radius:float) -> Vector3:
 	return (point-constrain(point,t,radius)).normalized()
@@ -193,12 +193,6 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 			return point
 		if distance < DECK_HALF+radius:
 			point += delta.normalized()*(DECK_HALF+radius-distance+0.01)
-	# The pier fence would otherwise catch slow karts in the overlap at
-	# the bridge landing. Keep a continuous opening between both rails.
-	if idx >= 1582 and idx <= 1596 and lateral > 57:
-		var exit := (bridge[-1]-bridge[-2]).slide(Vector3.UP).normalized()
-		var offset := (point-bridge[-1]).dot(exit.cross(Vector3.UP))
-		if absf(offset) <= DECK_HALF-radius: return point
 	# Project onto the real sloping fence instead of snapping to a lateral
 	# offset. Its long taper forces a glancing blow back along the exit.
 	if idx >= 1542 and lateral > right_width(t)-radius*5:

@@ -467,6 +467,23 @@ func check_bay(game):
 		assert(road.on_bridge(point) and not road.is_water(point,t))
 		assert(road.constrain(point,t,0.85).distance_to(point)<0.02)
 		assert(absf(road.surface_y(point,t)-point.y)<0.02)
+	# Both the cargo apron and the concessions sit behind continuous barriers.
+	for i in range(12,46):
+		var right: Vector3 = (road.bridge[i+1]-road.bridge[i-1]).cross(Vector3.UP).normalized()
+		var wall: Vector3 = road.bridge[i]+right*(road.DECK_HALF-0.1)
+		var t: float = road.closest_meters(wall)/road.length
+		assert((wall-road.constrain(wall,t,0.85)).dot(right)>0.6)
+	for i in range(1565,1622):
+		var t: float = float(i)/road.sample_count
+		var wall: Vector3 = road._park_point(i,road.right_width(t))
+		assert(wall.distance_to(road.constrain(wall,t,0.85))>0.75)
+	# Follow the open lane past the wheel, carousel and last booth.
+	for i in range(1564,1640):
+		var t: float = float(i)/road.sample_count
+		var lane: float = road.right_width(t)-lerpf(8,4.5,smoothstep(1608,1617,i))
+		if i >= 1622: lane = maxf(0,33-2.4*(i-1622))
+		var pos: Vector3 = road._park_point(i,lane)
+		assert(road.constrain(pos,t,0.85).distance_to(pos)<0.01)
 	var coast: float = 1465.0/road.sample_count
 	r.progress_m = (1+coast)*road.length
 	r.car.position = road._park_point(1465,18)
