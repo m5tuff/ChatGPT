@@ -96,6 +96,19 @@ for j,(name,rgb) in enumerate([('basalt',(87,93,115)),('shale',(133,133,145)),('
         for b in range(38):
             shade=flecks.randrange(-13,14)
             draw.point((x+a,986+b),tuple(v+shade for v in rgb))
+# Share the shallows tile with a sunset LED backdrop.
+regions['reef']=(1027,663,506,102)
+regions['LIVE']=(1027,773,506,248)
+for line in range(254):
+    draw.line((1024,770+line,1535,770+line),(48+int(199*line/254),28,114+int(37*line/254)))
+for y in range(790,996):
+    if y>875 and y%14<5: continue
+    r=int(max(0,103**2-(y-893)**2)**.5)
+    draw.line((1280-r,y,1280+r,y),(255,230-int((y-790)*.8),80))
+for x in range(1032,1532,13):
+    draw.rectangle((x,1019-abs(int(50*sin(x*.02)))-14,x+8,1020),'#1ddcd5')
+font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',58)
+draw.text((1280,886),'SUNSET LIVE',anchor='mm',font=font,fill='white',stroke_width=6,stroke_fill='#1a1346')
 tmp=tempfile.TemporaryDirectory()
 atlas=Path(tmp.name)/'boardwalk.png'
 sheet.save(atlas)
@@ -598,11 +611,14 @@ for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(112,155))
 save('Regatta Sunset')
 pier(1574)
 midway()
-for module in ['gelato','marina']:
+for module in ['gelato','marina','bandstand','port','highrise']:
     source=Path(__file__).with_name(module+'.py')
     exec(compile(source.read_text(),str(source),'exec'))
 harbor()
 promenade()
+festival()
+port()
+highrise()
 (root/'road/coast_boxes.json').write_text(json.dumps(boxes))
 print(len(boxes),'buildings',sum(len(o.data.polygons) for o in bpy.context.scene.objects),'polygons')
 bpy.ops.export_scene.gltf(filepath=str(root/'coast.glb'),export_format='GLB',export_yup=True)

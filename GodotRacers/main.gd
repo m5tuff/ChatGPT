@@ -151,6 +151,13 @@ func _ready():
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name == "Tarmac":
 			mesh.material_override = asphalt
+		elif mesh.name in ["Festival LEDs","Festival host","Promenade festival audience"]:
+			# Shared atlas supplies a little stage fill beneath the canopy, including on WebGL.
+			var lit := mesh.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+			lit.emission_enabled = true
+			lit.emission_texture = lit.albedo_texture
+			lit.emission_energy_multiplier = 1.15 if mesh.name == "Festival LEDs" else 0.26
+			mesh.material_override = lit
 		elif mesh.name.begins_with("Alpine ridge "):
 			mesh.material_override = skyline
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

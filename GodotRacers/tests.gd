@@ -34,7 +34,9 @@ func run():
 		var w: float = game.track.widths[i]
 		assert(w >= 7.0 and w <= 10.0 and absf(w-game.track.widths[i-1]) < 0.12)
 		if i >= 668 or (i >= 433 and i <= 515): assert(w == 7.0)
-	for part in ["Shoulder", "Cedar"]:
+	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
+	for part in ["Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var surface = game.track.find_child("Tarmac", true, false).material_override
 	assert(surface.shader == preload("res://road/asphalt.gdshader"))
@@ -492,7 +494,12 @@ func check_bay(game):
 		var wall: Vector3 = road.bridge[i]+right*(road.DECK_HALF-0.1)
 		var t: float = road.closest_meters(wall)/road.length
 		assert((wall-road.constrain(wall,t,0.85)).dot(right)>0.6)
-	for i in range(1565,1622):
+	# Neither the port behind the hotels nor the festival deck is a driving surface.
+	for i in range(1180,1375):
+		var t: float = float(i)/road.sample_count
+		var wall: Vector3 = road._park_point(i,road.right_width(t))
+		assert(wall.distance_to(road.constrain(wall,t,0.85))>0.75)
+	for i in range(1565,1665):
 		var t: float = float(i)/road.sample_count
 		var wall: Vector3 = road._park_point(i,road.right_width(t))
 		assert(wall.distance_to(road.constrain(wall,t,0.85))>0.75)
