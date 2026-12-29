@@ -38,6 +38,8 @@ def save(name):
         mesh.materials.append(materials[color])
     for f, m in zip(mesh.polygons,slots):
         f.material_index = mesh.materials.find(m)
+        if name == "Pinecrest guardian" and m in ("chalk", "ivory"):
+            f.use_smooth = True
     if 'cloth' in slots or 'goldflag' in slots:
         uv=mesh.uv_layers.new()
         for f,m in zip(mesh.polygons,slots):

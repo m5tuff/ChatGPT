@@ -266,6 +266,9 @@ prev=None
 for i in range(376,585):
     fade=min(1,(i-376)/30,(584-i)/32)
     rise=(.84+.16*sin(.075*i)+.085*cos(.31*i))*fade
+    # Terrace the outer cliff down to a low shoulder west of the falls.
+    opening=np.clip((i-533)/15,0,1)
+    rise*=1-.88*opening*opening*(3-2*opening)
     scallop=2.1*sin(i*.27)+1.2*sin(i*.53)+.6*cos(i*1.75)
     row=[]
     for j,(d,y) in enumerate(profile):
@@ -343,14 +346,14 @@ for name,(verts,faces,uv) in buffers.items():
     def spillway(v):
         x,depth,y=v
         # Carve a saddle along the headwater behind the falls.
-        if depth>241 and abs(x-96)<37:
-            weight=min(1,(37-abs(x-96))/15,(depth-241)/14)
-            y-=weight*max(0,min(23,y-54))
+        if depth>230 and abs(x-96)<68:
+            weight=min(1,(68-abs(x-96))/40,(depth-230)/15)
+            y-=weight*max(0,min(30,y-47))
             v=(x,depth,y)
         if depth<217 or depth>263 or abs(x-96)>11:
             return v
         weight=min(1,(11-abs(x-96))/5,(263-depth)/10)
-        return x,depth+weight*max(0,231+.43*(y-18)-depth),y
+        return x,depth+weight*max(0,231+.49*(y-18)-depth),y
     mesh.from_pydata([spillway(v) for v in verts],[],faces)
     if name in ('Granite','Meadow','Ice'):
         mesh.shade_smooth()

@@ -117,7 +117,7 @@ func run():
 				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
 				assert(game.cam.is_position_in_frustum(Vector3(160,0,215)))
 			if shot==1:
-				assert(game.cam.is_position_in_frustum(Vector3(96,76,-267)))
+				assert(game.cam.is_position_in_frustum(Vector3(96,70,-267)))
 				assert(game.cam.is_position_in_frustum(Vector3(96,22,-119)))
 				assert(game.cam.is_position_in_frustum(Vector3(155,24,-148)))
 			if shot==2:

@@ -41,6 +41,20 @@ h-=np.maximum(np.abs(angle-3.16)-1.77,0)*920
 # Move the western ridge as one continuous surface, fading toward the north.
 west=np.clip((-x-140)/122,0,1)*np.clip((z+250)/210,0,1)
 x=x-336*west**2*(3-2*west)
+# Two distant passes keep a strip of sky behind the viaduct and
+# along the westward sightline as the race emerges from the tunnel.
+def pass_weight(offset, radius):
+    w=np.clip(1-np.abs(offset)/radius,0,1)
+    return w*w*(3-2*w)
+# Shape the distant saddle by elevation angle from the middle of
+# the Mills pan, preserving the left shoulder behind the first arches.
+distance=np.maximum(-z-55.5,1)
+bearing=(x-98)/distance
+north=pass_weight(bearing-.09,.30)*np.clip((-z-275)/45,0,1)
+skyline=30.5+distance*(.36-.19*north)+noise(x,z,27)*12
+h-=np.maximum(h-skyline,0)*np.clip(north*8,0,1)
+westward=pass_weight(z+199,190)*np.clip((-x-275)/95,0,1)
+h-=np.maximum(h,0)*(.72*westward)
 points=np.stack([x,h,z],axis=-1)
 dr,da=np.gradient(points,axis=(0,1))
 normal=np.cross(dr,da)

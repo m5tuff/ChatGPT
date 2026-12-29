@@ -171,7 +171,7 @@ pools=[(-88,14.7),(-94,16.3),(-100,16.85),(-109,17.1),(-114,17.27),
        (-126,17.4),(-136,17.55),(-149,17.74),(-159,17.97),(-175,18.1),
        (-190,18.25),(outlet,level(outlet))]
 source=[(inlet,level(inlet)),(-224,18.89),(-227,19.2),(-231,34),
-        (-234,35),(-241,56),(-245,56.2)]
+        (-234,35),(-241,49),(-245,49.2)]
 for section in (pools,source):
     for (z,y),(w,h) in zip(section,section[1:]):
         def edge(d,v,k):
@@ -194,7 +194,7 @@ for section in (pools,source):
 # Abutments on the two mountain shoulders, beyond the waterfall lip.
 for x in (55,137):
     for j in range(10):
-        crag(x+rand(-4,4),48,rand(-275,-259),rand(9,14),rand(35,47),'granite')
+        crag(x+rand(-4,4),39,rand(-275,-259),rand(9,14),rand(30,37),'granite')
 for j in range(55):
     x,z=rand(103,106),rand(-100,-93)
     fern(x,17.1,z,rand(.75,1.71))
@@ -217,7 +217,7 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((96,74,-267),-.08)
+frame((96,68,-267),-.08)
 # Span the saddle with wider masonry arches and footings below the ridge.
 rot=rot @ np.diag([1.25,1,1])
 box(0,1,0,72,1.65,4.4,'slate')
@@ -337,3 +337,20 @@ for j in range(44):
         for k in range(rng.integers(5,13)):
             bloom(x+.16*sin(k),y-.24*k,1.85,.38-.018*k,rng.choice(['moss','pine','fern']))
 save('Tunnel garden')
+
+# Loose drifts of blossom and dense planting at alternating lantern feet.
+frame((0,0,0))
+for s,i in [(-1,372),(1,378),(-1,390),(1,408),(-1,414),(1,426)]:
+    for j in range(7):
+        x,y,z=verge(i+j//2-1,s,rand(1.33,2.25),-.16)
+        fern(x,y,z,rand(.39,.68))
+        if j%3==0: hydrangea(x,y+.13,z,rand(.42,.63))
+    for j in range(23):
+        k=i+rng.integers(-2,3)
+        p=verge(k,s,-rand(.8,2.36),.047)
+        p+=rand(0,1)*(path[k+1]-path[k])
+        a=rand(0,pi)
+        u=np.array([cos(a),0,sin(a)])*rand(.064,.151)
+        v=np.cross(u,[0,1,0])*.58
+        shape([p-u,p+v,p+u,p-v],[(0,1,2,3)],rng.choice(['rose','rose','cream']))
+save('Blossom banks')
