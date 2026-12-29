@@ -32,8 +32,8 @@ def fern(x,y,z,r):
 def bloom(x,y,z,r,m):
     carve([(x,y-r,z,.4*r,.4*r),(x,y,z,r,r),(x,y+.8*r,z,.61*r,.61*r)],m,5)
 
-fox=(128,20.8,-73)
-frame(fox,-1.02)
+fox=(127,21.4,-74)
+frame(fox,-.86)
 crag(0,-6,0,4.7,6,'granite')
 oval(0,-.38,0,3.35,.58,2.82,'moss')
 for i in range(26):
@@ -45,7 +45,7 @@ for i in range(26):
         bloom(x+rand(-.65,.65),rand(-1.58,-1.16),z+rand(-.6,.6),.32,rng.choice(['violet','azure','rose']))
 save('Fox garden')
 
-frame(fox,-1.02)
+frame(fox,-.86)
 carve([(.38,0,0,1.35,.96),(.48,.88,0,1.39,1.12),(.26,1.78,0,1.21,.95),
        (-.42,2.89,0,1.02,.85),(-.72,3.92,0,.68,.67)],'chalk')
 oval(-.87,2.66,0,.78,1.07,.89,'ivory')
@@ -74,7 +74,7 @@ for x,y,z,r in [(-.08,4.84,0,.34),(1.58,1.83,.36,.48),(.93,2.09,.87,.35),(.43,2.
         oval(x+rand(-r,r),y+rand(-.1,.1),z+rand(-r,r),r*.57,.16,r*.56,rng.choice(['fern','moss','lime']),7)
 save('Pinecrest guardian')
 
-frame(fox,-1.02)
+frame(fox,-.86)
 for s in (-1,1):
     oval(-1.66,4.32,s*.957,.26,.167,.105,'shine')
     for j in range(32):
@@ -87,7 +87,7 @@ for s in (-1,1):
     oval(-4+s*.19,3.19,.25,.18,.12,.08,'azure')
 save('Guardian light')
 
-frame((96,18,-119),-.18)
+frame((96,19.5,-119),-.18)
 box(0,1.7,0,13,11,10,'cream')
 box(0,-.7,0,13.4,6,10.45,'stone')
 for x in (-6.4,-3.2,0,3.2,6.4):
@@ -107,11 +107,23 @@ for s in (-1,1):
         z=j*.94-5.64
         beam((0,12,z),(s*7.6,6.4,z),.46,'red' if j%3 else 'scarlet',.95)
     beam((0,12,6.2),(s*7.6,6.4,6.2),.51,'wood',.31)
+# Shutters, gable timbers and a row of terracotta ridge tiles.
+for s in (-1,1):
+    beam((s*5.7,7.25,5.17),(s*2.7,9.52,5.17),.25,'wood')
+    for x in (1.4,3.8):
+        box(s*x,7.85,5.1,.19,1.65,.18,'wood')
+    box(s*1.12,9,5.21,.43,1.63,.15,'wood')
+for j in range(13):
+    beam((0,12.19,j-6.3),(0,12.19,j-5.36),.48,'scarlet',sides=8)
+for j in range(8):
+    box(-4,10.36+j*.4,1,1.53,.37,1.62,'stone' if j%2 else 'slate')
 box(-4,10,1,1.41,7,1.51,'stone')
 box(-4,13.5,1,1.85,.56,1.9,'beam')
 def wheel(i,r,z):
+    r*=1.02
     return (5+r*cos(i*pi/10),3.7+r*sin(i*pi/10),z)
 for i in range(20):
+    beam(wheel(i,4.7,8.35),wheel(i,4.7,8.6),.21,"sand",sides=6)
     for z in (5.8,8.2):
         beam(wheel(i,4.7,z),wheel(i+1,4.7,z),.46,'wood',.41)
         if i%2==0:
@@ -188,7 +200,7 @@ for j in range(55):
     fern(x,17.1,z,rand(.75,1.71))
 save('Mill banks')
 
-frame((102,22,-100),-.24)
+frame((102,20.3,-100),-.24)
 for s in (-1,1):
     for j in range(7):
         box(s*8.46,-5.24+j*.72,0,3.3,.7,4.2,"stone" if j%2 else "granite")
@@ -205,7 +217,7 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((96,79,-267),-.08)
+frame((96,74,-267),-.08)
 # Span the saddle with wider masonry arches and footings below the ridge.
 rot=rot @ np.diag([1.25,1,1])
 box(0,1,0,72,1.65,4.4,'slate')
@@ -224,7 +236,13 @@ for i in range(-3,4):
         for z in (-2,2):
             shape([(a[0],a[1],z),(b[0],b[1],z),(b[0],1,z),(a[0],1,z)],
                   [(0,1,2,3) if z>0 else (3,2,1,0)],'granite')
-    if i%2==0: banner(1,x-10)
+    if i%2==0:
+        box(x,5.7,0,.16,7.1,.16,"iron")
+        shape([(x,4.3,0),(x+2.55,4.3,0),(x+2.55,8.94,0),(x,8.94,0)],[(0,1,2,3)],"cloth")
+for z in (-2,2):
+    box(0,3.25,z,72,.19,.19,'wood')
+    for i in range(-35,36,2):
+        box(i,2.7,z,.2,1.2,.23,'stone')
 save('Mill viaduct')
 
 for i in (377,392,421):
@@ -254,7 +272,7 @@ for s in (-1,1):
                 for dx in (-.26,.26):
                     for dz in (-.26,.26):
                         box(x+dx,y+2,z+dz,.052,.74,.052,'iron')
-            if i<436 and (s==1 and i<400 or s==-1 and i<378):
+            if (s==1 and i<400) or (s==-1 and i<414):
                 for h in (.48,1.08):
                     beam(verge(i,s,2.77,h),verge(i+6,s,2.77,h),.18,'wood')
         if i<410:
@@ -271,3 +289,51 @@ frame((0,0,0))
 for x,y,z in lamps:
     box(x,y,z,.51,.6,.51,'sun')
 save('Mill lanterns')
+
+# Blue and lilac hydrangeas with overlapping bracts around the guardian.
+def hydrangea(x,y,z,r):
+    fern(x,y-.35*r,z,1.18*r)
+    palette=rng.choice([['violet','plum','violet'],['azure','violet','azure'],['rose','plum','rose']])
+    for j in range(10):
+        a=j*2.4
+        d=r*(.14+.055*j)
+        bloom(x+d*cos(a),y+r*(1.17-.065*j),z+d*sin(a),.31*r,rng.choice(palette))
+
+frame(fox,-.86)
+for j in range(17):
+    a=j*.34
+    x,z=3.63*cos(a),3.12*sin(a)
+    hydrangea(x,-1.15,z,rand(.65,1.08))
+for j in range(36):
+    a=j*2.4
+    bloom(2.77*cos(a),-.13,2.26*sin(a),rand(.18,.37),rng.choice(['lime','fern','moss']))
+save('Guardian hydrangeas')
+
+# Cluster stones in the stream and around the two bridge landings.
+frame((0,0,0))
+for i in range(33):
+    z=rand(-110,-93)
+    x=channel_x(z)+rng.choice([-1,1])*rand(2.6,4.8)
+    crag(x,14,z,rand(.44,1.46),rand(2.67,4.21),'granite')
+for s in (-1,1):
+    for j in range(12):
+        x,z=102+s*rand(6.6,8.72),-100+s*1.97+rand(-2.2,2.2)
+        crag(x,14,z,rand(1.05,1.89),rand(4.32,5.5),'slate')
+        fern(x,18.55,z,rand(.81,1.34))
+for i in range(365,430,3):
+    x,y,z=verge(i,-1,rand(3.35,4.9),-.49)
+    hydrangea(x,y,z,rand(.57,.98))
+save('Mill shallows')
+
+# Flowering ledge over the arch with trailing vines between the blocks.
+frame(path[443])
+for j in range(44):
+    a=rand(.14,3)
+    x=12.4*cos(a)
+    y=3+9.85*sin(a)
+    shrub(x,y,1.43,rand(.76,1.39))
+    if j%3==0: hydrangea(x,y+.67,1.74,.77)
+    if j%2==0:
+        for k in range(rng.integers(5,13)):
+            bloom(x+.16*sin(k),y-.24*k,1.85,.38-.018*k,rng.choice(['moss','pine','fern']))
+save('Tunnel garden')

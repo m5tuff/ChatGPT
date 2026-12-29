@@ -57,7 +57,7 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Pinecrest guardian","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	var viaduct: AABB = game.track.find_child("Mill viaduct",true,false).get_aabb()
@@ -117,7 +117,7 @@ func run():
 				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
 				assert(game.cam.is_position_in_frustum(Vector3(160,0,215)))
 			if shot==1:
-				assert(game.cam.is_position_in_frustum(Vector3(96,81,-267)))
+				assert(game.cam.is_position_in_frustum(Vector3(96,76,-267)))
 				assert(game.cam.is_position_in_frustum(Vector3(96,22,-119)))
 				assert(game.cam.is_position_in_frustum(Vector3(155,24,-148)))
 			if shot==2:

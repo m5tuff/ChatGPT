@@ -21,6 +21,7 @@ void fragment() {
 		vec2 flow = world.xz * vec2(.15,.24) - vec2(0.,TIME*.29);
 		float wave = texture(ripples, flow).r + texture(ripples,flow.yx*1.7 + TIME*.08).r;
 		float lip = min(abs(world.z+197.46), min(abs(world.z+227.), abs(world.z+234.)));
+		lip = min(lip, min(abs(world.z+109.6),abs(world.z+98.1)));
 		float froth = smoothstep(1.19,1.56,wave+.64*(1.-smoothstep(.2,2.,lip)));
 		vec3 pool = mix(vec3(.045,.34,.43)*(.6+wave*.48), vec3(.87,.98,1.),froth);
 		vec3 slope = normalize(cross(dFdx(world), dFdy(world)));
