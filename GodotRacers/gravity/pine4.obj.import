@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://uesx13c27lmc"
+path="res://.godot/imported/pine4.obj-bf7c62f815ce28a49536c42a9fc412bd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/pine4.obj-bf7c62f815ce28a49536c42a9fc412bd.mesh"]
+
+source_file="res://gravity/pine4.obj"
+dest_files=["res://.godot/imported/pine4.obj-bf7c62f815ce28a49536c42a9fc412bd.mesh", "res://.godot/imported/pine4.obj-bf7c62f815ce28a49536c42a9fc412bd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

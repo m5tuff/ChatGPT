@@ -23,8 +23,16 @@ func reset():
 	previous_offset = 0
 
 func advance(r, game, dt: float, gas: bool, brake: bool, held: bool):
+	# Sand is the accessible soft shoulder here. Keep the wooden deck fast.
+	var track = game.track
+	var t: float = r.progress_m/track.length
+	var index: float = fposmod(t,1.0)*track.sample_count
+	var rough: bool = index >= 1382 and index < 1542 and r.lateral > maxf(12.3,track.right_width(t)) and not track.on_bridge(r.car.position)
+	drive_surface(r,dt,gas,brake,held,Vector3.UP,rough,game.engine.bounce if r.human and game.ui.sound else Callable(),game.beep.bind(1300) if r.human else Callable())
+
+func drive_surface(r, dt: float, gas: bool, brake: bool, held: bool, up: Vector3, rough: bool, bounce: Callable, reward: Callable):
 	var old_offset: float = r.slip
-	var velocity: Vector3 = r.heading*r.speed + r.heading.cross(Vector3.UP)*sideways
+	var velocity: Vector3 = r.heading*r.speed + r.heading.cross(up)*sideways
 	var steering: float = r.steer
 	if r.drift:
 		steering = r.drift_side * maxf(0.2, steering*r.drift_side)
@@ -33,19 +41,14 @@ func advance(r, game, dt: float, gas: bool, brake: bool, held: bool):
 	# Original offset feedback at 60 Hz, independent of physics tick rate.
 	yaw += (old_offset - previous_offset) * (25.0/60.0)
 	previous_offset = old_offset
-	_slide(r, game, dt, held)
+	_slide(r,dt,held,bounce,reward)
 	# The visual chassis faces into the bend. Its travel axis trails by slip.
-	r.heading = r.heading.rotated(Vector3.UP, r.slip-old_offset-yaw).normalized()
+	r.heading = r.heading.rotated(up, r.slip-old_offset-yaw).normalized()
 	r.speed = velocity.dot(r.heading)
-	sideways = velocity.dot(r.heading.cross(Vector3.UP))
+	sideways = velocity.dot(r.heading.cross(up))
 	# Rotate freely in flight without redirecting momentum until touchdown.
 	if r.air > 0: return
 	sideways = move_toward(sideways, 0.0, GRIP*dt)
-	# Sand is the accessible soft shoulder here. Keep the wooden deck fast.
-	var track = game.track
-	var t: float = r.progress_m/track.length
-	var index: float = fposmod(t,1.0)*track.sample_count
-	var rough: bool = index >= 1382 and index < 1542 and r.lateral > maxf(12.3,track.right_width(t)) and not track.on_bridge(r.car.position)
 	if rough and (gas or r.boost > 0 or (brake and r.speed < 0)):
 		r.speed /= pow(1.06,60.0*dt)
 	if r.dash_left > 0:
@@ -62,18 +65,18 @@ func advance(r, game, dt: float, gas: bool, brake: bool, held: bool):
 	else:
 		r.speed = move_toward(r.speed, 0.0, (24.0 if rough else 3.0)*SCALE*dt)
 
-func _slide(r, game, dt: float, held: bool):
+func _slide(r, dt: float, held: bool, bounce: Callable, reward: Callable):
 	if held and not r.space_down and r.air <= 0:
 		r.air = HOP
 		window = 0.5
-		if r.human and game.ui.sound: game.engine.bounce(true)
+		if bounce.is_valid(): bounce.call(true)
 	r.space_down = held
 	if r.air > 0:
 		r.air -= dt
 		if r.air < 0.00001:
 			r.air = 0
 			r.car.land_glitter()
-			if r.human and game.ui.sound: game.engine.bounce(false)
+			if bounce.is_valid(): bounce.call(false)
 	var fast: bool = r.speed >= TOP * 0.4 * (1.4 if r.boost > 0 else 1.0)
 	if window > 0 and held and fast and r.steer != 0 and not r.drift:
 		r.drift = true
@@ -83,7 +86,7 @@ func _slide(r, game, dt: float, held: bool):
 	if r.drift and (not held or not fast):
 		if fast and r.boost <= 0 and drift_time > 1.5:
 			r.boost = 2.0 if drift_time > 4.0 else 0.8
-			if r.human: game.beep(1300)
+			if reward.is_valid(): reward.call()
 		r.drift = false
 		drift_time = 0
 		r.charge = 0

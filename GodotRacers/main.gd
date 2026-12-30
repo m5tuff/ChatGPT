@@ -17,6 +17,7 @@ var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
 var ui = preload("res://ui.gd").new()
 var cam := Camera3D.new()
+var chase_rig := preload("res://gravity/chase.gd").new()
 var sun := DirectionalLight3D.new()
 var race_lod := 1.0
 var cars: Array[Node3D] = []
@@ -592,16 +593,19 @@ func chase(delta:float):
 	if player.lost > 0: return
 	var dir := slope_heading(player)
 	var pos := cars[0].position
-	var distance := 6.5
 	if player.original:
-		var base := 85.0 if ui.phone and ui.hud.size.y > ui.hud.size.x else 65.0
-		distance /= clampf(cam.fov/base,1.0,1.1)
+		var shake := sin(clock*80)*0.043 if ui.camera_shake and player.boost>0 else 0.0
+		chase_rig.follow(cam,delta,pos,dir,dir.cross(Vector3.UP).cross(dir).normalized(),shake,state=="finish")
+		return
+	chase_rig.forward = Vector3.ZERO
+	var distance := 6.5
 	var target := pos-dir*distance+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
 
 func _physics_process(delta):
+	if state == "finish" and player.original: chase(delta)
 	if state != "race": return
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
 	var gas := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
