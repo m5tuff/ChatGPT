@@ -22,9 +22,8 @@ jobs:
           cd "$GITHUB_WORKSPACE/Prep Team Announcement"
           godot="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
           "$godot" --headless --editor --import
-          sed -i "s/1152/1680/g;s/648/2160/g" project.godot
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1680x2160x24' "$godot" --audio-driver Dummy --resolution 1680x2160 --rendering-method gl_compatibility --script viewport_capture.gd
-          for i in 77; do base64 -w 2048 desk$i.jpg | sed "s/^/IMAGE$i /"; echo; done
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' "$godot" --audio-driver Dummy --resolution 960x540 --rendering-method gl_compatibility --script viewport_capture.gd
+          for i in $(seq 0 50); do base64 -w 2048 desk$i.jpg | sed "s/^/IMAGE$i /"; echo; done
       - uses: actions/upload-artifact@v4
         with:
           name: desk-shots
