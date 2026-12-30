@@ -39,6 +39,19 @@ var persist_records := true
 var clock := 0.0
 var blackout := ColorRect.new()
 
+# Reuse the imported albedo (including the terrain's baked tree shadows).
+func _grass(source: StandardMaterial3D, mown: bool) -> ShaderMaterial:
+	var turf := ShaderMaterial.new()
+	turf.shader = preload("res://grass.gdshader")
+	turf.set_shader_parameter("strands", preload("res://strand_bump.png"))
+	turf.set_shader_parameter("cells", preload("res://grass_cells.png"))
+	turf.set_shader_parameter("ground_texture", source.albedo_texture)
+	turf.set_shader_parameter("tint", source.albedo_color)
+	turf.set_shader_parameter("roughness", source.roughness)
+	turf.set_shader_parameter("height_m", 0.17 if mown else 0.34)
+	turf.set_shader_parameter("shoulder", source.resource_name == "Shoulder")
+	return turf
+
 func _ready():
 	add_child(marks)
 	leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -162,6 +175,7 @@ func _ready():
 	asphalt.set_shader_parameter("indirect", preload("res://road/indirect.png"))
 	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
 	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
+	var lawns := {}
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name in ["signal", "diode"]:
@@ -174,6 +188,19 @@ func _ready():
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		elif mesh.name == "Tarmac":
 			mesh.material_override = asphalt
+		elif mesh.name == "Sunberry":
+			# The island also contains towers and glass. Only shade its terrain.
+			for i in mesh.mesh.get_surface_count():
+				var material = mesh.mesh.surface_get_material(i)
+				if material.resource_name == "Wild meadow":
+					mesh.set_surface_override_material(i, _grass(material, false))
+		elif mesh.name in ["Meadow","Shoulder","verge","Beacon meadow"]:
+			mesh.material_override = _grass(mesh.mesh.surface_get_material(0), false)
+		elif mesh.name.begins_with("Greenway ") or mesh.name.begins_with("Avenue gardens ") or mesh.name == "Gardens":
+			var source = mesh.mesh.surface_get_material(0)
+			if not lawns.has(source):
+				lawns[source] = _grass(source, true)
+			mesh.material_override = lawns[source]
 		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
 			mesh.material_override = campus
 		elif mesh.name in ["Midway arrows","Pier","Pier regatta","Midway crown","Gelato gardens","Midway booths","Sunset carousel","Pier roller coaster","Festival LEDs","Festival host","Promenade festival audience"]:
@@ -398,6 +425,7 @@ func countdown():
 	state = "race"
 	ui.show_race(trial)
 	cam.fov = 62
+	if ui.phone: ui.layout_phone()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	chase(1.0)
 	cam.reset_physics_interpolation()
@@ -464,7 +492,9 @@ func start(is_trial:bool, touring := false):
 
 func _input(event):
 	if state == "loading": return
-	if state in ["intro","driver"] and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+	var skip_key: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE
+	var skip_touch: bool = event is InputEventScreenTouch and event.pressed and ui.phone
+	if state in ["intro","driver"] and (skip_key or skip_touch):
 		score.reset()
 		countdown()
 		get_viewport().set_input_as_handled()
@@ -502,7 +532,7 @@ func _update_view(delta):
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
 	if state == "race" and player.lost == 0:
-		cam.fov = lerpf(cam.fov,62+player.speed*0.38,1-exp(-delta*5))
+		cam.fov = lerpf(cam.fov,(85 if ui.phone and ui.hud.size.y > ui.hud.size.x else 62)+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading(r: Racer) -> Vector3:
 	var t: float = r.progress_m/track.length
@@ -525,7 +555,20 @@ func chase(delta:float):
 func _physics_process(delta):
 	if state != "race": return
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
-	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE),Input.is_key_pressed(KEY_F))
+	var gas := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var brake := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var jump := Input.is_key_pressed(KEY_SPACE)
+	var fire := Input.is_key_pressed(KEY_F)
+	if ui.phone:
+		var pad = ui.touch
+		if pad.stick_id >= 0: steer = pad.steer()
+		gas = gas or pad.axis.y < -0.2
+		brake = brake or pad.axis.y > 0.2
+		jump = jump or pad.jump_id >= 0 or pad.tap_jump
+		fire = fire or pad.item_id >= 0 or pad.tap_item
+		pad.tap_jump = false
+		pad.tap_item = false
+	step(delta,steer,gas,brake,jump,fire)
 	# Both transforms advance on the same tick and interpolate together.
 	chase(delta)
 
@@ -548,6 +591,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	elif was_lost:
 		blackout.color.a = 1
 		cam.fov = 62
+		if ui.phone: ui.layout_phone()
 		chase(1)
 		cam.reset_physics_interpolation()
 	elif blackout.color.a > 0:

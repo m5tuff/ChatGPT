@@ -13,10 +13,12 @@ func run():
 	assert(not front.sound)
 	front.menu()
 	for solo in [true,false]:
+		front.phone = solo
 		front.launch(solo)
 		assert(front.page == "loading" and front.caption.text == "Loading")
 		while front.page == "loading": await process_frame
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
+		if solo: check_touch(front.game)
 		front.game.menu()
 		await process_frame
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
@@ -27,6 +29,7 @@ func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.ui.sound = false
+	check_grass(game.track)
 	var tunnel = game.tunnel_audio
 	assert(game.engine.motor.bus == game.tour.beds[0].bus)
 	assert(game.score.decks[0].bus != game.engine.motor.bus)
@@ -321,6 +324,30 @@ func run():
 		assert(game.state == "menu" and not game.ui.results.visible)
 	print("Race checks passed")
 	quit()
+
+func check_grass(track: Node3D):
+	var shader := preload("res://grass.gdshader")
+	var shoulder := track.find_child("Shoulder",true,false) as MeshInstance3D
+	var median := track.find_child("Greenway 720",true,false) as MeshInstance3D
+	var verge := shoulder.get_active_material(0) as ShaderMaterial
+	var lawn := median.get_active_material(0) as ShaderMaterial
+	assert(verge.shader == shader and lawn.shader == shader)
+	assert(verge.get_shader_parameter("strands") == preload("res://strand_bump.png"))
+	assert(verge.get_shader_parameter("cells") == preload("res://grass_cells.png"))
+	assert(verge.get_shader_parameter("shoulder") and not lawn.get_shader_parameter("shoulder"))
+	assert(lawn.get_shader_parameter("height_m") < verge.get_shader_parameter("height_m"))
+	var island := track.find_child("Sunberry",true,false) as MeshInstance3D
+	var meadows := 0
+	for i in island.mesh.get_surface_count():
+		var base := island.mesh.surface_get_material(i) as StandardMaterial3D
+		if base.resource_name == "Wild meadow":
+			var grass := island.get_active_material(i) as ShaderMaterial
+			assert(grass.shader == shader and grass.get_shader_parameter("ground_texture") == base.albedo_texture)
+			meadows += 1
+		else:
+			assert(island.get_active_material(i) == base)
+	assert(meadows == 1)
+	print("Grass material checks passed")
 
 func bone_in_kart(kart: Node3D, rig: Skeleton3D, bone: String) -> Transform3D:
 	return kart.global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(rig.find_bone(bone))
@@ -701,3 +728,33 @@ func check_bay(game):
 	for i in 22: game.step(dt,0,false,false,false)
 	assert(game.blackout.color.a == 0)
 	print("Bridge clearance, beach drive and water recovery passed")
+
+func finger(id: int, point: Vector2, down := true):
+	var event := InputEventScreenTouch.new()
+	event.index = id
+	event.position = point
+	event.pressed = down
+	root.push_input(event,true)
+
+func check_touch(game):
+	finger(0,Vector2(470,350))
+	finger(0,Vector2(470,350),false)
+	assert(game.state == "race")
+	var pad = game.ui.touch
+	finger(1,pad.origin)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = pad.origin + Vector2(48,-80)
+	root.push_input(drag,true)
+	finger(2,pad.jump)
+	finger(3,pad.item)
+	assert(pad.axis.y < -0.2 and pad.steer() > 0 and pad.steer() < 1)
+	assert(pad.jump_id == 2 and pad.item_id == 3)
+	game._physics_process(1.0/60)
+	finger(2,pad.jump,false)
+	assert(pad.jump_id == -1 and pad.item_id == 3 and pad.stick_id == 1)
+	finger(2,pad.ESC)
+	assert(paused and pad.axis == Vector2.ZERO and pad.item_id == -1)
+	game.ui.resume.pressed.emit()
+	assert(not paused and pad.is_visible_in_tree())
+	print("Touch skip, analog steering, three fingers and pause checks passed")

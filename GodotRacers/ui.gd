@@ -16,6 +16,9 @@ const SKY := Color("#81dbff")
 const WHITE := Color.WHITE
 
 var wrong_way: Label
+var touch
+var phone := preload("res://touch_drive.gd").mobile()
+var skip: Label
 var hud := Control.new()
 var minimap := preload("res://minimap.gd").new()
 var pause_overlay := ColorRect.new()
@@ -54,10 +57,37 @@ func _ready() -> void:
 	tour_bar.position.y = 635
 	tour_bar.size = Vector2(1280,85)
 	tour_title = _text(tour_bar,"",Rect2(42,0,750,85),34,YELLOW,true)
-	_text(tour_bar,"SPACE    Skip tour",Rect2(1020,0,250,85),21,WHITE)
+	skip = _text(tour_bar,"Tap to skip" if phone else "SPACE    Skip tour",Rect2(1020,0,250,85),21,WHITE)
 	tour_bar.hide()
 	hud.hide()
 	results.hide()
+	if phone:
+		touch = preload("res://touch_drive.gd").new()
+		hud.add_child(touch)
+		touch.pause_requested.connect(set_paused.bind(true))
+		get_viewport().size_changed.connect(layout_phone)
+		layout_phone()
+
+func layout_phone():
+	var area := get_viewport().get_visible_rect().size
+	var portrait := area.y > area.x
+	var middle := area * 0.5
+	rank_label.get_parent().position = Vector2(135,26)
+	time_label.get_parent().position = Vector2(area.x-254,26)
+	minimap.position = Vector2(area.x-145,245)
+	minimap.scale = Vector2.ONE*0.86
+	var dash := speed_label.get_parent() as Panel
+	dash.scale = Vector2.ONE*(0.62 if portrait else 0.78)
+	dash.position = Vector2(middle.x-dash.size.x*dash.scale.x/2,area.y-dash.size.y*dash.scale.y-15)
+	message_label.position = Vector2(middle.x-640,area.y*0.24)
+	wrong_way.position = Vector2(middle.x-150,area.y*0.36)
+	tour_bar.position.y = area.y-85
+	tour_bar.size.x = area.x
+	skip.position.x = area.x-202
+	pause_overlay.get_child(0).position = middle-Vector2(222,178)
+	results.get_child(0).position = middle-Vector2(310,242)
+	if get_parent().state == "race":
+		get_parent().cam.fov = 85 if portrait else 62
 
 func _text(parent: Control, content: String, box: Rect2, px: int, color: Color, slanted := false, centered := false) -> Label:
 	var label := Label.new()
@@ -199,6 +229,9 @@ func _build_pause() -> void:
 	pause_overlay.hide()
 
 func set_paused(active: bool) -> void:
+	if phone:
+		touch.reset()
+		touch.visible = not active
 	pause_overlay.visible = active
 	get_tree().paused = active
 	if active: resume.grab_focus()
