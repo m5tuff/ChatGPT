@@ -17,7 +17,9 @@ button:hover,button:focus{background:#ffcf74}
 svg{display:block;width:40px;height:40px;margin:auto;animation:rotate 2.4s linear infinite}
 @keyframes rotate{to{transform:rotate(360deg)}}
 progress{width:80%;height:10px;accent-color:#80f2d3;margin:24px 0 10px}
-output{display:block;font-variant-numeric:tabular-nums}
+progress::-webkit-progress-value{transition:width .32s ease-out}
+progress::-moz-progress-bar{transition:width .32s ease-out}
+output{display:block}
 </style>
 </head>
 <body>
@@ -28,7 +30,7 @@ output{display:block;font-variant-numeric:tabular-nums}
 <svg viewBox="-20 -20 40 40" fill="none" stroke="#ffcf74" stroke-width="6" aria-hidden="true">
 <circle r="11"/><path d="M0 -18v6M0 18v-6M-18 0h6M18 0h-6"/><path transform="rotate(45)" d="M0 -18v6M0 18v-6M-18 0h6M18 0h-6"/>
 </svg>
-<progress id="bar" max="100"></progress><output id="label">Preparing download…</output>
+<progress aria-labelledby="label" id="bar" max="100"></progress><output id="label">Downloading Assets</output>
 </div></section></main>
 <script src="$GODOT_URL"></script>
 <script>
@@ -38,7 +40,7 @@ const bar=document.querySelector('#bar'), label=document.querySelector('#label')
 window.officeProgress=(p,text)=>{
   if(p<bar.value)return;
   bar.value=p;
-  label.textContent=text+' · '+(p>=58 && p<100?p.toFixed(1):Math.floor(p))+'%';
+  if(label.textContent!==text) label.textContent=text;
 };
 window.officeReady=()=>{
   document.querySelector('#cover').hidden=true;
@@ -50,7 +52,7 @@ button.onclick=async()=>{
   try {
     const engine=new Engine(config);
     await engine.startGame({canvas:document.querySelector('canvas'),onProgress(current,total){
-      if(total>0) window.officeProgress(40*Math.min(1,current/total),'Downloading game');
+      if(total>0) window.officeProgress(40*Math.min(1,current/total),'Downloading Assets');
     }});
   }catch(error){
     label.textContent='Loading failed. Refresh to retry.';

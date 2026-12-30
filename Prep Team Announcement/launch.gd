@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const OFFICE := "Loading Office"
+const WORKERS := "Loading Office Workers"
 const ASSETS:=[
     "Office.glb","DeskKit.glb","Workstation.glb","Arm-Low.glb","Headset.glb",
     "coworker.glb","cast/Boss.glb","cast/June.glb","cast/Kit.glb","cast/Leon.glb",
@@ -47,6 +49,7 @@ func _ready():
     add_child(gear)
     progress.position=Vector2(376,369)
     progress.size=Vector2(400,12)
+    progress.step=.01
     progress.show_percentage=false
     add_child(progress)
     status.position=Vector2(0,406)
@@ -71,11 +74,11 @@ func report(percent:float,caption:String):
         JavaScriptBridge.eval("window.officeProgress(%.2f,%s)"%[percent,JSON.stringify(caption)])
     else:
         progress.value=(percent-40)*100./60.
-        status.text=caption+"   %d%%"%int(progress.value)
+        status.text=caption
 
-func step(percent:float,caption:String):
+func step(percent:float,_detail:String):
     # Reserve the final quarter for the first real draws, not asset setup.
-    report(remap(percent,58.,97.,58.,74.),caption)
+    report(remap(percent,58.,97.,58.,74.),WORKERS if percent>=89. and percent<97. else OFFICE)
     await get_tree().process_frame
 
 func begin():
@@ -89,9 +92,7 @@ func begin():
     # individual imports even on the single-threaded WebGL build.
     var assets:Array[Resource]=[]
     for i in ASSETS.size():
-        var label:="Loading office" if i<5 else "Loading team"
-        if i==ASSETS.size()-1:label="Loading scene and collision layout"
-        report(40.+18.*i/ASSETS.size(),label)
+        report(40.+18.*i/ASSETS.size(),WORKERS if i>=5 and i<ASSETS.size()-1 else OFFICE)
         await get_tree().process_frame
         var asset:=load("res://"+ASSETS[i])
         if not asset:
@@ -130,12 +131,9 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
     var saved_mask:=camera.cull_mask
     var workstations:=ceiling.get_node("Workstations")
     var room:=office.get_node("Office")
-    var labels:=["Room and windows","Furniture","Ceiling and lights","Monitors and keyboards",
-        "Desk accessories","Plants and books","Coworkers 1 of 2","Coworkers 2 of 2",
-        "Player desk and hands"]
     var batches:=[]
-    for i in labels.size():batches.append({})
-    report(75.,"Sorting the first view")
+    for i in 9:batches.append({})
+    report(75.,OFFICE)
     await get_tree().process_frame
     for part in office.find_children("*","GeometryInstance3D",true,false):
         var geometry:=part as GeometryInstance3D
@@ -160,14 +158,20 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
         batches[batch][geometry]=geometry.layers
         geometry.layers=0
     office.show()
-    for i in labels.size():
-        if batches[i].is_empty():continue
-        report(76.+i*2.5,"First render  %d / %d  ·  %s"%[i+1,labels.size(),labels[i]])
-        # Let the browser paint the label before submitting a potentially
-        # expensive shader compilation. Keep the actual light masks intact.
-        await get_tree().process_frame
-        for geometry in batches[i]:geometry.layers=batches[i][geometry]
-        if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
-    report(99.,"Drawing the complete office")
+    for i in batches.size():
+        var batch:Dictionary=batches[i]
+        if batch.is_empty():continue
+        var caption:=WORKERS if i in [6,7] else OFFICE
+        # Split large groups across at most three draws. Keep every original
+        # material group and restore the light masks before drawing each part.
+        var parts:=batch.keys()
+        var chunks:=clampi(ceili(parts.size()/150.),1,3)
+        for chunk in chunks:
+            report(76.+(i+float(chunk)/chunks)*2.5,caption)
+            await get_tree().process_frame
+            for j in range(floori(float(chunk)*parts.size()/chunks),floori(float(chunk+1)*parts.size()/chunks)):
+                parts[j].layers=batch[parts[j]]
+            if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+    report(99.,OFFICE)
     await get_tree().process_frame
     if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
