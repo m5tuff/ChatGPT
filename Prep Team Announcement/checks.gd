@@ -306,6 +306,12 @@ func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
     var desks_node=q.get_node("../IndustrialCeiling/Workstations")
     if desks_node.candidates[44].size()<40:return false
+    for key in ["Screenprojectdesk","Screenmailbox","OffScreenmailbox"]:
+        var size:Vector3=desks_node.parts[key].get_aabb().size
+        if absf(size.x/size.y-21./9.)>.001:return false
+    var player_screen=q.laptop.get_parent().get_node("Screenprojectdesk")
+    if player_screen.mesh!=desks_node.parts.Screenprojectdesk:return false
+    print("21:9 panel dimensions checked for player and all desk variants")
     var by_size:={}
     for pool in desks_node.candidates.values():
         for item in pool:
@@ -322,6 +328,7 @@ func check_visits(q) -> bool:
         if seen.has(signature): return false
         seen[signature] = true
         var props := layout.map(func(item):return item[0])
+        if props.count("Display")!=1:return false
         var powered: bool = q.staff.actors.has(id)
         var off := props.count("OffScreenmailbox")+props.count("OffCanvas0")
         if off!=(0 if powered else props.count("Display")+props.count("PenMount")): return false

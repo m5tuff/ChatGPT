@@ -44,6 +44,7 @@ func build(office: Node3D) -> void:
     var maker:=preload("res://props.gd").new()
     for i in maker.TYPES: parts[maker.TYPES[i]]=maker.make(i)
     parts["Contact"]=contact_mesh()
+    preload("res://widescreen.gd").build(parts)
     for key in parts:
         dimensions[key]=parts[key].get_aabb().size
     # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
@@ -128,18 +129,15 @@ func decorate(id:int) -> void:
     put("Input",jitter(.009),jitter(.005),jitter(.016))
     var powered := STAFF.ROSTER.has(id)
     var pen := id in TABLETS
-    var single := id in [REMINDERS,2,7,9,16,22,25,28,33,38,41,50]
     var hand := -1 if id in [3,18,30,43] else 1
-    var shift := jitter(.008) if id!=REMINDERS else 0.
-    var display_x := shift if single else shift-.352*hand
+    # Preserve the seeded accessory layout after centring the panel.
+    if id!=REMINDERS:jitter(.008)
+    var display_x := -.286*hand if pen else 0.
     put("Display",display_x)
-    put(("Screenmailbox" if id%3 or single else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
+    put(("Screenmailbox" if id%3 else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
     if pen:
-        put("PenMount",.359*hand)
-        put("Canvas"+str(TABLETS.find(id)%6) if powered else "OffCanvas0",.359*hand)
-    elif not single:
-        put("Display",.352+shift)
-        put(("Screenprojectdesk" if id%3 else "Screenmailbox") if powered else "OffScreenmailbox",.352+shift)
+        put("PenMount",.492*hand)
+        put("Canvas"+str(TABLETS.find(id)%6) if powered else "OffCanvas0",.492*hand)
     if id==CAFFEINE:
         # Two stepped walls, spare cans and one fallen soldier.
         for side in [-1,1]:
@@ -203,10 +201,10 @@ func decorate(id:int) -> void:
         for row in 2:
             for i in 12:
                 for edge in 2:
-                    memo(-.345+i*.062+jitter(.009),(.857 if edge else 1.275)+jitter(.02)-.036*row,-.15+row*.014+i*.0007,i+edge+row)
+                    memo(-.446+i*.081+jitter(.009),(.857 if edge else 1.275)+jitter(.02)-.036*row,-.15+row*.014+i*.0007,i+edge+row)
         for side_sign in [-1,1]:
             for i in 7:
-                memo(side_sign*(.326+jitter(.019)),.89+.056*i,-.118+i*.001,i)
+                memo(side_sign*(.46+jitter(.019)),.89+.056*i,-.118+i*.001,i)
         for i in 99:
             var x := jitter(.946)
             var d := rng.randf_range(-.073,.48)
