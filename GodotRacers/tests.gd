@@ -27,6 +27,7 @@ func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.ui.sound = false
+	check_grass(game.track)
 	var tunnel = game.tunnel_audio
 	assert(game.engine.motor.bus == game.tour.beds[0].bus)
 	assert(game.score.decks[0].bus != game.engine.motor.bus)
@@ -321,6 +322,28 @@ func run():
 		assert(game.state == "menu" and not game.ui.results.visible)
 	print("Race checks passed")
 	quit()
+
+func check_grass(track: Node3D):
+	var shader := preload("res://grass.gdshader")
+	var shoulder := track.find_child("Shoulder",true,false) as MeshInstance3D
+	var median := track.find_child("Greenway 720",true,false) as MeshInstance3D
+	var verge := shoulder.get_active_material(0) as ShaderMaterial
+	var lawn := median.get_active_material(0) as ShaderMaterial
+	assert(verge.shader == shader and lawn.shader == shader)
+	assert(verge.get_shader_parameter("shoulder") and not lawn.get_shader_parameter("shoulder"))
+	assert(lawn.get_shader_parameter("height_m") < verge.get_shader_parameter("height_m"))
+	var island := track.find_child("Sunberry",true,false) as MeshInstance3D
+	var meadows := 0
+	for i in island.mesh.get_surface_count():
+		var base := island.mesh.surface_get_material(i) as StandardMaterial3D
+		if base.resource_name == "Wild meadow":
+			var grass := island.get_active_material(i) as ShaderMaterial
+			assert(grass.shader == shader and grass.get_shader_parameter("ground_texture") == base.albedo_texture)
+			meadows += 1
+		else:
+			assert(island.get_active_material(i) == base)
+	assert(meadows == 1)
+	print("Grass material checks passed")
 
 func bone_in_kart(kart: Node3D, rig: Skeleton3D, bone: String) -> Transform3D:
 	return kart.global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(rig.find_bone(bone))

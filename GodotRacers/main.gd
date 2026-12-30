@@ -39,6 +39,18 @@ var persist_records := true
 var clock := 0.0
 var blackout := ColorRect.new()
 
+# Reuse the imported albedo (including the terrain's baked tree shadows).
+func _grass(source: StandardMaterial3D, mown: bool) -> ShaderMaterial:
+	var turf := ShaderMaterial.new()
+	turf.shader = preload("res://grass.gdshader")
+	turf.set_shader_parameter("tufts", preload("res://verge_Meadow.png"))
+	turf.set_shader_parameter("ground_texture", source.albedo_texture)
+	turf.set_shader_parameter("tint", source.albedo_color)
+	turf.set_shader_parameter("roughness", source.roughness)
+	turf.set_shader_parameter("height_m", 0.17 if mown else 0.34)
+	turf.set_shader_parameter("shoulder", source.resource_name == "Shoulder")
+	return turf
+
 func _ready():
 	add_child(marks)
 	leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -162,6 +174,7 @@ func _ready():
 	asphalt.set_shader_parameter("indirect", preload("res://road/indirect.png"))
 	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
 	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
+	var lawns := {}
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name in ["signal", "diode"]:
@@ -174,6 +187,19 @@ func _ready():
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		elif mesh.name == "Tarmac":
 			mesh.material_override = asphalt
+		elif mesh.name == "Sunberry":
+			# The island also contains towers and glass. Only shade its terrain.
+			for i in mesh.mesh.get_surface_count():
+				var material = mesh.mesh.surface_get_material(i)
+				if material.resource_name == "Wild meadow":
+					mesh.set_surface_override_material(i, _grass(material, false))
+		elif mesh.name in ["Meadow","Shoulder","verge","Beacon meadow"]:
+			mesh.material_override = _grass(mesh.mesh.surface_get_material(0), false)
+		elif mesh.name.begins_with("Greenway ") or mesh.name.begins_with("Avenue gardens ") or mesh.name == "Gardens":
+			var source = mesh.mesh.surface_get_material(0)
+			if not lawns.has(source):
+				lawns[source] = _grass(source, true)
+			mesh.material_override = lawns[source]
 		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
 			mesh.material_override = campus
 		elif mesh.name in ["Midway arrows","Pier","Pier regatta","Midway crown","Gelato gardens","Midway booths","Sunset carousel","Pier roller coaster","Festival LEDs","Festival host","Promenade festival audience"]:
