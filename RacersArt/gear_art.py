@@ -152,7 +152,7 @@ def sculpt(rig):
                     t=pi*(i/48-.5)
                     inset=max(0,(u-.82)/.18)
                     x=.437*r*curve(sin(t))*(1-.092*inset**2)
-                    y=-.389*r*cos(t)**.69+u**4*(.062-.51*(1.405-z))
+                    y=-.393*r*cos(t)**.69+u**4*(.062-.51*(1.405-z))
                 else:
                     t=2*pi*i/n
                     if row<5:
@@ -185,7 +185,7 @@ def sculpt(rig):
         else:
             armor.add(vs,fs,'Face')
             for j in range(5*n,10*n):
-                if sum(vs[i][1] for i in fs[j])<-.20:
+                if sum(vs[i][1] for i in fs[j])<-.46:
                     armor.ids[j]='Mouth'
             armor.uv.clear()
             for face in fs:
@@ -196,8 +196,11 @@ def sculpt(rig):
     helmet([(1.271,.086,0),(1.256,.158,0),(1.229,.208,0),
             (1.19,.243,0),(1.171,.268,0),(1.164,.83,0),(1.18,.818,0),(1.205,.9,0),(1.245,.953,0),(1.284,.981,0),(1.401,.988,1),
             (1.65,.921,0),(1.742,.866,0),(1.79,.802,0),(1.818,.688,0),(1.832,.49,0)])
-    helmet([(1.185,.915,0),(1.171,.934,0),(1.177,1.002,0),(1.199,1.055,0),(1.224,1.077,0),
-            (1.396,1.077,1),(1.409,1.069,1),(1.414,1.058,1),(1.414,.975,1),(1.287,.883,0)],True)
+    # Roll the lip under the face with a broad radius. Keep the proud
+    # upper edge independent from the depth of the rounded underside.
+    helmet([(1.174,.895,0),(1.178,.931,0),(1.193,.991,0),
+            (1.221,1.041,0),(1.258,1.071,0),(1.299,1.081,0),
+            (1.393,1.081,1),(1.406,1.069,1),(1.41,.977,1),(1.287,.883,0)],True)
     jaw=bpy.data.objects.new('Jaw',bpy.data.meshes.new('Chin'))
     bpy.context.collection.objects.link(jaw)
     mandible.finish(jaw)
@@ -230,7 +233,7 @@ def sculpt(rig):
                 (-.081,1.92,.1,.108),(.007,1.935,.098,.091),
                 (.032,1.945,.092,.074),(.047,1.958,.087,.044)],'Fin')
     for s in (-1,1):
-        armor.panel((s*.205,-.305,1.732),(.278,.127,.152),'Cobalt',.012,(.15,-s*.302,s*.32))
+        armor.panel((s*.205,-.298,1.732),(.278,.078,.152),'Cobalt',.012,(.15,-s*.302,s*.32))
         for x,r,w,m in [(.449,.081,.046,'Joint'),(.468,.074,.042,'Ceramic'),(.491,.055,.013,'Ceramic')]:
             armor.barrel((s*x,.051,1.406),(s,0,0),r,w,m,20)
     armor.verts=[Vector(v)+clearance for v in armor.verts]
@@ -239,9 +242,12 @@ def sculpt(rig):
     # Flat shoulder deck. Replace two patches of the barrel with circular
     # sockets, keeping the lip and recessed back continuous with the shell.
     n=48
-    levels=[(.636,.25),(.642,.266),(.653,.272),(.85,.272),
-            (.904,.272),(.957,.272),(1.01,.272),(1.064,.272),
-            (1.102,.272),(1.112,.267),(1.116,.255),(1.116,.21)]
+    # Broad rolled bevels with a shallow convex midsection.
+    levels=[(.636,.184),(.649,.224),(.683,.257),(.85,.283),
+            (.904,.282),(.957,.276),(1.01,.266),(1.046,.254),
+            (1.078,.237),(1.101,.211),(1.113,.18),(1.116,.153)]
+    def body_radius(z):
+        return float(np.interp(z,*zip(*levels)))
     vs,fs=[],[]
     index={}
     for j,(z,r) in enumerate(levels):
@@ -269,7 +275,8 @@ def sculpt(rig):
                 t=2*pi*i/16
                 y=radius*cos(t)
                 nxt.append(len(vs))
-                vs.append(Vector((side*((.272**2-y*y)**.5-depth),side*y,.957+radius*sin(t))))
+                z=.957+radius*sin(t)
+                vs.append(Vector((side*((body_radius(z)**2-y*y)**.5-depth),side*y,z)))
             for i in range(16):
                 if radius<=.054: inset.append(len(fs))
                 fs.append((ring[i-1],ring[i],nxt[i],nxt[i-1]))
@@ -285,6 +292,7 @@ def sculpt(rig):
         armor.panel((0,-depth,.86),(width,.026,height),finish,.012,cuts=5)
         for i in range(start,len(armor.verts)):
             x,y,z=armor.verts[i]
+            y-=body_radius(z)-.272
             armor.verts[i]=Vector((-y*sin(x/.272),y*cos(x/.272),z))
     armor.barrel((0,0,.648),(0,0,1),.183,.112,'Socket',15)
     for v in armor.verts[start_body:]:
@@ -312,9 +320,9 @@ def sculpt(rig):
         upper=rig.data.bones['Arm'+suffix]
         lower=rig.data.bones['Forearm'+suffix]
         a,b,c=upper.head_local,upper.tail_local,lower.tail_local
-        armor.barrel(a+(b-a)*.018,b-a,.037,.081,'Fin',16)
+        armor.barrel(a+(b-a)*.018,b-a,.037,.081,'Fin',15)
         armor.turn(a,b-a,[(.023,.033),(.027,.043),(.041,.043),(.202,.063),
-                          (.223,.068),(.227,.063),(.227,.021),(.023,.021)],'Ceramic',19)
+                          (.223,.068),(.227,.063),(.227,.021),(.023,.021)],'Ceramic',17)
         bind('Arm'+suffix)
         armor.ball(b,.078,'Fin',20,13)
         armor.turn(b,c-b,[(.024,.055),(.035,.062),(.057,.065),(.165,.092),
@@ -385,6 +393,8 @@ class Parts:
         bmesh.ops.bevel(bm,geom=list(bm.edges),offset=min(radius,min(size)*.495),segments=4 if radius>.04 else 2,profile=.5,affect='EDGES')
         if cuts:
             bmesh.ops.subdivide_edges(bm,edges=[e for e in bm.edges if abs(e.verts[0].co.x-e.verts[1].co.x)>size[0]*.8],cuts=cuts,use_grid_fill=True)
+            bmesh.ops.bisect_plane(bm,geom=list(bm.edges)+list(bm.faces),
+                                   plane_co=(0,0,0),plane_no=(0,0,1))
         bm.verts.index_update()
         vs,uv=[],[]
         rotation=Euler(angles).to_matrix()
@@ -461,6 +471,9 @@ class Parts:
         bm.to_mesh(mesh)
         bm.free()
         obj.data=mesh
+        if obj.name=='Jaw':
+            # Avoid biasing the curved chin toward the broad lip faces.
+            return
         active(obj)
         mod=obj.modifiers.new('Panel normals','WEIGHTED_NORMAL')
         mod.keep_sharp=True
