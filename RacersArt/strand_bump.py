@@ -8,12 +8,36 @@ size = 512
 shape = (size, size)
 
 
-def noise(radius):
+def blur(values, radius):
     # Periodic Gaussian noise keeps the broad shading continuous across tiles.
     f = np.fft.fftfreq(size) * (2 * np.pi * radius)
     kernel = np.exp(-0.5 * (f[:, None]**2 + f**2))
-    field = np.fft.ifft2(np.fft.fft2(rng.normal(size=shape)) * kernel).real
+    return np.fft.ifft2(np.fft.fft2(values) * kernel).real
+
+
+def noise(radius):
+    field = blur(rng.normal(size=shape), radius)
     return (field - field.mean()) / field.std()
+
+
+def soft_cells():
+    # Warp the distances on a repeating tile to break up straight Voronoi edges.
+    z, x = np.indices(shape, dtype=float)
+    for axis in (x, z):
+        axis += 6*noise(24) + 1.8*noise(8)
+    nearest = np.full(shape, np.inf)
+    second = nearest.copy()
+    for u, v in rng.uniform(0, size, (46, 2)):
+        dx = (x-u+size/2) % size - size/2
+        dz = (z-v+size/2) % size - size/2
+        dist = np.hypot(dx, dz)
+        second = np.minimum(second, np.maximum(nearest, dist))
+        nearest = np.minimum(nearest, dist)
+    # Round off each crown and soften the troughs where two patches meet.
+    crown = np.exp(-0.5*(nearest/32)**2)
+    seams = 1 - np.exp(-(second-nearest)/15)
+    field = 0.56*crown + 0.44*seams + 0.10*noise(24) + 0.06*noise(6)
+    return blur(field, 3.2).clip(0, 1)
 
 
 patches = noise(26)
@@ -44,10 +68,11 @@ for _ in range(210):
         strands[key] = np.maximum(strands[key], vigor*ridge*rng.uniform(0.55, 1))
 
 # Weight each frequency separately so the tufts survive mip filtering.
-broad = 0.6*tufts + 0.12*patches + 0.07*noise(7)
+cells = soft_cells()
+broad = 0.54*tufts + 0.92*(cells-0.5) + 0.05*patches
 height = 4.2*broad + 0.66*strands
 dx, dz = [(np.roll(height, 1, k)-np.roll(height, -1, k))*0.5 for k in (1, 0)]
-shade = 0.30 + 0.65*broad + 0.39*strands
+shade = 0.30 + 0.84*broad + 0.34*strands
 data = np.stack((0.5+dx, 0.5+dz, shade), axis=-1)
 out = Path(__file__).resolve().parents[1]/'GodotRacers'/'strand_bump.png'
 Image.fromarray(np.rint(data.clip(0, 1)*255).astype('uint8')).save(out)
