@@ -375,15 +375,21 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 	cam.fov = 62
 	chase(1.0)
 	if DisplayServer.get_name() != "headless":
-		if ui.sound: await score.prepare()
+		if ui.sound: await score.prepare(progress)
+		progress.value = 55
 		await warm_effects()
+		progress.value = 62
 		if OS.has_feature("web"):
-			for sample in [407,442,480,506]:
+			var samples := [407,442,480,506]
+			for i in samples.size():
+				var sample: int = samples[i]
 				cam.position = track.sample(float(sample)/track.sample_count)+Vector3.UP*3.25
 				cam.look_at(track.sample(float(sample+17)/track.sample_count)+Vector3.UP)
 				await RenderingServer.frame_post_draw
+				progress.value = 62 + 12.0*(i+1)/samples.size()
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
+	progress.value = 76
 	leaves.hide()
 	set_flythrough(true)
 	ui.tour_bar.show()
@@ -393,9 +399,9 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 		for fraction in [0.999,0.0]:
 			tour.time = (i+fraction)*tour.SECONDS
 			tour.shot(cam,track,ui)
-			progress.value += 30.0/(count*2)
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
+			progress.value += 23.0/(count*2)
 
 func begin_tour(is_trial: bool):
 	if state != "loading": start(is_trial, true)

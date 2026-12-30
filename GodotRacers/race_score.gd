@@ -24,13 +24,15 @@ func _ready():
 	signal_player.volume_db = -4.5
 	add_child(signal_player)
 
-func prepare() -> void:
+func prepare(progress: ProgressBar) -> void:
 	if not OS.has_feature("web"): return
 	# Keep the resource-backed buffers across retries. Register under the
 	# loading screen so neither GO nor a lap change has to decode a song.
-	for song in SONGS:
+	for i in SONGS.size():
+		var song = SONGS[i]
 		if not AudioServer.is_stream_registered_as_sample(song):
 			AudioServer.register_stream_as_sample(song)
+			progress.value = 45 + 10.0*(i+1)/SONGS.size()
 			await RenderingServer.frame_post_draw
 
 func reset():

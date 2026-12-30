@@ -6,6 +6,7 @@ const TRACK = "res://main.tscn"
 const COLORS = [Color("1680f8"),Color("00b69b"),Color("ff5478")]
 var sound := true
 var shake := true
+var half_resolution := false
 var screen := Control.new()
 var music := AudioStreamPlayer.new()
 var page := ""
@@ -219,11 +220,12 @@ func toggle_fullscreen():
 	update_display()
 
 func option_position(i: int) -> Vector2:
+	if i == 4: return Vector2(455,491)
 	return Vector2(240+430*(i%2),185+153*floori(i/2.0))
 
 func options():
 	heading = text(screen,"Options",Vector2(640,104),92,Color.WHITE,19)
-	var names := ["Sound","Shake","Fullscreen","Back"]
+	var names := ["Sound","Shake","Fullscreen","Half Resolution","Back"]
 	for i in names.size():
 		var btn := Button.new()
 		screen.add_child(btn)
@@ -250,11 +252,19 @@ func options():
 			text(btn,"Back",Vector2(185,60),46,Color.WHITE)
 			btn.pressed.connect(menu)
 			continue
-		text(btn,names[i],Vector2(185,39),43,Color.WHITE,7)
+		text(btn,names[i],Vector2(185,39),37 if names[i]=="Half Resolution" else 43,Color.WHITE,7)
 		var value := text(btn,"",Vector2(185,86),32,INK)
 		value.position.x=0
 		value.size.x=370
 		match names[i]:
+			"Half Resolution":
+				value.text = "On" if half_resolution else "Off"
+				btn.pressed.connect(func():
+					half_resolution = not half_resolution
+					# Only scale the 3D render target. CanvasLayer and touch coordinates stay native.
+					get_viewport().scaling_3d_scale = 0.5 if half_resolution else 1.0
+					value.text = "On" if half_resolution else "Off"
+				)
 			"Fullscreen":
 				fullscreen_label=value
 				update_display()
@@ -373,6 +383,43 @@ class LoadingWheel extends Node2D:
 	func _exit_tree():
 		if overlay: overlay.remove()
 
+class LoadingBar extends ProgressBar:
+	var track: JavaScriptObject
+	var fill: JavaScriptObject
+
+	func _ready():
+		step = 0.01
+		if not OS.has_feature("web"): return
+		# Like the wheel, animate on the browser compositor while WebGL is busy.
+		# The fill tracks completed work. The moving highlight indicates activity.
+		var document := JavaScriptBridge.get_interface("document")
+		track = document.createElement("div")
+		track.style.cssText = "position:fixed;pointer-events:none;z-index:10;overflow:hidden;" + \
+			"font-size:min(0.078125vw,0.138889vh);width:540em;height:24em;border-radius:12em;" + \
+			"left:calc(50vw - 270em);top:calc(50vh + 135em);background:#152045"
+		fill = document.createElement("div")
+		fill.style.cssText = "height:100%;background:#1680f8;overflow:hidden;will-change:transform;" + \
+			"transform-origin:left;transform:scaleX(0);transition:transform 240ms ease-out"
+		var glint = document.createElement("div")
+		glint.style.cssText = "height:100%;will-change:transform;background:linear-gradient(100deg,transparent 28%,#ffffff66,transparent 72%)"
+		var frames: JavaScriptObject = JavaScriptBridge.create_object("Object")
+		frames.transform = JavaScriptBridge.create_object("Array","translateX(-80%)","translateX(80%)")
+		var timing: JavaScriptObject = JavaScriptBridge.create_object("Object")
+		timing.duration = 1250
+		timing.iterations = INF
+		fill.appendChild(glint)
+		track.appendChild(fill)
+		document.body.appendChild(track)
+		glint.animate(frames,timing)
+		hide()
+		value_changed.connect(func(amount: float):
+			if amount >= max_value: fill.style.transition = "none"
+			fill.style.transform = "scaleX(%f)" % ratio
+		)
+
+	func _exit_tree():
+		if track: track.remove()
+
 func launch(trial: bool):
 	if page != "menu": return
 	clear("loading")
@@ -380,7 +427,7 @@ func launch(trial: bool):
 	caption = text(screen,"Loading",Vector2(679,447),40,INK)
 	var wheel := LoadingWheel.new()
 	screen.add_child(wheel)
-	progress = ProgressBar.new()
+	progress = LoadingBar.new()
 	progress.position = Vector2(370,495)
 	progress.size = Vector2(540,24)
 	progress.show_percentage = false
@@ -403,13 +450,13 @@ func launch(trial: bool):
 				load_failed()
 				return
 			assets.append(asset)
-			progress.value = 5 + 55.0*assets.size()/pieces.size()
+			progress.value = 5 + 27.0*assets.size()/pieces.size()
 			await get_tree().process_frame
 		packed_track = load(TRACK)
 		if not packed_track:
 			load_failed()
 			return
-	progress.value = 65
+	progress.value = 38
 	await get_tree().process_frame
 	game = packed_track.instantiate()
 	game.ui.phone = phone
@@ -417,8 +464,12 @@ func launch(trial: bool):
 	game.ui.camera_shake = shake
 	game.return_requested.connect(return_home)
 	add_child(game)
-	progress.value = 70
+	progress.value = 45
 	await game.prepare_tour(trial,progress)
+	progress.value = 100
+	await get_tree().process_frame
+	screen.remove_child(progress)
+	progress.queue_free()
 	screen.remove_child(wheel)
 	wheel.queue_free()
 	music.stop()

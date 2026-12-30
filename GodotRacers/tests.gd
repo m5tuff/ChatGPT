@@ -11,17 +11,34 @@ func run():
 	front.menu(true)
 	front.screen.get_child(2).pressed.emit()
 	assert(not front.sound)
+	var canvas_size := root.get_visible_rect().size
+	assert(front.buttons.size() == 5)
+	front.buttons[3].pressed.emit()
+	assert(root.scaling_3d_scale == 0.5 and root.get_visible_rect().size == canvas_size)
 	front.menu()
 	for solo in [true,false]:
 		front.phone = solo
 		front.launch(solo)
 		assert(front.page == "loading" and front.caption.text == "Loading")
+		var milestones: Array[float] = [front.progress.value]
+		front.progress.value_changed.connect(func(amount: float):
+			assert(amount > milestones.back())
+			milestones.append(amount)
+		)
 		while front.page == "loading": await process_frame
+		assert(milestones.size() >= 14 and milestones.back() == 100)
+		assert(root.scaling_3d_scale == (0.5 if solo else 1.0))
+		assert(root.get_visible_rect().size == canvas_size)
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
 		if solo: check_touch(front.game)
 		front.game.menu()
 		await process_frame
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
+		if solo:
+			front.menu(true)
+			front.buttons[3].pressed.emit()
+			front.buttons[4].pressed.emit()
+			assert(front.page == "menu" and root.scaling_3d_scale == 1.0)
 	front.queue_free()
 	await process_frame
 	assert(AudioServer.bus_count == initial_buses)
