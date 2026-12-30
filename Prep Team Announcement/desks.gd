@@ -1,4 +1,5 @@
 extends Node3D
+const PANELS := preload("res://widescreen.gd")
 const KIT := preload("res://DeskKit.glb")
 const TABLETS := [3,13,18,24,30,37,43,47]
 const CAFFEINE := 44
@@ -45,6 +46,10 @@ func build(office: Node3D) -> void:
     for i in maker.TYPES: parts[maker.TYPES[i]]=maker.make(i)
     parts["Contact"]=contact_mesh()
     preload("res://widescreen.gd").build(parts)
+    for plant in ["Canopy","Sprout"]:
+        parts[plant]=preload("res://botany.gd").new().make(plant)
+    parts["HiFi"]=preload("res://collectibles.gd").new().make("HiFi")
+    parts["CatMug"]=preload("res://collectibles.gd").new().make("CatMug")
     for key in parts:
         dimensions[key]=parts[key].get_aabb().size
     # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
@@ -133,11 +138,22 @@ func decorate(id:int) -> void:
     # Preserve the seeded accessory layout after centring the panel.
     if id!=REMINDERS:jitter(.008)
     var display_x := -.286*hand if pen else 0.
+    var dual:=not pen and id not in PANELS.SINGLE
+    if dual:
+        var side:=-1 if id in PANELS.LEFT else 1
+        display_x=-PANELS.SHIFT*side
+        var mount:=PANELS.secondary(side,Z)
+        layout.append(["SideDisplay",mount])
+        var art:="SideScreenprojectdesk" if id%3 else "SideScreenmailbox"
+        layout.append([art if powered else "SideOffScreenmailbox",mount])
     put("Display",display_x)
     put(("Screenmailbox" if id%3 else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
     if pen:
         put("PenMount",.492*hand)
         put("Canvas"+str(TABLETS.find(id)%6) if powered else "OffCanvas0",.492*hand)
+    if id==0:
+        dress_finn()
+        return
     if id==CAFFEINE:
         # Two stepped walls, spare cans and one fallen soldier.
         for side in [-1,1]:
@@ -158,7 +174,7 @@ func decorate(id:int) -> void:
     if id%4 == 1 or id==OVERFLOW:
         put("Satchel",-.667,.195,jitter(.38),0)
     if id in QUIET:
-        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.16+jitter(.15),jitter(.22))
+        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.004+jitter(.033),jitter(.22))
         return
     if not occupied:
         arrange(id,pen)
@@ -176,7 +192,7 @@ func decorate(id:int) -> void:
         for i in 3:
             put("Coupe",.515+.171*i,.469,jitter(.23))
         for i in 6:
-            put("Succulent",-.39+.154*i,-.109,jitter(.21),Z,0,1.52)
+            put("Succulent",-.39+.154*i,-.063,jitter(.21),Z,0,1.52)
         for i in 34:
             put("Memo"+str(i%6),jitter(.88),jitter(.1),jitter(.65),Z+.0001*(i+1),-PI/2)
         put("List",-.326,.157,-.15,Z+.004)
@@ -192,7 +208,7 @@ func decorate(id:int) -> void:
         for k in 21:
             var x := -.874+(k%7)*.29+jitter(.033)
             var d := .066+floorf(k/7.)*.142+jitter(.034)
-            if absf(x)<.51: d = -.04+floorf(k/7.)*.095
+            if absf(x)<.51: d = .006+floorf(k/7.)*.095
             if absf(x)<.27 and d>.045: continue
             put("Sketch"+str(k%6),x,d,jitter(.37),Z+.00024*(k+1),-PI/2)
         for k in 4:
@@ -214,6 +230,7 @@ func decorate(id:int) -> void:
 func register_prop(id:int,item:Array):
     var key:String=item[0]
     if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Books","Coin"]:return
+    if key.begins_with("Side"):return
     if key.begins_with("Screen") or key.begins_with("Canvas") or key.begins_with("Off"):return
     if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):return
     # Avoid buried cans. Keep the two outside faces, loose cans, and exposed tops.
@@ -249,10 +266,10 @@ func arrange(id:int,tablet:bool):
     var side:=1 if (id+floori(id/6.))%2 else -1
     var style:=id%6
     var ink:=rng.randi_range(0,5)
-    put("Palm" if style!=4 else "Books",side*.87,-.37,0,Z,0,.565 if style!=4 else 1.)
-    put(["Fan","Lamp","Clock","Printer","Lamp","Radio"][style],-side*.862,-.368,.08*side,Z,0,.79)
-    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.842,-.095,-side*.035)
-    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,-.073,side*.04,Z,0,.76)
+    put("Palm" if style!=4 else "Books",side*.87,-.405,0,Z,0,.43 if style!=4 else 1.)
+    put(["Fan","Clock","Clock","Printer","Books","Radio"][style],-side*.862,-.429,.04*side,Z,0,.63)
+    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.858,.005,-side*.035)
+    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,.019,side*.04,Z,0,.62)
     # A matched writing set, book pile and drink in reach of the left hand.
     var swap:=id%5 in [0,2]
     var book_x:=.874 if swap else -.865
@@ -307,7 +324,36 @@ func add_contacts():
         var p:=b.get_center()
         var size:=Vector3(b.size.x*1.38,1,b.size.z*1.4)
         if key=="Palm":size=Vector3(.26,1,.26)
+        if key=="SideDisplay":
+            size=Vector3(.215,1,.20)
+            p=item[1]*Vector3(0,0,-.218)
         if key=="Display":size=Vector3(.43,1,.26)
         if key=="Input":size=Vector3(.63,1,.29);p.x=0.
         p.y=Z+.00035
         layout.append(["Contact",Transform3D(Basis.from_scale(size),p)])
+
+func dress_finn():
+    put("Basket",.633,.13,0,0)
+    var bounce:=OmniLight3D.new()
+    bounce.name="WindowBounce00"
+    bounce.position=frame*Vector3(.69,1.51,.02)
+    bounce.light_color=Color("ffcc94")
+    bounce.light_energy=.94
+    bounce.omni_range=1.86
+    bounce.omni_attenuation=1.35
+    bounce.distance_fade_enabled=true
+    bounce.distance_fade_begin=5.
+    bounce.distance_fade_length=2.
+    add_child(bounce)
+    memo(-.274,.85,-.157,0)
+    put("Print",-.705,-.09,.09)
+    put("Volume1",-.864,.148,.01,Z,0,1.22)
+    put("Volume3",-.868,.149,-.027,Z+.04514,0,1.22)
+    put("List",-.591,.36,-.02,Z,0,1.21)
+    put("CatMug",-.393,.135,.05,Z,0,1.13)
+    put("Sprout",0.,-.022)
+    put("Coupe",.391,-.063,.045)
+    put("HiFi",.606,-.108,-.075)
+    put("Canopy",.844,-.21,.1)
+    put("Phone",.603,.354,.016)
+    put("Organizer",.835,.339,-.01)
