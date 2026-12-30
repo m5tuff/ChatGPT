@@ -4,15 +4,23 @@ uniform sampler2D scene_tex : hint_screen_texture, repeat_disable, filter_neares
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 sources[30];
 uniform int count;
-void vertex(){
-    POSITION=vec4(VERTEX.xy,1.,1.);
-}
 void fragment(){
-    vec3 rgb=textureLod(scene_tex,SCREEN_UV,0.).rgb;
+    vec2 p=UV*2.-1.;
+    vec2 tube=p*(1.+.026*dot(p,p));
+    if(max(abs(tube.x),abs(tube.y))>1.035)discard;
+    vec2 grid=vec2(256.,160.);
+    vec2 px=floor((tube*.5+.5)*grid);
+    float line=fract(UV.y*grid.y);
+    float roll=exp(-abs(fract(TIME*.23)-UV.y)*80.);
+    float noise=fract(sin(dot(px+floor(TIME*24.),vec2(12.9898,78.233)))*43758.5453)-.5;
+    vec2 uv=(px+.5)/grid-.5;
+    uv.x+=.003*roll*sin(110.*TIME);
+    uv=.5+uv*vec2(1.6*VIEWPORT_SIZE.y/VIEWPORT_SIZE.x,1.)*.89;
+    vec3 rgb=textureLod(scene_tex,uv,0.).rgb;
     float luma=dot(rgb,vec3(.2126,.7152,.0722));
-    float depth=textureLod(scene_depth,SCREEN_UV,0.).r;
+    float depth=textureLod(scene_depth,uv,0.).r;
     // Invert the depth buffer using the renderer's clip-space convention.
-    vec3 ndc=vec3(SCREEN_UV*2.-1.,depth);
+    vec3 ndc=vec3(uv*2.-1.,depth);
     #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
         ndc.z=depth*2.-1.;
     #endif
@@ -30,5 +38,7 @@ void fragment(){
     col=mix(col,vec3(1.,.76,.04),smoothstep(.68,.92,heat));
     col=mix(col,vec3(1.,1.,.94),smoothstep(.91,1.,heat));
     ALBEDO=col*(1.+heat*(luma-.5)*.37);
+    ALBEDO*=1.-.20*pow(line,3.)-.15*dot(p,p);
+    ALBEDO+=vec3(.02,.036,.034)+noise*.065+roll*.045;
     ALPHA=1.;
 }

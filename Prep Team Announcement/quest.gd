@@ -9,7 +9,7 @@ var audio := preload("res://soundtrack.gd").new()
 var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
-const ITEMS := ["Signal meter","Mute speed","Thermal radar","Wave visibility","Pulse gun"]
+const ITEMS := ["Signal meter","Mute speed","Thermal camera","Wave visibility","Pulse gun"]
 const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54]]
 const SECONDS := [5.,3.,1.,0.]
 const RANGES := [1.5,3.,5.,8.,12.]
@@ -25,20 +25,15 @@ const LAPTOP_SIZE := Vector3(.418,.241,.414)
 var outlined: Array[MeshInstance3D] = []
 var outline := ShaderMaterial.new()
 var focused := ""
-const TASKS := ["Approve approval","Align synergies","Move to Thursday","Estimate estimate","Flag as urgent","Close this ticket"]
-const TARGETS := [Vector2(0,0),Vector2(.16,.065),Vector2(-.15,-.085),Vector2(-.14,.055),Vector2(.15,-.084),Vector2(0,.046)]
+var studio:=preload("res://studio.gd").new()
 var EYE: Vector3
 var SCREEN: Vector3
 var REST: Vector3
 const ARM := preload("res://player_arm.gd")
-const PIN := Vector2(.134,.049)
 var moving := false
 var removing := false
 var chair_hit := false
 var held := 0.0
-var button: MeshInstance3D
-var caption: Label3D
-var count_text: Label3D
 var arms: Node3D
 var click_time := 0.0
 var hands: Array[ARM] = []
@@ -96,14 +91,18 @@ func block(root: Node3D, pos: Vector3, size: Vector3, color: Color, round_part :
 func manager(index: int) -> Vector3:
     return people[index].global_position + Vector3.UP*1.02
 
+var staged:=false
+
 func _ready() -> void:
+    if not staged:initialize()
+
+func initialize(loader=null) -> void:
     var layer := CanvasLayer.new()
     layer.layer = 3
     add_child(layer)
     layer.add_child(ui)
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    ui.draw.connect(paint)
     var station_origin:Vector3=$"../Office/desk_006".global_position
     HOME = station_origin + Vector3(0,1,-.936)
     SCREEN = station_origin + Vector3(PANELS.SHIFT,1.07,.174)
@@ -112,12 +111,12 @@ func _ready() -> void:
     add_child(seat)
     seat.position = EYE
     seat.look_at(SCREEN)
-    setup_screen()
     seat.current = true
     seat.near = .035
     var track := SONG.duplicate() as AudioStreamMP3
     track.loop = true
     track.loop_offset = 22.0
+    if loader:await loader.step(84.,"Preparing audio")
     audio.prepare(track)
     # Native stream fallback when browser decoding is unavailable.
     phones.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
@@ -133,6 +132,7 @@ func _ready() -> void:
     normal_db=source.volume_db
     add_child(source)
     add_child(headset)
+    if loader:await loader.step(85.,"Player hands and headset")
     setup_hands()
     # Retain the original contoured desktop as the physics surface.
     var original := $"../Office/desk_006"
@@ -147,6 +147,8 @@ func _ready() -> void:
     var surface:MeshInstance3D=station.get_node("Station")
     var revised:=ArrayMesh.new()
     for i in surface.mesh.get_surface_count():
+        if loader and i%8==0:
+            await loader.step(86.+3.*i/surface.mesh.get_surface_count(),"Desk 06  ·  Surface %d / %d"%[i+1,surface.mesh.get_surface_count()])
         var mat:=surface.mesh.surface_get_material(i)
         var arrays:=surface.mesh.surface_get_arrays(i)
         var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
@@ -187,28 +189,21 @@ func _ready() -> void:
     station.add_child(portrait_display)
     portrait_display.transform=PANELS.secondary(1,.661)
     portrait_display.setup(parts)
+    add_child(studio)
+    studio.setup(self)
     for key in ["Display","Screenprojectdesk"]:
         var prop:=MeshInstance3D.new()
         prop.mesh=parts[key]
         prop.name=key
         station.add_child(prop)
         prop.position=Vector3(-PANELS.SHIFT,.661,0)
-    var furniture := StaticBody3D.new()
-    station.add_child(furniture)
-    for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
-            AABB(Vector3(.281,0,.059),Vector3(.178,.236,.178)),
-            AABB(Vector3(.486,0,-.246),Vector3(.403,.605,.519))]:
-        var collider := CollisionShape3D.new()
-        var box := BoxShape3D.new()
-        box.size = bounds.size
-        collider.shape = box
-        collider.position = bounds.get_center()
-        furniture.add_child(collider)
-
-    staff.populate(self,$"../Office")
+    if loader:await loader.step(89.,"Planning walking routes")
+    await staff.populate(self,$"../Office",loader)
+    if loader:await loader.step(97.,"Setting up the opening scene")
     opening.setup(self,layer)
     outline.shader = preload("res://outline.gdshader")
     hunt.setup(self,$"../IndustrialCeiling/Workstations")
+    ui.draw.connect(paint)
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func note(text: String) -> void:
@@ -283,10 +278,10 @@ func complete_task() -> void:
     if seated and awaiting_work:
         awaiting_work=false
         note("Task filed   ·   Back to work")
-    refresh_screen()
+    studio.reset()
     pressure = maxf(0,pressure-9)
     if pressure<50: warned=false
-    if work >= 24:
+    if studio.active_time>=studio.LIMIT:
         end_shift("Work complete. Nobody asked you to fix the music.")
 
 func near(point: Vector3) -> bool:
@@ -334,47 +329,11 @@ func tick_clock(delta: float) -> void:
         elif pressure >= 100:
             end_shift("Fired for unauthorised audio research.")
 
-func screen_text(pos: Vector3, text: String, size: int, color: Color) -> Label3D:
-    var tag := Label3D.new()
-    tag.text = text
-    tag.font_size = size
-    tag.pixel_size = .001
-    tag.outline_size = 0
-    tag.modulate = color
-    tag.rotation.y = PI
-    tag.position = pos
-    add_child(tag)
-    return tag
-
-func luminous(pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-    var part := block(self,pos,size,color)
-    var mat := part.material_override as StandardMaterial3D
-    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    return part
-
-func setup_screen() -> void:
-    count_text = screen_text(SCREEN+Vector3(-.233,.176,-.008),"",20,CREAM)
-    button = luminous(SCREEN,Vector3(PIN.x*2,PIN.y*2,.003),MINT)
-    caption = screen_text(SCREEN,"",24,INK)
-    refresh_screen()
-
-func refresh_screen() -> void:
-    var p: Vector2 = TARGETS[work%6]
-    button.position = SCREEN + Vector3(p.x,p.y,-.006)
-    caption.position = button.position + Vector3(0,0,-.004)
-    caption.text = TASKS[work%6]
-    count_text.text = "%02d / 24" % work
-
-func aims_at(pos: Vector3, bounds: Vector2) -> bool:
-    var ray := -seat.global_basis.z
-    if ray.z <= .001:
-        return false
-    var delta := pos-seat.global_position
-    var hit := ray*(delta.z/ray.z)-delta
-    return absf(hit.x)<=bounds.x and absf(hit.y)<=bounds.y
-
 func away() -> bool:
-    return not aims_at(SCREEN,Vector2(.49,.22))
+    return not studio.looking()
+
+func working()->bool:
+    return seated and not (moving or removing or shopping or dialogue or finished or opening.intro() or opening.mode!="" or opening.greeting)
 
 func _physics_process(_dt: float) -> void:
     chair_hit = false
@@ -382,10 +341,10 @@ func _physics_process(_dt: float) -> void:
         return
     var eyes: Camera3D = $"../Player/Eyes"
     var start := eyes.global_position
-    var query := PhysicsRayQueryParameters3D.create(start,start-eyes.global_basis.z*2.65,1,[player.get_rid()])
+    var query := PhysicsRayQueryParameters3D.create(start,start-eyes.global_basis.z*2.65,3,[player.get_rid()])
     var hit := get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty():
-        chair_hit = hit.collider.get_parent().name == &"Task_chair_desk_006"
+        chair_hit = hit.collider.name == &"Task_chair_desk_006"
 
 func move_seat(sit: bool, side := 0.0) -> void:
     if moving or removing or stage < 2 or opening.mode!="" or (not sit and stage==2 and not opening.closed):
@@ -530,6 +489,7 @@ func focus() -> String:
         return shop_focus()
     if removing or moving or finished:
         return ""
+    if working() and studio.hit()!="":return studio.hit()
     if seated and stage==1 and away():
         return "headphones"
     if stage==2 and playing(true) and aimed_device(laptop.global_position,LAPTOP_SIZE):
@@ -585,8 +545,8 @@ func press_primary(what: String) -> void:
         hunt.fire()
     elif what=="device" and levels[1]==3 and equipped():
         silence()
-    elif seated and not removing and not moving and aims_at(button.position,PIN):
-        complete_task()
+    elif working() and (what.begins_with("pick") or what.begins_with("mode")):
+        studio.click(what)
     else:
         left_down = true
 
@@ -600,6 +560,7 @@ func _input(event: InputEvent) -> void:
                 get_tree().change_scene_to_file("res://launch.tscn")
         return
     if event.is_action_pressed("ui_cancel"):
+        hunt.thermal.raised=false
         shopping = false
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         left_down = false
@@ -677,6 +638,7 @@ func _process(delta: float) -> void:
     opening.update_blur()
     update_outline()
     hunt.update(delta)
+    studio.tick(delta,working() and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
     ui.queue_redraw()
     if finished:
         return
@@ -722,15 +684,14 @@ func instruction() -> String:
         "device":
             if hunt.can_fire():return hunt.fire_hint()
             return ("Click to silence " if levels[1]==3 else "Hold %ds to silence "%int(SECONDS[levels[1]]))+str(hunt.selected.label)
+    if working() and studio.looking():return ""
     if awaiting_work:
-        return "Click the green task to resume work" if seated else "Return to desk 06 and file a task"
-    if seated and aims_at(button.position,PIN):
-        return "Click to file"
+        return "Finish a studio task to resume work" if seated else "Return to desk 06 and file a task"
     if message_time > 0:
         return message
     if seated:
         if not started:
-            return "Aim at the green task and click"
+            return "Aim and click to work"
         if stage==1:
             return "Keep working or look away"
         if stage==2 and playing(true):
@@ -781,7 +742,7 @@ func draw_lyric() -> void:
     var font := ThemeDB.fallback_font
     var size := 23
     var extent := font.get_string_size(lyric,HORIZONTAL_ALIGNMENT_LEFT,-1,size)
-    var corner := Vector2((ui.size.x-extent.x)*.5,ui.size.y*.75-extent.y*.5).floor()
+    var corner := Vector2((ui.size.x-extent.x)*.5,ui.size.y*(.89 if hunt.thermal.visible else .75)-extent.y*.5).floor()
     card(Rect2(corner-Vector2(16,8),extent+Vector2(32,16)),Color("0a141fde"))
     write(lyric,corner+Vector2.DOWN*font.get_ascent(size),size,Color.WHITE)
 
@@ -815,7 +776,7 @@ func paint() -> void:
     if shopping:draw_shop()
     else:draw_lyric()
     var center := pointer if shopping else ui.size*.5
-    var text := "" if shopping else instruction()
+    var text := "" if shopping or hunt.thermal.visible else instruction()
     var font := ThemeDB.fallback_font
     if not finished:
         ui.draw_circle(center,3.8,INK)
@@ -832,8 +793,6 @@ func update_outline() -> void:
     var key := ""
     if not finished and not shopping and not removing and not moving and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         key = focus()
-        if seated and not opening.intro() and opening.mode=="" and aims_at(button.position,PIN):
-            key = "task"
     if key==focused:
         return
     focused = key
@@ -842,7 +801,6 @@ func update_outline() -> void:
     outlined.clear()
     var target: Node3D
     match key:
-        "task": target = button
         "scrum": target = people[0]
         "boss": target = people[1]
         "chair": target = $"../Office/Task_chair_desk_006"
@@ -875,7 +833,7 @@ func details(i:int)->String:
     match i:
         0:return "Direction and distance to the closest sound"
         1:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
-        2:return "Right-click for 4s of heat vision   ·   12s recharge"
+        2:return "Right-click to raise or lower   ·   5s power, 8s recharge"
         3:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
         _:return "Scroll to switch   ·   Click to fire   ·   %d m reach"%int(REACH[mini(n+1,3)])
 

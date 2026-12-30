@@ -86,7 +86,12 @@ func lamp(x: float, z: float, height := 3.09) -> void:
     piece("rail",Vector3(x,height,z),Vector3(2.42,0.095,0.255))
     piece("diffuser",Vector3(x,height-0.058,z),Vector3(2.35,0.03,0.213))
 
+var staged:=false
+
 func _ready() -> void:
+    if not staged:initialize()
+
+func initialize(loader=null) -> void:
     var carpet := ShaderMaterial.new()
     carpet.shader = preload("res://carpet.gdshader")
     var concrete := finish("deck")
@@ -118,7 +123,8 @@ func _ready() -> void:
         lamp(14.55,z)
     lamp(-2.2,-11.5,2.61)
     lamp(0.4,18.3)
-    furnish()
+    await furnish(loader)
+    if loader:await loader.step(76.,"Lighting and ceiling fixtures")
     batch()
     # Broad daylight at the glazing complements the shadowed directional sun.
     for p in [Vector2(-4.89,-10.8),Vector2(-4.89,-2.36),Vector2(-4.89,5.3),Vector2(-4.89,11.9),Vector2(-1.83,18.7),Vector2(4.98,-13.65),Vector2(9.9,-13.65),Vector2(15.7,-13.65)]:
@@ -147,14 +153,15 @@ func prop(frame: Transform3D, key: String, local: Vector3, size: Vector3, yaw :=
         groups_by_finish[tag] = []
     groups_by_finish[tag].append(frame * Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(size),local))
 
-func furnish() -> void:
+func furnish(loader=null) -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = 7026
     var colors := ["sea","coral","ochre","rail","sage"]
     var furniture := preload("res://desks.gd").new()
     furniture.name = "Workstations"
     add_child(furniture)
-    furniture.build($"../Office")
+    if loader:await loader.step(61.,"Preparing desk materials")
+    await furniture.build($"../Office",loader)
     # Acoustic timber slats, notice board and pinned schedules on the south wall.
     for j in 42:
         piece("oak",Vector3(3.2+j*.157,2.52,13.821),Vector3(.086,2.79,.065))
