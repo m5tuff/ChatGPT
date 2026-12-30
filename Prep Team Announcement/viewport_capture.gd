@@ -12,7 +12,8 @@ func shoot():
     camera.current=true
     q.ui.hide()
     q.arms.hide()
-    for id in 51:
+    var start=int(OS.get_environment("GROUP"))*9
+    for id in range(start,mini(51,start+9)):
         var desk=scene.get_node("Office/desk" if id==0 else "Office/desk_%03d"%id)
         var base=desk.transform.rotated_local(Vector3.UP,PI)
         var worker=q.staff.actors.get(id)
