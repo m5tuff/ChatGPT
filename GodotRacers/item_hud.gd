@@ -1,5 +1,5 @@
 extends Control
-## Crosshair and pickup card in the same 1280 × 720 canvas as the race HUD.
+## Keep the pickup card near the lap counter and aim in viewport coordinates.
 const RADIUS := 60.0
 const NAVY := Color("#101840ed")
 const INK := Color("#080e30")
@@ -11,6 +11,7 @@ const WHITE := Color.WHITE
 const COLORS := [WHITE, SKY, PINK, GOLD, MINT]
 const TITLES := ["", "BEACH BALL", "ROCKETS", "TURBO", "GRAPPLE"]
 const HEADING := preload("res://type/Lilita.ttf")
+var phone := false
 var aiming := false
 var charge := -1.0
 var _kind := 0
@@ -66,14 +67,17 @@ func _wheel():
 
 func _draw() -> void:
 	if charge >= 0:
+		if phone: draw_set_transform(Vector2(size.x/2-640, size.y*0.35-537 if size.x < 1100 else size.y-720))
 		draw_style_box(_panel,Rect2(535,537,210,56))
 		draw_string(HEADING,Vector2(535,564),"RELEASE   F",HORIZONTAL_ALIGNMENT_CENTER,210,21,MINT)
 		draw_line(Vector2(553,579),Vector2(727,579),INK,8)
 		draw_line(Vector2(553,579),Vector2(553+174*charge,579),GOLD if charge >= 0.999 else MINT,8)
+	draw_set_transform(Vector2.ZERO)
 	if _kind == 5:
 		_wheel()
 		return
 	if _damage > 0:
+		if phone: draw_set_transform(Vector2(size.x/2-640, size.y*0.35-603 if size.x < 1100 else size.y-845))
 		draw_style_box(_panel, Rect2(540,603,200,60))
 		draw_string(HEADING,Vector2(540,634),"RECOVERING",HORIZONTAL_ALIGNMENT_CENTER,200,23,PINK)
 		draw_line(Vector2(560,646),Vector2(720,646),Color("#404a78"),6)
@@ -121,7 +125,7 @@ func _crosshair() -> void:
 	draw_circle(_aim,2,color,true,-1,true)
 	if _lock <= 0: return
 	draw_arc(_aim,RADIUS,-PI/2,-PI/2+TAU*_lock,80,MINT if _lock >= 1 else GOLD,6,true)
-	var anchor := Vector2(clampf(_aim.x,94,1186),_aim.y+(95 if _aim.y < 606 else -80))
+	var anchor := Vector2(clampf(_aim.x,94,size.x-94),_aim.y+(95 if _aim.y < size.y-114 else -80))
 	var label := "LOCKED  •  RELEASE" if _lock >= 1 else "LOCK  %.1fs" % (2*(1-_lock))
 	draw_style_box(_panel,Rect2(anchor-Vector2(92,24),Vector2(184,34)))
 	draw_string(HEADING,anchor-Vector2(92,0),label,HORIZONTAL_ALIGNMENT_CENTER,184,19,MINT if _lock >= 1 else GOLD)

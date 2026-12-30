@@ -58,6 +58,7 @@ class Shot:
 
 func setup(parent):
 	game = parent
+	hud.phone = game.ui.phone
 	game.ui.hud.add_child(hud)
 	for index in ROWS:
 		var t: float = float(index)/game.track.sample_count

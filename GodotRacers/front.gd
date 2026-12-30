@@ -9,6 +9,14 @@ var shake := true
 var screen := Control.new()
 var music := AudioStreamPlayer.new()
 var page := ""
+var phone := preload("res://touch_drive.gd").mobile()
+var fullscreen_label: Label
+var notice: Label
+var heading: Control
+var buttons: Array[Button] = []
+var splash_button: Button
+var hint: Label
+var pattern: Pattern
 var game
 var packed_track: PackedScene
 var progress: ProgressBar
@@ -68,6 +76,13 @@ class Badge extends Control:
 func _ready():
 	add_child(screen)
 	screen.size = Vector2(1280,720)
+	if phone:
+		get_window().content_scale_size = Vector2i(720,720)
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		get_viewport().size_changed.connect(layout)
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("document.querySelector('canvas').style.touchAction='none'")
+
 	add_child(music)
 	music.stream = preload("res://soundtrack/lobby.ogg")
 	music.stream.loop = true
@@ -76,6 +91,7 @@ func _ready():
 	music.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if OS.has_feature("web") else AudioServer.PLAYBACK_TYPE_STREAM
 	music.volume_db = -6.5
 	if DisplayServer.get_name() != "headless": music.play()
+	get_viewport().size_changed.connect(update_display)
 	splash()
 
 func clear(next: String):
@@ -83,7 +99,14 @@ func clear(next: String):
 	for child in screen.get_children():
 		screen.remove_child(child)
 		child.queue_free()
-	screen.add_child(Pattern.new())
+	buttons.clear()
+	pattern = Pattern.new()
+	pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pattern.size = screen.size
+	screen.add_child(pattern)
+	pattern.top_level = phone
+	pattern.z_index = -1
+	layout.call_deferred()
 
 func text(parent: Control, value: String, pos: Vector2, px: int, color: Color, outline := 0) -> Label:
 	var label := Label.new()
@@ -104,6 +127,7 @@ func logo(y: float, factor: float):
 	var title := Control.new()
 	title.scale = Vector2.ONE*0.48
 	screen.add_child(title)
+	heading = title
 	title.position = Vector2(640,y)
 	title.rotation = -0.045
 	var back := text(title,"RACERS",Vector2(0,26),161,INK,46)
@@ -126,11 +150,12 @@ func splash():
 	clear("splash")
 	logo(320,1.15)
 	var btn := Button.new()
+	splash_button = btn
 	btn.flat = true
 	btn.size = screen.size
 	screen.add_child(btn)
 	btn.pressed.connect(menu)
-	var hint := text(btn,"Press to start",Vector2(640,551),44,Color.WHITE,12)
+	hint = text(btn,"Press to start",Vector2(640,551),44,Color.WHITE,12)
 	var pulse := hint.create_tween().set_loops()
 	pulse.tween_property(hint,"modulate:a",0.6,0.7)
 	pulse.tween_property(hint,"modulate:a",1.0,0.7)
@@ -143,15 +168,121 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		menu()
 
-func menu(options := false):
-	clear("options" if options else "menu")
-	if options:
-		text(screen,"Options",Vector2(640,138),92,Color.WHITE,19)
+func layout():
+	if not phone or screen.get_child_count() == 0: return
+	var area := get_viewport().get_visible_rect().size
+	var tall := area.y > area.x
+	var factor := minf(1.0,area.x/1280)
+	if tall and page in ["menu","options","splash"]: factor = minf(0.9,area.y/1200)
+	screen.scale = Vector2.ONE*factor
+	screen.position = (area-screen.size*factor)/2
+	pattern.scale = area/screen.size
+	if page == "splash":
+		splash_button.size = area/factor
+		splash_button.position = -screen.position/factor
+		hint.position = splash_button.size/2+Vector2(0,190)-hint.size/2
+	if page in ["menu","options"]:
+		if page == "menu":
+			heading.position.y = -116 if tall else 150
+		else:
+			heading.position.y = (-48 if tall else 104)-heading.size.y/2
+		for i in buttons.size():
+			var btn := buttons[i]
+			if page=="menu":
+				btn.position = Vector2(480,20+283*i) if tall else Vector2(111+369*i,312)
+			else:
+				btn.position = Vector2(455,70+i*145) if tall else option_position(i)
+		if page == "menu": notice.position.y = 890 if tall else 645
+
+func fullscreen() -> bool:
+	if OS.has_feature("web"): return JavaScriptBridge.eval("!!(document.fullscreenElement || document.webkitFullscreenElement)")
+	return get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+func update_display():
+	if page != "options": return
+	if not buttons[2].disabled: fullscreen_label.text = "On" if fullscreen() else "Off"
+
+func toggle_fullscreen():
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("""
+			(() => {
+				const d=document, el=d.documentElement;
+				const exit=d.exitFullscreen || d.webkitExitFullscreen;
+				const enter=el.requestFullscreen || el.webkitRequestFullscreen;
+				if (d.fullscreenElement || d.webkitFullscreenElement) exit.call(d);
+				else if (enter) enter.call(el)?.catch(()=>{});
+			})()
+		""")
 	else:
-		logo(150,0.76)
+		get_window().mode = Window.MODE_WINDOWED if fullscreen() else Window.MODE_FULLSCREEN
+	await get_tree().create_timer(0.4).timeout
+	update_display()
+
+func option_position(i: int) -> Vector2:
+	return Vector2(240+430*(i%2),185+153*floori(i/2.0))
+
+func options():
+	heading = text(screen,"Options",Vector2(640,104),92,Color.WHITE,19)
+	var names := ["Sound","Shake","Fullscreen","Back"]
+	for i in names.size():
+		var btn := Button.new()
+		screen.add_child(btn)
+		buttons.append(btn)
+		btn.size = Vector2(370,120)
+		btn.pivot_offset = btn.size/2
+		btn.position = option_position(i)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var style := StyleBoxFlat.new()
+		style.bg_color = COLORS[i%3] if i!=names.size()-1 else INK
+		style.set_corner_radius_all(24)
+		style.set_border_width_all(5)
+		style.border_color = Color.WHITE
+		style.shadow_color = Color("bb751c80")
+		style.shadow_offset = Vector2(0,7)
+		for state in ["normal","hover","pressed","focus"]: btn.add_theme_stylebox_override(state,style)
+		btn.focus_entered.connect(spring.bind(btn,1.05))
+		btn.focus_exited.connect(spring.bind(btn,1.0))
+		btn.mouse_entered.connect(btn.grab_focus)
+		btn.button_down.connect(spring.bind(btn,0.94))
+		btn.button_up.connect(spring.bind(btn,1.05))
+		if i==0: btn.grab_focus()
+		if names[i]=="Back":
+			text(btn,"Back",Vector2(185,60),46,Color.WHITE)
+			btn.pressed.connect(menu)
+			continue
+		text(btn,names[i],Vector2(185,39),43,Color.WHITE,7)
+		var value := text(btn,"",Vector2(185,86),32,INK)
+		value.position.x=0
+		value.size.x=370
+		match names[i]:
+			"Fullscreen":
+				fullscreen_label=value
+				update_display()
+				btn.pressed.connect(toggle_fullscreen)
+			_:
+				value.text="On" if (sound if i==0 else shake) else "Off"
+				btn.pressed.connect(func():
+					if i==0:
+						sound = not sound
+						music.stream_paused = not sound
+						if sound and not music.playing: music.play()
+					else: shake = not shake
+					value.text="On" if (sound if i==0 else shake) else "Off"
+				)
+	if OS.has_feature("web") and not JavaScriptBridge.eval("!!(document.fullscreenEnabled || document.webkitFullscreenEnabled)"):
+		fullscreen_label.text = "Unavailable"
+		buttons[2].disabled = true
+
+func menu(show_options := false):
+	clear("options" if show_options else "menu")
+	if show_options:
+		options()
+		return
+	logo(150,0.76)
 	for i in 3:
 		var btn := Button.new()
 		screen.add_child(btn)
+		buttons.append(btn)
 		btn.size = Vector2(320,245)
 		btn.pivot_offset = btn.size/2
 		btn.position = Vector2(111+369*i,312)
@@ -174,31 +305,14 @@ func menu(options := false):
 		focus.border_color = INK
 		btn.add_theme_stylebox_override("focus",focus)
 		var label: Label
-		if options:
-			label = text(btn,["Sound","Shake","Back"][i],Vector2(160,94),56,Color.WHITE,9)
-			var value := text(btn,["On" if sound else "Off","On" if shake else "Off","Menu"][i],Vector2(160,163),40,INK)
-			btn.pressed.connect(func():
-				if i == 2:
-					menu()
-					return
-				if i == 0:
-					sound = not sound
-					music.stream_paused = not sound
-					if sound and not music.playing: music.play()
-				else: shake = not shake
-				value.text = "On" if (sound if i == 0 else shake) else "Off"
-				value.reset_size()
-				value.position.x = 160-value.size.x/2
-			)
-		else:
-			var badge := Badge.new()
-			badge.kind = i
-			badge.position = Vector2(160,98)
-			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			btn.add_child(badge)
-			label = text(btn,["Race","Time Trial","Options"][i],Vector2(160,205),58,Color.WHITE,13)
-			if i == 2: btn.pressed.connect(menu.bind(true))
-			else: btn.pressed.connect(launch.bind(i == 1))
+		var badge := Badge.new()
+		badge.kind = i
+		badge.position = Vector2(160,98)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(badge)
+		label = text(btn,["Race","Time Trial","Options"][i],Vector2(160,205),58,Color.WHITE,13)
+		if i == 2: btn.pressed.connect(menu.bind(true))
+		else: btn.pressed.connect(launch.bind(i == 1))
 		label.pivot_offset = label.size/2
 		btn.focus_entered.connect(func():
 			spring(btn,1.085)
@@ -214,7 +328,7 @@ func menu(options := false):
 		btn.scale = Vector2.ONE*0.55
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
-	text(screen,"W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,656),24,INK)
+	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,656),24,INK)
 
 class LoadingWheel extends Node2D:
 	const ART := """
@@ -298,6 +412,7 @@ func launch(trial: bool):
 	progress.value = 65
 	await get_tree().process_frame
 	game = packed_track.instantiate()
+	game.ui.phone = phone
 	game.ui.sound = sound
 	game.ui.camera_shake = shake
 	game.return_requested.connect(return_home)

@@ -425,6 +425,7 @@ func countdown():
 	state = "race"
 	ui.show_race(trial)
 	cam.fov = 62
+	if ui.phone: ui.layout_phone()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	chase(1.0)
 	cam.reset_physics_interpolation()
@@ -491,7 +492,9 @@ func start(is_trial:bool, touring := false):
 
 func _input(event):
 	if state == "loading": return
-	if state in ["intro","driver"] and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+	var skip_key: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE
+	var skip_touch: bool = event is InputEventScreenTouch and event.pressed and ui.phone
+	if state in ["intro","driver"] and (skip_key or skip_touch):
 		score.reset()
 		countdown()
 		get_viewport().set_input_as_handled()
@@ -529,7 +532,7 @@ func _update_view(delta):
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
 	if state == "race" and player.lost == 0:
-		cam.fov = lerpf(cam.fov,62+player.speed*0.38,1-exp(-delta*5))
+		cam.fov = lerpf(cam.fov,(85 if ui.phone and ui.hud.size.y > ui.hud.size.x else 62)+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading(r: Racer) -> Vector3:
 	var t: float = r.progress_m/track.length
@@ -552,7 +555,20 @@ func chase(delta:float):
 func _physics_process(delta):
 	if state != "race": return
 	var steer := float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
-	step(delta,steer,Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),Input.is_key_pressed(KEY_SPACE),Input.is_key_pressed(KEY_F))
+	var gas := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var brake := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var jump := Input.is_key_pressed(KEY_SPACE)
+	var fire := Input.is_key_pressed(KEY_F)
+	if ui.phone:
+		var pad = ui.touch
+		if pad.stick_id >= 0: steer = pad.steer()
+		gas = gas or pad.axis.y < -0.2
+		brake = brake or pad.axis.y > 0.2
+		jump = jump or pad.jump_id >= 0 or pad.tap_jump
+		fire = fire or pad.item_id >= 0 or pad.tap_item
+		pad.tap_jump = false
+		pad.tap_item = false
+	step(delta,steer,gas,brake,jump,fire)
 	# Both transforms advance on the same tick and interpolate together.
 	chase(delta)
 
@@ -575,6 +591,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	elif was_lost:
 		blackout.color.a = 1
 		cam.fov = 62
+		if ui.phone: ui.layout_phone()
 		chase(1)
 		cam.reset_physics_interpolation()
 	elif blackout.color.a > 0:
