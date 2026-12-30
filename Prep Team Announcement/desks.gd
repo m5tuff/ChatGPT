@@ -52,6 +52,7 @@ func build(office: Node3D) -> void:
     parts["CatMug"]=preload("res://collectibles.gd").new().make("CatMug")
     parts["PencilCup"]=pencil_cup()
     parts["Puzzle"]=preload("res://collectibles.gd").new().make("Puzzle")
+    parts["Mascot"]=preload("res://collectibles.gd").new().make("Mascot")
     for key in parts:
         dimensions[key]=parts[key].get_aabb().size
     # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
@@ -156,7 +157,21 @@ func decorate(id:int) -> void:
     if id==0:
         dress_finn()
         return
+    if id>=3:
+        var fill:=OmniLight3D.new()
+        fill.position=frame*Vector3(.61 if id%3 else -.59,1.59,.316)
+        fill.light_color=Color("ffce93")
+        fill.light_energy=1.36
+        fill.omni_range=1.78
+        fill.distance_fade_enabled=true
+        fill.distance_fade_begin=2.3
+        fill.distance_fade_length=1.7
+        add_child(fill)
     if id==CAFFEINE:
+        put("Clock",-.528,-.086,0,Z,0,.65)
+        pad(-.354,.17)
+        put("Sprout",.404,-.025)
+        memo(.387,.851,-.157,0)
         # Two stepped walls, spare cans and one fallen soldier.
         for side in [-1,1]:
             for row in 6:
@@ -181,15 +196,13 @@ func decorate(id:int) -> void:
     if id==2:
         dress_shared_desk()
         return
-    if id in QUIET:
-        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.004+jitter(.033),jitter(.22))
-        return
     if not occupied:
-        arrange(id,pen)
+        style_desk(id)
         return
     put("Palm",-.86,-.35,0,Z,0,.55)
     put("Organizer",.85,-.31)
     if id==OVERFLOW:
+        put("Puzzle",.429,.019,.045,Z,0,.8)
         for i in 3:
             stack(-.886+.197*i,.186,7+i*3)
             stack(.579+.177*i,.083,5+i*4)
@@ -213,6 +226,7 @@ func decorate(id:int) -> void:
         put("Pen",.59,.358,.15,Z+.01)
         put("Print",.836,-.07)
     if id==ARTIST:
+        put("PencilCup",-.811,.022)
         for k in 21:
             var x := -.874+(k%7)*.29+jitter(.033)
             var d := .066+floorf(k/7.)*.142+jitter(.034)
@@ -222,6 +236,7 @@ func decorate(id:int) -> void:
         for k in 4:
             put("Sketch"+str(k),-.66+.16*k,-.152,jitter(.06),.858,-.12,.73,jitter(.16))
     if id==REMINDERS:
+        put("Mascot",.235,-.028)
         for row in 2:
             for i in 12:
                 for edge in 2:
@@ -237,7 +252,7 @@ func decorate(id:int) -> void:
 
 func register_prop(id:int,item:Array):
     var key:String=item[0]
-    if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Books","Coin"]:return
+    if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Coin"]:return
     if key.begins_with("Side"):return
     if key.begins_with("Screen") or key.begins_with("Canvas") or key.begins_with("Off"):return
     if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):return
@@ -267,42 +282,6 @@ func register_prop(id:int,item:Array):
     if longest>=.14 and breadth>=.009:grade="medium"
     if longest>=.22 and breadth>=.025:grade="large"
     candidates[id].append({"exposed":exposed,"dimensions":size,"size_class":grade,"mesh":parts[key],"pose":transform3,"box":box,"label":label,"desk":id})
-
-# Keep the keyboard, mouse path and contoured front edge free. Each bay has
-# a maximum footprint, with small rotations only on hand-held items.
-func arrange(id:int,tablet:bool):
-    var side:=1 if (id+floori(id/6.))%2 else -1
-    var style:=id%6
-    var ink:=rng.randi_range(0,5)
-    put("Palm" if style!=4 else "Books",side*.87,-.405,0,Z,0,.43 if style!=4 else 1.)
-    put(["Fan","Clock","Clock","Printer","Books","Radio"][style],-side*.862,-.429,.04*side,Z,0,.63)
-    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.858,.005,-side*.035)
-    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,.019,side*.04,Z,0,.62)
-    # A matched writing set, book pile and drink in reach of the left hand.
-    var swap:=id%5 in [0,2]
-    var book_x:=.874 if swap else -.865
-    var writing_x:=-.628 if id%4<2 else .65
-    var tools_x:=.65 if writing_x<0 else -.628
-    stack(book_x,.316 if swap else .175,2+id%4)
-    put("List",writing_x,.346,-.035)
-    put("Pen",writing_x+.058,.348,-.10,Z+.025)
-    put("Coffee" if style%2 else "Mug",-.393,.132,.08)
-    put(["Cube","Duck","Apple","Bell","Coupe","Cube"][style],-.61,.071,.04,Z,0,.78)
-    put("Journal",-.865 if swap else .882,.175 if swap else .37,.025)
-    put("Calculator" if id%3 else "Phone",tools_x,.367,.035)
-    if id%4!=1:put("Flask"+str(ink),.893,.125)
-    put(["Coupe","Cube","Coupe","Stapler","Apple","Stapler"][style],.643,.147,.055,Z,0,.91)
-    if not tablet:
-        put("Succulent",0,-.045,0,Z,0,1.56)
-        put("Marker",.209,-.037,PI/2)
-    # Bound memo pad and clips, contained on a shallow valet tray.
-    put("Tray",-.862,.438)
-    for i in 5:put("Memo"+str(ink),-.902,.438,0,Z+.01+i*.001,-PI/2,.84)
-    for i in 3:put("Paperclip",-.847+.026*i,.437,.05,Z+.01)
-    if id%3!=0:
-        put("Phone",-.392,.316,-.06)
-    if style in [2,4] and not tablet:
-        put("Bell",-.233,-.041,.07,Z,0,.70)
 
 # Soft grounding under props, shared by every desk in one transparent batch.
 func contact_mesh()->Mesh:
@@ -439,3 +418,325 @@ func dress_shared_desk():
     bounce.distance_fade_begin=5.
     bounce.distance_fade_length=2.
     add_child(bounce)
+
+# The same props are instanced across stations. Coordinates are in metres,
+# viewed from the chair, with positive depth toward the front of the desk.
+func pad(x:float,d:float,ink:=0):
+    for i in 6:
+        put("Memo"+str(ink),x,d,0,Z+.0006+i*.0012,-PI/2)
+
+func valet(x:float,d:float):
+    put("Tray",x,d,0,Z,0,1.22)
+    for i in 6:
+        put("Memo0",x-.06,d,0,Z+.0125+i*.0014,-PI/2)
+    for i in 3:
+        put("Paperclip",x+.025+.03*i,d,.03*i,Z+.0105,0,1.16)
+
+func notes(x:float,d:float,angle:=0.,closed:=false):
+    put("Journal" if closed else "List",x,d,angle,Z,0,1.13)
+    if closed:put("Pen",x+.018,d,angle-.12,Z+.029,0,1.15)
+
+func sheet(x:float,d:float,index:int,angle:float):
+    put("Sketch"+str(index%6),x,d,angle,Z+.001,-PI/2,1.08)
+    put("Pen",x+.074,d,angle-.09,Z+.002)
+
+func pair_of_books(x:float,d:float,tone:int):
+    put("Volume"+str(tone),x,d,.012)
+    put("Volume"+str((tone+2)%6),x+.002,d,-.025,Z+.037)
+
+func style_desk(id:int):
+    match id:
+        3:
+            put("PencilCup",-.878,.1)
+            sheet(-.579,.31,3,-.08)
+            pair_of_books(.62,.247,1)
+            put("Flask2",.864,.092)
+        4:
+            put("Print",-.847,.012,.12)
+            notes(-.624,.301,-.05,true)
+            put("Sprout",-.341,-.007)
+            put("Calculator",.625,.277)
+            valet(.86,.274)
+        5:
+            put("Books",-.83,-.06)
+            stack(-.762,.25,2)
+            put("Sprout",.61,.062)
+            put("Clock",.845,.132,-.13,Z,0,.77)
+        7:
+            stack(-.819,.273,3)
+            put("Coupe",-.446,.192,-.36)
+            put("Sprout",-.066,-.028)
+            put("Coffee",.631,.173)
+            notes(.859,.319,-.02)
+            put("Canopy",.849,-.165,0,Z,0,.89)
+        8:
+            put("Canopy",-.858,-.096,0,Z,0,.98)
+            valet(.726,.257)
+        9:
+            put("Canopy",-.874,-.345,.1,Z,0,.77)
+            put("Phone",-.638,.275,-.19)
+            put("Coffee",-.405,.165)
+            put("PencilCup",.632,.063)
+            notes(.837,.318,-.06,true)
+        11:
+            put("Mascot",-.828,.06,.12)
+            notes(-.571,.316,.025)
+            put("Canopy",.855,-.415,0,Z,0,.77)
+            put("Flask4",.717,.101)
+        12:
+            put("PencilCup",-.854,.083)
+            put("Puzzle",-.653,.113,.1)
+            notes(-.724,.355,-.03)
+            put("Sprout",.071,-.024)
+            put("Coffee",.627,.155)
+            pair_of_books(.864,.257,2)
+        13:
+            put("PencilCup",-.902,.035)
+            sheet(-.54,.236,1,.08)
+            put("Sketch3",-.72,.295,-.19,Z+.002,-PI/2)
+            put("Sprout",.879,.053,0,Z,0,1.21)
+        14:
+            put("Flask2",-.886,.233)
+            put("Books",-.836,-.114)
+            put("Coffee",-.389,.112)
+            put("Phone",-.583,.32,-.05)
+            put("Sprout",.025,-.03)
+            pad(.219,-.03)
+            notes(.654,.316,.025,true)
+            put("Apple",.878,.248)
+        15:
+            put("Print",-.851,.28,.14)
+            put("PencilCup",-.649,.078)
+            put("Coffee",-.452,.147)
+            put("Sprout",.032,-.023)
+            valet(.817,.057)
+            notes(.806,.348,-.02)
+        16:
+            put("Clock",-.835,.036,.12,Z,0,.76)
+            notes(-.661,.327,-.02)
+            put("PencilCup",.632,.099)
+            put("Canopy",.849,-.023,0,Z,0,.88)
+        17:
+            put("Coffee",-.565,.152)
+            notes(.778,.222,-.026,true)
+        18:
+            put("Flask3",-.898,.072)
+            notes(-.75,.34,-.03,true)
+            for i in 3:put("Pen",-.599+i*.042,.331,.02)
+            put("Coffee",-.383,.102)
+            put("PencilCup",.643,.057)
+            put("Print",.874,-.003,-.12)
+            pair_of_books(.804,.321,4)
+        19:
+            put("Books",-.871,-.124)
+            put("Sprout",-.662,.004)
+            put("Flask2",-.908,.147)
+            valet(-.773,.366)
+            put("Coffee",-.404,.135)
+            put("Pen",.079,-.027,PI/2)
+            pair_of_books(.875,.079,3)
+            notes(.634,.299,.025,true)
+            put("Phone",.873,.369,.03)
+        20:
+            pair_of_books(-.885,.278,3)
+            put("Bell",-.886,.277,.04,Z+.074,0,.88)
+            put("Canopy",-.639,.131,0,Z,0,.62)
+            valet(-.414,.236)
+            put("Coffee",.623,.177)
+            notes(.854,.327,.055)
+            put("Sprout",.867,.026)
+        21:
+            put("Canopy",-.861,-.161)
+            put("Print",-.788,.076,.13,Z,0,.74)
+            pair_of_books(-.852,.327,1)
+            put("Bell",-.589,.113,0,Z,0,.69)
+            put("Coffee",-.389,.137)
+            put("Sprout",.012,-.032)
+            put("Marker",.204,-.035,PI/2)
+            put("PencilCup",.634,.075)
+            put("Flask2",.872,.068)
+            put("Phone",.611,.338)
+            notes(.831,.366,.01)
+        22:
+            put("Canopy",-.869,-.361,0,Z,0,.84)
+            valet(-.849,.066)
+            put("PencilCup",-.616,.08)
+            put("Puzzle",-.418,.102,.11,Z,0,.85)
+            put("Phone",-.427,.316,-.19)
+            put("Coffee",.638,.09)
+            put("Print",.862,-.113,-.07)
+            notes(.812,.314,.03,true)
+        23:
+            put("Coupe",-.829,.201,.36)
+            put("Print",-.624,.04,.14)
+            put("Sprout",.015,-.028)
+            put("PencilCup",.64,.098)
+            pair_of_books(.867,.22,1)
+        24:
+            put("Canopy",-.884,-.124,0,Z,0,.62)
+            put("Apple",-.84,.295)
+            sheet(-.574,.285,4,-.01)
+            put("PencilCup",.652,.131)
+            put("Coffee",.866,.271)
+            put("Sprout",.876,-.017)
+        25:
+            put("HiFi",-.866,-.36,0,Z,0,.83)
+            pair_of_books(-.835,.242,2)
+            put("Coffee",-.46,.164)
+            valet(.435,-.016)
+            put("Sprout",.655,.083)
+            notes(.833,.333,.04,true)
+        26:
+            stack(-.881,.173,3)
+            put("Puzzle",-.636,.155,-.12)
+            put("Sprout",-.84,-.077)
+            put("Coffee",-.423,.13)
+            put("Phone",-.467,.342,-.08)
+            put("PencilCup",.625,.064)
+            put("Calculator",.854,.11)
+            notes(.642,.352,.04)
+            notes(.871,.373,.02,true)
+        27:
+            put("Coffee",-.829,.096)
+            notes(-.54,.291,-.045)
+            put("Phone",.613,.232,-.13)
+            valet(.858,.198)
+        28:
+            stack(-.845,.225,3)
+            put("Bell",-.586,.059)
+            notes(-.565,.339,.02)
+            put("Coffee",.627,.182)
+            put("Canopy",.849,-.419,0,Z,0,.81)
+            notes(.85,.366,-.06,true)
+        29:
+            put("Print",-.86,.032,.18,Z,0,.81)
+            put("Flask3",-.724,.075)
+            put("Apple",-.859,.277)
+            stack(-.55,.091,3)
+            notes(-.634,.351,.015)
+            put("Coffee",-.356,.083)
+            put("Phone",-.408,.305,-.06)
+            put("Sprout",.036,-.018)
+            put("Marker",.244,-.022,PI/2)
+            put("Print",.861,-.06,-.12)
+            put("Phone",.608,.214,.06)
+            valet(.836,.255)
+        30:
+            put("PencilCup",-.859,.199)
+            put("Coffee",-.425,.147)
+            put("Flask3",.596,-.032)
+            put("Print",.864,-.067,-.12)
+            sheet(.643,.289,1,-.02)
+            notes(.896,.309,.015,true)
+        31:
+            stack(-.851,.241,3)
+            put("Stapler",-.64,.181,-1.47)
+            put("Coffee",-.381,.103)
+            put("Marker",.06,-.014,PI/2)
+            valet(.641,.209)
+            put("Canopy",.89,.129,.15,Z,0,.68)
+        32:
+            put("Coffee",-.526,.134,.03,Z,0,1.12)
+            put("Print",.769,-.061,-.19)
+            notes(.785,.282,.014,true)
+        33:
+            put("Clock",-.87,.156,.09,Z,0,.67)
+            put("Print",-.634,.064,.03,Z,0,.73)
+            valet(-.673,.344)
+            put("Coffee",-.422,.087)
+            put("Sprout",.016,-.024)
+            put("Flask2",.638,.13)
+            notes(.876,.281,-.06,true)
+        34:
+            stack(-.861,.076,3)
+            put("PencilCup",-.628,.064)
+            notes(-.633,.325,.026)
+            put("Marker",-.503,.321,-.06)
+            put("Coffee",-.374,.116)
+            put("Bell",-.18,-.034,0,Z,0,.68)
+            put("Sprout",.009,-.017)
+            pad(.417,-.018)
+            put("Phone",.711,.251,.06)
+            put("Canopy",.874,-.42,0,Z,0,.78)
+        38:
+            put("Print",-.851,.041,.19,Z,0,.87)
+            pair_of_books(-.841,.314,1)
+            pair_of_books(-.592,.321,2)
+            put("Coffee",-.389,.087)
+            put("Bell",-.193,-.032,0,Z,0,.69)
+            put("Sprout",.011,-.01)
+            put("Books",.827,.114)
+        35:
+            put("Apple",-.55,.217)
+            put("Coffee",-.375,.143)
+            put("Sprout",.023,-.01)
+            put("Books",.863,-.14)
+            put("Calculator",.747,.209)
+        36:
+            notes(-.698,.261,.012,true)
+            put("Canopy",.88,-.36,0,Z,0,.8)
+            valet(.719,.235)
+        39:
+            put("Print",-.771,.023,.175)
+            put("Coffee",-.522,.079)
+            put("Canopy",.781,-.108,.28,Z,0,1.22)
+            put("Phone",.585,.226,.03)
+        40:
+            put("Flask3",-.91,-.064)
+            put("Clock",-.71,.012,0,Z,0,.64)
+            put("PencilCup",-.923,.142)
+            put("Coupe",-.574,.127,.21,Z,0,.75)
+            put("Coffee",-.39,.09)
+            put("Sprout",.015,-.018)
+            put("Marker",.183,-.021,PI/2)
+            put("Apple",.627,.09)
+            put("Tissues",.849,.064,-.09,Z,0,.84)
+            notes(-.62,.378,.02)
+            notes(-.882,.396,.01,true)
+            put("Phone",-.411,.305,-.12)
+            put("Calculator",.622,.332)
+            pair_of_books(.874,.365,4)
+        41:
+            stack(-.752,.279,3)
+            put("Puzzle",-.752,.276,.04,Z+.111,0,.94)
+            put("Sprout",.006,-.013)
+            put("Coffee",.599,.134)
+            put("Print",.864,.013,-.156)
+            notes(.81,.321,-.05,true)
+        42:
+            pair_of_books(-.803,.189,1)
+            put("Coffee",-.504,.16)
+            put("Sprout",.871,.006,0,Z,0,1.27)
+            valet(.812,.252)
+        43:
+            notes(-.641,.292,-.12,true)
+            put("Canopy",.698,.104,-.17,Z,0,.66)
+            put("Flask2",.918,.102)
+        45:
+            put("Calculator",-.871,.244)
+            notes(-.602,.246,-.05)
+            put("Sprout",.018,-.029)
+            put("Coffee",.633,.201)
+            put("PencilCup",.878,.16)
+        47:
+            put("PencilCup",-.752,.002)
+            sheet(-.685,.291,5,-.05)
+            put("Print",.854,.097,-.166)
+            pair_of_books(.853,.364,1)
+            put("Canopy",.893,-.362,.02,Z,0,.69)
+        48:
+            put("Tower",-.864,.074,.12,Z,0,.74)
+            notes(-.596,.302,-.039,true)
+            put("Coffee",.669,.174)
+            put("Sprout",.867,.018,.1,Z,0,1.26)
+        49:
+            put("Books",-.867,-.061)
+            put("PencilCup",-.673,.022)
+            valet(.666,.12)
+            notes(.833,.343,.066,true)
+            put("Sprout",.916,.106)
+        50:
+            put("Clock",-.844,.076,.132,Z,0,.72)
+            put("Print",-.622,-.102,.14)
+            put("Coffee",.602,.027)
+            notes(.808,.315,.026)
