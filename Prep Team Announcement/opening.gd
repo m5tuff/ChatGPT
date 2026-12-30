@@ -84,7 +84,7 @@ func begin(action:String):
         home_view=ravi.basis
         rest_head=ravi.expression.rig.get_bone_pose_rotation(ravi.expression.joint)
     elif mode=="tap":
-        target=q.hunt.selected.box.get_center()+Vector3.UP*q.hunt.selected.box.size.y*.48
+        target=q.hunt.touch_point()
         q.arms.show()
         q.hands[0].hide()
         tap(0.)

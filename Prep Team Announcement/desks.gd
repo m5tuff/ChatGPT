@@ -65,6 +65,15 @@ func build(office: Node3D,loader=null) -> void:
     var top:AABB=shelf.global_transform*shelf.get_aabb()
     candidates[-1]=[]
     shared_prop(-1,"Radio",Vector3(top.get_center().x,top.end.y,top.position.z+.15),PI)
+    # The second and third boards sit .722 m and 1.282 m above the base.
+    for index in 2:
+        var unit:MeshInstance3D=office.get_node("open_shelves_%03d"%(index+2))
+        var bounds:AABB=unit.global_transform*unit.get_aabb()
+        var spot:=bounds.get_center()
+        spot.y=bounds.position.y+[1.282,.722][index]
+        spot.x+=.43 if index==0 else -.43
+        candidates[-3-index]=[]
+        shared_prop(-3-index,"HiFi",spot,PI if index==0 else 0.)
     candidates[-2]=[]
     var center:=slab.get_center()
     center.y=slab.position.y+1.132
@@ -764,8 +773,10 @@ func shared_prop(id:int,key:String,base:Vector3,yaw:float):
     var prop:=MeshInstance3D.new()
     prop.mesh=parts[key]
     prop.name="ShelfRadio" if id==-1 else "TallTable"+key
+    if id<=-3:prop.name="ShelfSpeaker"+str(-id)
     prop.rotation.y=yaw
     var bounds:AABB=prop.transform*prop.mesh.get_aabb()
     prop.position=base-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
     add_child(prop)
     register_prop(id,[key,prop.transform])
+    if id<=-3:candidates[id][0].label="speaker"

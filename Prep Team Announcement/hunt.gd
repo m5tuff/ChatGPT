@@ -7,8 +7,13 @@ var selected:Dictionary={}
 var pool:Dictionary
 var q
 var thermal:=preload("res://thermal_viewer.gd").new()
-var armed:=false
-var recharge:=0.
+const SECOND_LOCATIONS:=[21,26,23,31,45,-3,-4]
+var footprint:=MeshInstance3D.new()
+var center:=Vector3.ZERO
+var area_targets:Array[Dictionary]=[]
+var on_surface:=false
+var ray_exclusions:Array[RID]=[]
+var direct:=false
 var clock:=0.
 var hover:=ShaderMaterial.new()
 var voices:Array[AudioStreamPlayer3D]=[]
@@ -16,6 +21,21 @@ var used:Dictionary={}
 
 func setup(game,desks):
     q=game
+    ray_exclusions.append(q.player.get_rid())
+    for npc in q.people:ray_exclusions.append(npc.collider.get_parent().get_rid())
+    var disc:=CylinderMesh.new()
+    disc.top_radius=1.
+    disc.bottom_radius=1.
+    disc.height=.012
+    disc.radial_segments=96
+    var material:=ShaderMaterial.new()
+    material.shader=preload("res://mute_zone.gdshader")
+    footprint.mesh=disc
+    footprint.material_override=material
+    footprint.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    footprint.name="MutingArea"
+    footprint.hide()
+    q.add_child(footprint)
     pool=desks.candidates
     q.player.get_node("Eyes").add_child(thermal)
     thermal.build()
@@ -27,6 +47,7 @@ func start_wave():
     var desks:=pool.keys()
     desks.shuffle()
     if wave==1:desks=[-1]
+    if wave==2:desks=desks.filter(func(id):return id in SECOND_LOCATIONS)
     var count:int=WAVES[wave-1]
     # Give the can collection a turn even on a short playthrough.
     if wave==4:
@@ -101,17 +122,58 @@ func aim()->bool:
         if pt!=null and origin.distance_squared_to(pt)<best:
             best=origin.distance_squared_to(pt)
             hit=item
-    if selected!=hit:
+    direct=not hit.is_empty()
+    if q.levels[4]>0:
+        on_surface=false
+        area_targets.clear()
+        var ray:=PhysicsRayQueryParameters3D.create(origin,end,1,ray_exclusions)
+        var result:=camera.get_world_3d().direct_space_state.intersect_ray(ray)
+        if not result.is_empty() and result.normal.y>.65:
+            center=result.position
+            if result.collider.name==&"tall_table":
+                var table_plane:=Plane(Vector3.UP,result.collider.position.y+.336)
+                var surface=table_plane.intersects_segment(origin,end)
+                if surface!=null:center=surface
+            on_surface=true
+        # A steep or side-on view may miss the supporting plane entirely.
+        if not hit.is_empty() and (not on_surface or not inside(hit.box.get_center(),center,.55)):
+            center=hit.box.get_center()
+            center.y=hit.box.position.y
+            on_surface=true
+        if on_surface:
+            var radius:float=q.RADII[q.levels[4]]
+            footprint.scale=Vector3(radius,1.,radius)
+            footprint.global_position=center+Vector3.UP*.012
+            for item in active:
+                if inside(item.box.get_center(),center,radius):area_targets.append(item)
+        if hit.is_empty() and not area_targets.is_empty():hit=area_targets[0]
+    if selected!=hit and (q.levels[4]==0 or hit.is_empty() or selected not in area_targets):
         q.held=0.
-        selected=hit
+    selected=hit
     return not selected.is_empty()
+
+# The ring is the cross-section of a vertical cylinder spanning all shelves.
+func inside(point:Vector3,axis:Vector3,radius:float)->bool:
+    return Vector2(point.x-axis.x,point.z-axis.z).length_squared()<=radius*radius
+
+func touch_point()->Vector3:
+    if q.levels[4]>0:return center
+    return selected.box.get_center()+Vector3.UP*selected.box.size.y*.48
 
 func equipped()->bool:
     return not selected.is_empty()
 
 func mute():
-    if not equipped() or q.finished or not q.near(selected.box.get_center()):return
-    remove_source(selected)
+    if not equipped() or q.finished:return
+    if q.levels[4]==0:
+        if q.near(selected.box.get_center()):remove_source(selected)
+        return
+    var hits:=area_targets.size()
+    for item in area_targets:remove_source(item)
+    area_targets.clear()
+    on_surface=false
+    footprint.hide()
+    if hits>1 and not q.finished:q.note("%d muted   ·   +%d SP"%[hits,3*hits])
 
 func remove_source(item:Dictionary):
     var i:=active.find(item)
@@ -163,37 +225,16 @@ func mix_voices(cam:Camera3D):
 func available()->bool:
     return q.stage==3 and not (q.finished or q.seated or q.moving or q.dialogue or q.shopping or q.opening.greeting or q.opening.mode!="")
 
-func can_fire()->bool:
-    return armed and q.owned[4] and available()
-
-func fire_hint()->String:
-    if recharge>0:return "Recharge %.1fs   ·   Scroll for hand"%recharge
-    return "Click to pulse   ·   Scroll for hand"
-
-func fire():
-    if not can_fire() or recharge>0:return
-    var cam:Camera3D=q.get_viewport().get_camera_3d()
-    var level:int=q.levels[4]
-    var cutoff:=cos(deg_to_rad(q.CONE[level]))
-    var hits:=0
-    recharge=4.
-    for item in active.duplicate():
-        var offset:Vector3=item.box.get_center()-cam.global_position
-        if offset.length()<=q.REACH[level] and -cam.global_basis.z.dot(offset.normalized())>=cutoff:
-            remove_source(item)
-            hits+=1
-    if active.is_empty() and not q.finished:q.note("Round %d cleared   ·   +%d SP"%[wave,3*hits])
-    elif not active.is_empty():q.note("Pulse   ·   %d muted   ·   +%d SP"%[hits,3*hits])
-
 func update(dt:float):
     clock+=dt
-    recharge=maxf(0.,recharge-dt)
+    footprint.visible=on_surface and available() and not active.is_empty() and q.focused in ["","device"] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+    if footprint.visible:footprint.material_override.set_shader_parameter("strength",q.held if q.focused=="device" else 0.)
     var cam:Camera3D=q.get_viewport().get_camera_3d()
     mix_voices(cam)
     if q.owned[2]:thermal.tick(dt,available(),positions())
     for item in active:
         var marker:MeshInstance3D=item.marker
-        marker.visible=item==selected and q.focused=="device" and not thermal.visible
+        marker.visible=(item==selected or item in area_targets) and q.focused=="device" and not thermal.visible
         if marker.visible:marker.material_override=hover
 
 func waves(cam:Camera3D,p:Vector3):
@@ -205,26 +246,6 @@ func waves(cam:Camera3D,p:Vector3):
             q.ui.draw_arc(pos,16.+32.*t,angle-.59,angle+.59,14,Color(.02,.09,.13,.8*(1.-t)),5.,true)
             q.ui.draw_arc(pos,16.+32.*t,angle-.59,angle+.59,14,Color(.51,1.,.89,1.-t),2.6,true)
 
-func draw_gun():
-    var ui:Control=q.ui
-    var kick:=maxf(0.,1.-(4.-recharge)*4.)
-    var tip:=Vector2(805,486)+Vector2(18,30)*kick
-    var end:=Vector2(1030,676)
-    var glow:Color=q.MINT if recharge<=0 else q.GOLD
-    ui.draw_line(tip,end,q.INK,105,true)
-    ui.draw_line(tip,end,Color("667b8c"),86,true)
-    for i in 5:
-        var at:=tip.lerp(end,i*.073)
-        ui.draw_circle(at,54.+i*2.,q.INK,true,-1,true)
-        ui.draw_circle(at,50.+i*2.,glow if i<q.levels[4] else Color("506174"),true,-1,true)
-    ui.draw_line(tip.lerp(end,.32),end,q.INK,125,true)
-    ui.draw_line(tip.lerp(end,.32),end,Color("405261"),108,true)
-    ui.draw_line(tip.lerp(end,.39),tip.lerp(end,.8),q.INK,41,true)
-    ui.draw_line(tip.lerp(end,.39),tip.lerp(end,.39+.41*(1.-recharge/4.)),glow,12,true)
-    if kick>0:
-        ui.draw_line(tip,Vector2(576,324),Color(.5,1.,.94,kick),9*kick,true)
-        ui.draw_arc(Vector2(576,324),15+330*(1.-kick),0,TAU,92,Color(.5,1.,.94,kick),8.,true)
-
 func draw():
     if q.finished or q.shopping or q.dialogue:return
     var cam:Camera3D=q.get_viewport().get_camera_3d()
@@ -235,7 +256,6 @@ func draw():
     if not thermal.visible:
         for item in active:waves(cam,item.box.get_center())
     if thermal.visible:return
-    if can_fire():draw_gun()
     if q.owned[2]:
         q.card(Rect2(881,73,250,33),q.INK)
         q.write("RMB   ·   Thermal   %d%%"%floori(thermal.battery*20.),Vector2(898,96),16,q.MINT)

@@ -9,12 +9,11 @@ var audio := preload("res://soundtrack.gd").new()
 var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
-const ITEMS := ["Signal meter","Mute speed","Thermal camera","Wave visibility","Pulse gun"]
-const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54]]
+const ITEMS := ["Signal meter","Mute speed","Thermal camera","Wave visibility","Muting effect"]
+const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54,72]]
 const SECONDS := [5.,3.,1.,0.]
 const RANGES := [1.5,3.,5.,8.,12.]
-const REACH := [0.,4.,7.,11.]
-const CONE := [0.,19.,30.,43.]
+const RADII := [0.,.65,1.3,2.1,3.]
 var levels:=[0,0,0,0,0]
 var owned:=[false,false,false,false,false]
 var shopping := false
@@ -300,7 +299,6 @@ func buy(index:int):
     points-=price
     levels[index]+=1
     owned[index]=true
-    if index==4:hunt.armed=true
     note(ITEMS[index]+" equipped")
 
 func request_time() -> void:
@@ -498,11 +496,13 @@ func focus() -> String:
     if stage==2 and playing(true) and aimed_device(laptop.global_position,LAPTOP_SIZE):
         return "laptop"
     if not seated:
-        if stage==3 and remaining<=0 and hunt.aim():return "device"
+        var targeting:bool=stage==3 and remaining<=0 and hunt.aim()
+        if targeting and hunt.direct:return "device"
         if near(manager(1)) and aimed_device(manager(1),Vector3(.65,1.5,.65)):
             return "boss"
         if not warning_pending and near(manager(0)) and aimed_device(manager(0),Vector3(.65,1.5,.65)):
             return "scrum"
+        if targeting:return "device"
         if chair_hit:
             return "chair"
     return ""
@@ -550,8 +550,6 @@ func press_primary(what: String) -> void:
         shopping = true
         message_time = 0
         pointer = Vector2(576,167)
-    elif hunt.can_fire() and what in ["","device"]:
-        hunt.fire()
     elif what=="device" and levels[1]==3 and equipped():
         silence()
     elif working() and (what.begins_with("pick") or what.begins_with("mode")):
@@ -576,12 +574,6 @@ func _input(event: InputEvent) -> void:
         held = 0
         return
     if opening.mode!="" or (opening.greeting and opening.phase not in ["choice","store"]): return
-    if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-        if owned[4] and hunt.available():
-            hunt.armed=not hunt.armed
-            held=0.
-            left_down=false
-        return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         hunt.ping()
         return
@@ -699,7 +691,8 @@ func instruction() -> String:
         "boss": return "Click to browse Axel’s equipment"
         "scrum": return "Hold 5s to request time" if message_time<=0 else message
         "device":
-            if hunt.can_fire():return hunt.fire_hint()
+            if levels[4]>0:
+                return "Click to mute area" if levels[1]==3 else "Hold %ds to mute area"%int(SECONDS[levels[1]])
             return ("Click to silence " if levels[1]==3 else "Hold %ds to silence "%int(SECONDS[levels[1]]))+str(hunt.selected.label)
     if working() and studio.looking():return ""
     if awaiting_work:
@@ -724,7 +717,6 @@ func instruction() -> String:
         return "Mute the laptop at your desk"
     if stage>=2 and not playing(true):
         return "Quiet for now   ·   %ds approved" % ceili(seconds)
-    if hunt.can_fire():return hunt.fire_hint()
     if stage==3 and near(hunt.closest()):
         return "Aim at the music source"
     if seconds<=0:
@@ -851,7 +843,7 @@ func details(i:int)->String:
         1:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
         2:return "Right-click to raise or lower   ·   5s power, 8s recharge"
         3:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
-        _:return "Scroll to switch   ·   Click to fire   ·   %d m reach"%int(REACH[mini(n+1,3)])
+        _:return "Mute everything within %.2f m   ·   Uses mute speed"%RADII[mini(n+1,4)]
 
 func draw_shop():
     ui.draw_rect(Rect2(0,0,1152,648),Color(0,0,.03,.53))
