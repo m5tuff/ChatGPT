@@ -15,16 +15,23 @@ var hud := Label.new()
 var clock := 0.0
 var rig := preload("res://gravity/chase.gd").new()
 
+var staged := false
+
 func _ready():
+	if not staged: setup()
+
+func setup(report := Callable()):
 	add_child(preload("res://gravity/scenery.gd").new())
+	if report.is_valid(): await report.call("Planting the forest",55)
 	var garden := preload("res://gravity/garden.gd").new()
 	add_child(garden)
 	garden.build()
 	course.obstacles = garden.obstacles
+	if report.is_valid(): await report.call("Preparing the kart",75)
 	add_child(car)
 	add_child(cam)
 	add_child(engine)
-	engine.active(sound)
+	engine.active(sound and not staged)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
@@ -122,7 +129,7 @@ func step(dt: float, turn: float, gas: bool, brake: bool, held: bool):
 	car.look_at(car.position+player.heading.rotated(course.up,-player.slip),course.up)
 	car.motion(0,clock,player.air/Racer.HOP,0,0)
 	car.animate(player.speed,turn,player.drift,player.boost>0,dt)
-	if sound: engine.drive(dt,player.speed,gas,false,player.boost>0,absf(player.slip),clock)
+	if sound: engine.drive(dt,player.speed,gas,false,player.boost>0,absf(player.slip),clock,true)
 	cam.fov = move_toward(cam.fov,base_fov()*(1.1 if player.boost > 0 else 1.0),16*dt)
 	rig.follow(cam,dt,car.position,player.heading,course.up)
 	var help := "Stick   Drive     Space   Hop / drift     F   Switch run" if phone else "WASD   Drive      Space   Hop / drift      B   Jump run      R   Reset      Esc   Menu"

@@ -31,3 +31,9 @@ if sys.byteorder == 'big':
 with wave.open(str(root/'countdown.wav'),'wb') as sound:
     sound.setparams((1,2,rate,0,'NONE','not compressed'))
     sound.writeframes(samples.tobytes())
+
+# Trigger individual cues from the same physics tick as each HUD change.
+for name, start, duration in [('tick', 0, .19), ('go', 3, .48)]:
+    with wave.open(str(root/(name+'.wav')), 'wb') as sound:
+        sound.setparams((1,2,rate,0,'NONE','not compressed'))
+        sound.writeframes(samples[start*rate:start*rate+round(duration*rate)].tobytes())

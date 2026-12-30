@@ -12,17 +12,17 @@ func run():
 	front.screen.get_child(2).pressed.emit()
 	assert(not front.sound)
 	var canvas_size := root.get_visible_rect().size
-	assert(front.buttons.size() == 6)
-	assert(front.buttons[4] is CheckBox and not front.buttons[4].button_pressed)
-	front.buttons[4].button_pressed = true
-	var quality: Label = front.buttons[3].get_child(1)
+	assert(front.buttons.size() == 5)
+	assert(front.buttons[3] is CheckBox and not front.buttons[3].button_pressed)
+	front.buttons[3].button_pressed = true
+	var quality: Label = front.buttons[2].get_child(1)
 	assert(quality.text == "High" and root.scaling_3d_scale == 1.0 and root.msaa_3d == Viewport.MSAA_2X)
 	for preset in [["Ultra", 1.0, Viewport.MSAA_4X], ["Low", 0.5, Viewport.MSAA_DISABLED]]:
-		front.buttons[3].pressed.emit()
+		front.buttons[2].pressed.emit()
 		assert(quality.text == preset[0] and root.scaling_3d_scale == preset[1] and root.msaa_3d == preset[2])
 		assert(root.get_visible_rect().size == canvas_size)
 	front.menu()
-	check_gravity(front)
+	await check_gravity(front)
 	for solo in [true,false]:
 		front.phone = solo
 		front.launch(solo)
@@ -60,14 +60,14 @@ func run():
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
 		if solo:
 			front.menu(true)
-			quality = front.buttons[3].get_child(1)
+			quality = front.buttons[2].get_child(1)
 			assert(quality.text == "Low")
-			front.buttons[3].pressed.emit()
+			front.buttons[2].pressed.emit()
 			assert(quality.text == "Medium" and root.scaling_3d_scale == 0.75 and root.msaa_3d == Viewport.MSAA_2X)
-			front.buttons[3].pressed.emit()
+			front.buttons[2].pressed.emit()
 			assert(quality.text == "High" and root.msaa_3d == Viewport.MSAA_2X)
-			assert(not front.buttons[4].button_pressed)
-			front.buttons[5].pressed.emit()
+			assert(not front.buttons[3].button_pressed)
+			front.buttons[4].pressed.emit()
 			assert(front.page == "menu" and root.scaling_3d_scale == 1.0)
 	front.queue_free()
 	await process_frame
@@ -245,7 +245,7 @@ func run():
 	game._process(1.99)
 	assert(game.state == "driver" and game.cam.position.is_equal_approx(settled))
 	game._process(0.01)
-	assert(game.state == "race" and game.elapsed == -3)
+	assert(game.state == "race" and game.elapsed == -3 and game.ui.message_label.text == "3")
 	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	var minimap = game.ui.minimap
 	assert(minimap.icons.size() == 4 and minimap.route[0] == minimap.route[-1])
@@ -267,10 +267,20 @@ func run():
 	game.ui._input(escape)
 	game.ui._exit_race()
 	assert(not paused and game.state == "menu")
-	game.start(false)
-	for i in 3: game.pilots[i].press_at = [-1.6,-0.6,-2.3][i]
 	game.ui.sound = true
-	for frame in 180: game.step(1.0/60,0,frame>=84,false,false)
+	game.start(false)
+	assert(game.ui.message_label.text == "3")
+	assert(game.score.signal_player.stream == preload("res://soundtrack/tick.wav"))
+	for i in 3: game.pilots[i].press_at = [-1.6,-0.6,-2.3][i]
+	for frame in 180:
+		if frame % 60 == 0: game.score.signal_player.stream = null
+		game.step(1.0/60,0,frame>=84,false,false)
+		if frame%60 != 59:
+			assert(game.score.signal_player.stream == null)
+		elif frame < 179:
+			assert(game.score.signal_player.stream == preload("res://soundtrack/tick.wav"))
+		assert(game.ui.message_label.text == ["3","2","1","GO!"][floori((frame+1)/60.0)])
+	assert(game.score.signal_player.stream == preload("res://soundtrack/go.wav"))
 	for lamp in game.grid_lights: assert(not lamp.visible)
 	assert(game.racers[1].boost == game.player.boost and game.player.boost > 0)
 	assert(game.racers[2].boost == 0 and game.racers[2].spin == 0)
@@ -436,6 +446,9 @@ func check_moves(game):
 	assert(game.engine.motor.stream.loop_end > 0)
 	game.engine.drive(0.5, 0, true, true, false, 0, 0)
 	assert(game.engine.motor.pitch_scale > 2.0)
+	var volume: float = game.engine.motor.volume_linear
+	game.engine.drive(0.0, 0, true, true, false, 0, 0, true)
+	assert(is_equal_approx(game.engine.motor.volume_linear,volume*0.5))
 	game.engine.drive(0.5, 22, true, false, false, 0.6, 0)
 	assert(game.engine.tires.volume_db > -20)
 	var dt := 1.0 / 60
@@ -874,8 +887,21 @@ func check_original(game):
 
 func check_gravity(front):
 	front.lab_button.pressed.emit()
+	assert(front.page == "loading" and front.caption.text == "Loading")
+	var stages := []
+	while front.page == "loading":
+		stages.append(front.loading_stage.text)
+		await process_frame
+	assert(front.page == "playing" and stages.has("Planting the forest") and stages.has("Building shaders"))
 	var lab = front.game
 	lab.set_physics_process(false)
+	var garden := preload("res://gravity/garden.gd").new()
+	for ob in lab.course.obstacles:
+		var n := Vector3(ob.x,ob.y,ob.z).normalized()
+		garden.orient(n)
+		assert(garden.frame.basis.y.dot(n)>0.99999)
+		assert(is_equal_approx(garden.frame.basis.determinant(),1.0))
+	garden.free()
 	var c = lab.course
 	var inverted := false
 	var climbed := false
