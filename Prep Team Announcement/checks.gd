@@ -143,7 +143,7 @@ func run() -> void:
         fail("Interrupted Scrum request")
         return
     q.update_hold("scrum",4.9)
-    if q.seconds != 70 or q.sources.size()!=25:
+    if q.seconds != 70 or q.hunt.active.size()!=1:
         fail("Time request or source count")
         return
     q.press_primary("boss")
@@ -160,59 +160,80 @@ func run() -> void:
     if q.shopping or q.left_down:
         fail("Immediate close")
         return
-    for i in 25:
-        p.position = q.sources[i]
-        if i>0:
-            if q.remaining<5 or q.remaining>10 or q.source.playing or q.leds[i].visible:
-                fail("Break after source %d" % i)
-                return
-            q.silence()
-            if q.cleared!=i:
-                fail("Inactive source interacted")
+    var hunt=q.hunt
+    var total:=0
+    var seen:={}
+    var eyes:Camera3D=p.get_node("Eyes")
+    for wave in range(1,16):
+        if wave>1:
+            if q.remaining<5 or q.remaining>10 or q.source.playing:
+                fail("Round gap")
                 return
             q.tick_audio(q.remaining-.1)
             if q.source.playing:
-                fail("Next song early")
+                fail("Next wave early")
                 return
             q.tick_audio(.2)
-        if not q.source.playing or q.source.position!=q.sources[i]:
-            fail("Missing directional audio %d" % i)
+        var count:int=hunt.WAVES[wave-1]
+        if hunt.active.size()!=count or hunt.wave!=wave or hunt.voices.size()!=count:
+            fail("Wave size %d"%wave)
             return
-        if i in [6,13]:
-            q.silence()
-            if q.cleared!=i:
-                fail("Equipment gate")
-                return
+        if wave in [4,5,7,9]:
+            var index:int={4:3,5:1,7:2,9:0}[wave]
             q.press_primary("boss")
-            var item := 1 if i==6 else 2
-            for duplicate in 2:
-                q.press_primary("buy"+str(item))
-            if q.points!=0 or not q.owned[item]:
-                fail("Equipment affordability or duplicate charge")
+            q.pointer=Vector2(350,180+index*76)
+            q.press_primary(q.shop_focus())
+            var balance:int=q.points
+            q.press_primary(q.shop_focus())
+            if not q.owned[index] or q.points!=balance:
+                fail("Equipment purchase %d"%index)
                 return
             q.press_primary("close")
-        q.left_down = true
-        q.update_hold("device",2.01)
-        q.opening.cut(.16)
-        if q.cleared!=i or not q.arms.visible:
-            fail("Mute before touch")
-            return
-        q.opening.cut(.31)
-        if q.cleared != i+1 or q.arms.visible:
-            fail("Source interaction %d" % i)
-            return
-        if i==1:
-            q.press_primary("boss")
-            for k in [0,0]:
-                q.press_primary("buy"+str(k))
-            if q.points != 0 or not q.owned[0]:
-                fail("Equipment purchase or duplicate charge")
+        hunt.ping()
+        hunt.update(.1)
+        var desks:={}
+        for obj in hunt.active:
+            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible!=q.owned[3]:
+                fail("Repeated location or radar visibility")
                 return
-            q.press_primary("close")
-    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=36:
+            desks[obj.desk]=true
+            seen[obj.pose.origin]=true
+        if wave==4 and not desks.has(44):
+            fail("Missing can")
+            return
+        hunt.update(4.)
+        hunt.ping()
+        if hunt.scan>0:
+            fail("Radar cooldown")
+            return
+        hunt.update(9.)
+        while not hunt.active.is_empty():
+            var item:Dictionary=hunt.active.pick_random()
+            var center:Vector3=item.box.get_center()
+            p.position=Vector3(center.x+.5,center.y-.7,center.z+.6)
+            eyes.look_at(center)
+            if q.focus()!="device" or hunt.selected!=item or item.marker.visible:
+                fail("Aim on "+item.label)
+                return
+            q.left_down=true
+            q.update_hold("device",2.01)
+            q.opening.cut(.16)
+            if q.cleared!=total or not q.arms.visible:
+                fail("Mute before touch")
+                return
+            q.opening.cut(.31)
+            total+=1
+            if q.cleared!=total or q.arms.visible or hunt.voices.size()!=hunt.active.size():
+                fail("Mute %d"%total)
+                return
+            for j in hunt.active.size():
+                if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
+                    fail("Wrong emitter removed")
+                    return
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=total*3-48:
         fail("Silence route")
         return
-    print("Five-second Scrum, one-click shop, 25 sources, 5-10 second gaps, loop offset, both wins, permits, purchases and overtime checked")
+    print("15 waves, ",total," distinct sources, independent mutes, radar, cooldown, economy and both wins checked")
     if not q.headset.visible or q.headset.position != q.REST:
         fail("Headset disappeared before the end of the shift")
         return
@@ -245,6 +266,8 @@ func check_captions(q) -> bool:
 
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
+    var desks_node=q.get_node("../IndustrialCeiling/Workstations")
+    if desks_node.total<desks_node.prior*1.8 or desks_node.candidates[44].size()<40:return false
     if plans.size()!=50 or q.people.size()!=25 or q.staff.actors.size()!=25: return false
     var seen := {}
     var tablets := 0

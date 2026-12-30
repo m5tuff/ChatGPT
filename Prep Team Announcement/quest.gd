@@ -6,15 +6,11 @@ var opening := preload("res://opening.gd").new()
 var audio := preload("res://soundtrack.gd").new()
 const HOME := Vector3(0.52,1,11.54)
 var staff := preload("res://staff.gd").new()
-const NAMES := ["conference speaker","paperclip","coffee mug","alarm clock","stapler","pocket radio","calculator","desk fan","tissue box","singing paper tray",
-    "toy car","leather planner","water bottle","spiral checklist","book collection","pencil organizer","succulent","budget handbook","picture frame",
-    "puzzle cube","desk bell","smartphone","rubber duck","apple","miniature headquarters"]
-const ITEMS := ["Signal meter","Precision screwdriver","Acoustic blanket"]
-const PRICES := [6,12,21]
-const DESCRIPTIONS := ["Direction and range to the active object","Opens locked electronics","Wraps objects that refuse to stop"]
-const NEED := [-1,-1,-1,-1,-1,-1,1,1,-1,1,1,-1,1,2,2,1,2,2,1,1,2,1,2,2,2]
-var sources: Array[Vector3] = []
-var owned := [false,false,false]
+var hunt:=preload("res://hunt.gd").new()
+const ITEMS := ["Signal meter","Precision screwdriver","Acoustic blanket","Pulse radar"]
+const PRICES := [6,12,21,9]
+const DESCRIPTIONS := ["Direction and range to the nearest signal","Opens locked devices","Wraps objects that refuse to stop","Right-click to reveal all sources for 4s   ·   12s recharge"]
+var owned := [false,false,false,false]
 var shopping := false
 var pointer := Vector2(576,324)
 var people: Array[Node3D] = []
@@ -23,7 +19,6 @@ const LAPTOP_SIZE := Vector3(.418,.241,.414)
 var outlined: Array[MeshInstance3D] = []
 var outline := ShaderMaterial.new()
 var focused := ""
-var dims: Array[Vector3] = []
 const TASKS := ["Approve approval","Align synergies","Move to Thursday","Estimate estimate","Flag as urgent","Close this ticket"]
 const TARGETS := [Vector2(0,0),Vector2(.16,.065),Vector2(-.15,-.085),Vector2(-.14,.055),Vector2(.15,-.084),Vector2(0,.046)]
 const EYE := Vector3(.519,1.22,11.54)
@@ -73,8 +68,6 @@ var normal_db:=0.
 var source := AudioStreamPlayer3D.new()
 var headset := preload("res://Headset.glb").instantiate() as Node3D
 
-var devices: Array[Node3D] = []
-var leds: Array[MeshInstance3D] = []
 @onready var player: CharacterBody3D = $"../Player"
 
 func block(root: Node3D, pos: Vector3, size: Vector3, color: Color, round_part := false) -> MeshInstance3D:
@@ -153,7 +146,7 @@ func _ready() -> void:
     staff.populate(self,$"../Office")
     opening.setup(self,layer)
     outline.shader = preload("res://outline.gdshader")
-    build_sources()
+    hunt.setup(self,$"../IndustrialCeiling/Workstations")
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func note(text: String) -> void:
@@ -175,6 +168,7 @@ func playhead() -> float:
 
 func stop_song() -> void:
     resume_at = playhead()
+    hunt.stop()
     audio.stop()
     source.stop()
     phones.stop()
@@ -196,7 +190,7 @@ func advance() -> void:
             transfer(false,HOME)
             remaining = INF
         3:
-            transfer(true,sources[0])
+            hunt.start_wave()
             note("A / S / D   Stand up to investigate")
 
 func mute_laptop() -> void:
@@ -246,24 +240,10 @@ func request_time() -> void:
         note("Complete another task before renewing")
 
 func equipped() -> bool:
-    return NEED[cleared] < 0 or owned[NEED[cleared]]
+    return hunt.equipped()
 
 func silence() -> void:
-    if stage!=3 or finished or remaining>0 or not equipped() or not near(sources[cleared]):
-        return
-    if NEED[cleared]==2:
-        block(devices[cleared],Vector3(0,.14,0),Vector3(.4,.28,.32),Color("bd683b"))
-        for k in [-1,1]:
-            block(devices[cleared],Vector3(k*.12,.285,0),Vector3(.043,.012,.33),GOLD)
-    stop_song()
-    leds[cleared].hide()
-    points += 3
-    cleared += 1
-    if cleared == sources.size():
-        end_shift("Silence achieved. All 25 sources contained.")
-    else:
-        remaining = quiet_gap()
-        note("+3 SP   ·   %d of %d quiet" % [cleared,sources.size()])
+    hunt.mute()
 
 func tick_clock(delta: float) -> void:
     if seated or moving or shopping or dialogue or finished or warning_pending: return
@@ -479,14 +459,13 @@ func focus() -> String:
     if stage==2 and playing(true) and aimed_device(laptop.global_position,LAPTOP_SIZE):
         return "laptop"
     if not seated:
+        if stage==3 and remaining<=0 and hunt.aim():return "device"
         if near(manager(1)) and aimed_device(manager(1),Vector3(.65,1.5,.65)):
             return "boss"
         if not warning_pending and near(manager(0)) and aimed_device(manager(0),Vector3(.65,1.5,.65)):
             return "scrum"
         if chair_hit:
             return "chair"
-        if stage==3 and remaining<=0 and cleared<sources.size() and near(sources[cleared]) and aimed_device(sources[cleared]+Vector3.UP*dims[cleared].y*.5,dims[cleared]):
-            return "device"
     return ""
 
 var last_focus := ""
@@ -544,6 +523,9 @@ func _input(event: InputEvent) -> void:
         held = 0
         return
     if opening.mode!="" or opening.greeting: return
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+        hunt.ping()
+        return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -588,7 +570,7 @@ func tick_audio(delta: float) -> void:
     if stage==3 and remaining>0:
         remaining = maxf(0.,remaining-delta)
         if remaining==0:
-            transfer(true,sources[cleared])
+            hunt.start_wave()
         return
     if started and not removing and (stage==0 or (stage==2 and opening.closed)):
         remaining -= delta
@@ -598,11 +580,12 @@ func tick_audio(delta: float) -> void:
 
 func _process(delta: float) -> void:
     audio.duck=0.12 if opening.greeting else 1.
-    source.volume_db=-20. if opening.greeting else normal_db
+    if hunt.voices.is_empty():source.volume_db=-20. if opening.greeting else normal_db
     audio.update(get_viewport().get_camera_3d(),source.position)
     if opening.mode!="": opening.cut(delta)
     opening.update_blur()
     update_outline()
+    hunt.update(delta)
     ui.queue_redraw()
     if finished:
         return
@@ -624,8 +607,6 @@ func _process(delta: float) -> void:
         if opening.greeting: opening.conversation(delta)
         else: turn_to_june(delta)
         return
-    for i in sources.size():
-        leds[i].visible = stage==3 and remaining<=0 and i==cleared and sin(Time.get_ticks_msec()*.008)>0
     if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
         left_down = false
         held = 0
@@ -649,8 +630,8 @@ func instruction() -> String:
         "scrum": return "Hold 5s to request time" if message_time<=0 else message
         "device":
             if not equipped():
-                return "Need "+str(ITEMS[NEED[cleared]])+" from the boss"
-            return "Hold to silence "+str(NAMES[cleared])
+                return "Need "+str(ITEMS[hunt.selected.need])+" from the boss"
+            return "Hold to silence "+str(hunt.selected.label)
     if seated and aims_at(button.position,PIN):
         return "Click to file"
     if message_time > 0:
@@ -673,12 +654,12 @@ func instruction() -> String:
         return "Mute the laptop at your desk"
     if stage>=2 and not playing(true):
         return "Quiet for now   ·   %ds approved" % ceili(seconds)
-    if stage==3 and near(sources[cleared]):
+    if stage==3 and near(hunt.closest()):
         return "Aim at the music source"
     if seconds<=0:
         return "Ask the Scrum Master for time   ·   %d%% pressure" % int(pressure)
     if owned[0] and stage==3:
-        var offset: Vector3 = sources[cleared]-player.position
+        var offset: Vector3 = hunt.closest()-player.position
         var local := player.basis.inverse()*offset
         var arrow := "ahead" if absf(local.x)<-local.z*.35 else ("behind" if local.z>absf(local.x) else ("left" if local.x<0 else "right"))
         return "Follow signal %s   ·   %.1f m" % [arrow,offset.length()]
@@ -731,8 +712,9 @@ func paint() -> void:
     if moving or removing:
         draw_lyric()
         return
-    card(Rect2(967,18,164,50),INK)
-    write("%d SP   ·   %d/%d" % [points,cleared,sources.size()],Vector2(984,50),19,MINT)
+    card(Rect2(875 if stage==3 else 1030,18,256 if stage==3 else 101,50),INK)
+    write("%d SP"%points,Vector2(1045,50),18,MINT)
+    hunt.draw()
     if dialogue:
         draw_warning()
         draw_lyric()
@@ -772,7 +754,6 @@ func update_outline() -> void:
         "scrum": target = people[0]
         "boss": target = people[1]
         "chair": target = $"../Office/Task_chair_desk_020"
-        "device": target = devices[cleared]
         "laptop": target = laptop
         _: return
     if target is MeshInstance3D:
@@ -793,20 +774,20 @@ func write(text: String,pos: Vector2,size: int,color: Color) -> void:
     ui.draw_string(ThemeDB.fallback_font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
 
 func shop_focus() -> String:
-    for i in 3:
-        if Rect2(286,196+i*83,580,74).has_point(pointer):
+    for i in ITEMS.size():
+        if Rect2(286,155+i*76,580,74).has_point(pointer):
             return "buy"+str(i)
     return "close" if Rect2(286,481,580,47).has_point(pointer) else ""
 
 func draw_shop() -> void:
     ui.draw_rect(Rect2(0,0,1152,648),Color(0,0,.03,.44))
-    card(Rect2(260,100,632,452),INK)
-    write("Equipment desk",Vector2(287,148),30,CREAM)
-    write("%d SP" % points,Vector2(765,147),24,MINT)
-    write("Click an item to purchase",Vector2(288,177),16,CREAM)
+    card(Rect2(260,60,632,494),INK)
+    write("Equipment desk",Vector2(287,106),30,CREAM)
+    write("%d SP" % points,Vector2(765,106),24,MINT)
+    write("Click an item to purchase",Vector2(288,135),16,CREAM)
     var selected := shop_focus()
-    for i in 3:
-        var y := 196+i*83
+    for i in ITEMS.size():
+        var y := 155+i*76
         var hover := selected=="buy"+str(i)
         card(Rect2(286,y,580,74),MINT if hover else Color("20404a"))
         write(ITEMS[i],Vector2(306,y+30),20,INK if hover else CREAM)
@@ -814,149 +795,9 @@ func draw_shop() -> void:
         var price := "Owned" if owned[i] else "%d SP" % PRICES[i]
         write(price,Vector2(763,y+44),18,INK if hover else GOLD)
     if message_time>0:
-        write(message,Vector2(300,465),17,GOLD)
+        write(message,Vector2(300,476),17,GOLD)
     card(Rect2(286,481,580,47),CREAM if selected=="close" else Color("294c55"))
     write("Click to return to office",Vector2(472,512),17,INK if selected=="close" else CREAM)
-
-func build_sources() -> void:
-    var desks := [0,1,3,4,5,6,7,9,11,12,13,14,15,16,18,19,21,23,24,25,26,28,29,30,31,33,34,35,36,38,40,41,43,45,47,48,49]
-    desks.shuffle()
-    for i in NAMES.size():
-        var yaw := 0.
-        var base := Vector3(6.7,1.35,11)
-        if i==3:
-            base = Vector3(-2.2,.795,-11.55)
-        elif i==9:
-            base = Vector3(15.92,.925,9.8)
-        elif i!=0:
-            var id: int = desks.pop_back()
-            var desk := $"../Office".get_node("desk" if id==0 else "desk_%03d" % id) as Node3D
-            base = desk.to_global(Vector3(-.78,.661,-.178))
-            yaw = desk.rotation.y+PI
-        sources.append(base)
-        var obj := Node3D.new()
-        add_child(obj)
-        devices.append(obj)
-        obj.position = base
-        obj.rotation.y = yaw
-        var size := Vector3(.3,.26,.25)
-        var red := Color("bd4332")
-        var metal := Color("c4d2da")
-        match i:
-            0,5:
-                block(obj,Vector3(0,.117,0),Vector3(.32,.23,.17),INK if i==0 else red)
-                for side in [-1,1]:
-                    block(obj,Vector3(0,.12,.087*side),Vector3(.17,.17,.019),Color("354957"),true)
-                    block(obj,Vector3(0,.12,.1*side),Vector3(.09,.09,.014),INK,true)
-                if i==5:
-                    block(obj,Vector3(.11,.34,0),Vector3(.009,.23,.009),metal).rotation.z = -.24
-            1:
-                size = Vector3(.18,.115,.16)
-                for k in 3:
-                    block(obj,Vector3(-.004+k*.008,.004,.005*k),Vector3(.003,.004,.038-.007*k),GOLD)
-                for side in [-1,1]:
-                    for j in 9:
-                        var a: float = j*PI/8
-                        var r: float = .008 if side<0 else .004
-                        block(obj,Vector3(.004+r*cos(a),.004,side*(.014+r*sin(a))),Vector3(.004,.004,.004),GOLD,true)
-            2:
-                for j in 20:
-                    var a: float = j*TAU/20
-                    block(obj,Vector3(.05*cos(a),.065,.05*sin(a)),Vector3(.014,.13,.021),GOLD).rotation.y = -a
-                block(obj,Vector3(0,.115,0),Vector3(.098,.006,.098),Color("38221b"),true)
-                for j in 11:
-                    var a: float = j*PI/10
-                    block(obj,Vector3(.05+.044*sin(a),.065+.04*cos(a),0),Vector3(.02,.02,.02),GOLD,true)
-            3:
-                block(obj,Vector3(0,.087,0),Vector3(.26,.17,.12),red)
-                for side in [-1,1]:
-                    block(obj,Vector3(0,.09,.062*side),Vector3(.225,.11,.008),INK)
-                    for j in 4:
-                        block(obj,Vector3(-.075+j*.05,.09,.07*side),Vector3(.013,.06,.008),GOLD)
-            4:
-                block(obj,Vector3(0,.012,0),Vector3(.17,.024,.056),INK)
-                block(obj,Vector3(.065,.039,0),Vector3(.034,.065,.05),metal)
-                block(obj,Vector3(0,.067,0),Vector3(.18,.038,.06),red).rotation.z = -.12
-            6:
-                block(obj,Vector3(0,.014,0),Vector3(.123,.028,.184),INK)
-                block(obj,Vector3(0,.03,.063),Vector3(.104,.006,.035),MINT)
-                for k in 16:
-                    block(obj,Vector3(-.042+(k%4)*.028,.034,-.068+floori(k/4.0)*.029),Vector3(.021,.012,.021),GOLD if k==3 else CREAM)
-            7:
-                block(obj,Vector3(0,.013,0),Vector3(.18,.026,.13),INK)
-                block(obj,Vector3(0,.114,0),Vector3(.03,.213,.03),metal)
-                for k in 30:
-                    var a: float = k*TAU/30
-                    block(obj,Vector3(.114*cos(a),.21+.114*sin(a),0),Vector3(.029,.013,.046),INK).rotation.z = a+PI/2
-                for k in 3:
-                    var a: float = k*TAU/3
-                    block(obj,Vector3(.051*cos(a),.21+.051*sin(a),-.02),Vector3(.107,.052,.022),MINT,true).rotation.z = a
-            8:
-                block(obj,Vector3(0,.06,0),Vector3(.22,.12,.14),Color("497f89"))
-                block(obj,Vector3(.01,.152,0),Vector3(.093,.108,.015),CREAM).rotation.z = .29
-            9:
-                block(obj,Vector3(0,.091,0),Vector3(.34,.18,.24),INK)
-                block(obj,Vector3(0,.196,0),Vector3(.31,.03,.21),CREAM)
-                block(obj,Vector3(0,.11,.14),Vector3(.23,.012,.116),CREAM)
-            10,11,12,13,14,15,16,17,18:
-                var keys := ["Coupe","Journal","Flask4","List","Books","Organizer","Succulent","Volume1","Print"]
-                var part := MeshInstance3D.new()
-                part.mesh = $"../IndustrialCeiling/Workstations".parts[keys[i-10]]
-                obj.add_child(part)
-                var factor := 2.35 if i==16 else .82
-                part.scale = Vector3.ONE*factor
-                var bounds := part.get_aabb()
-                part.position = -bounds.get_center()*factor
-                part.position.y = -bounds.position.y*factor
-                size = (bounds.size*factor).max(Vector3(.15,.09,.15))
-            19: # Puzzle cube
-                size = Vector3(.135,.135,.135)
-                var colors := [GOLD,red,CREAM,MINT,Color("487add"),Color("fc892b")]
-                block(obj,Vector3(0,.067,0),Vector3.ONE*.126,INK)
-                for side in 6:
-                    var face := Basis(Vector3.UP,side*PI/2) if side<4 else Basis(Vector3.RIGHT,PI/2 if side==4 else -PI/2)
-                    for k in 9:
-                        var tile := face*Vector3((k%3-1)*.042,(floori(k/3.)-1)*.042,.064)
-                        block(obj,Vector3.UP*.067+tile,Vector3(.037,.037,.003),colors.pick_random()).basis = face.scaled_local(Vector3(.037,.037,.003))
-            20: # Desk bell
-                size = Vector3(.154,.121,.154)
-                block(obj,Vector3.UP*.018,Vector3(.153,.036,.153),INK,true)
-                block(obj,Vector3.UP*.055,Vector3(.136,.09,.136),metal,true)
-                block(obj,Vector3.UP*.106,Vector3(.012,.025,.012),INK)
-                block(obj,Vector3.UP*.121,Vector3(.04,.014,.04),GOLD,true)
-            21: # Smartphone
-                size = Vector3(.135,.08,.166)
-                block(obj,Vector3.UP*.008,Vector3(.083,.016,.16),INK)
-                block(obj,Vector3.UP*.017,Vector3(.076,.003,.149),Color("3966aa"))
-                for k in 4:
-                    block(obj,Vector3(0,.02,-.042+.025*k),Vector3(.062,.002,.017),MINT if k==2 else CREAM)
-            22: # Rubber duck
-                size = Vector3(.151,.15,.149)
-                block(obj,Vector3.UP*.051,Vector3(.128,.103,.15),GOLD,true)
-                block(obj,Vector3(0,.109,.032),Vector3.ONE*.094,GOLD,true)
-                block(obj,Vector3(0,.096,.082),Vector3(.071,.023,.044),Color("ff7824"),true)
-                for sign_x in [-1,1]:
-                    block(obj,Vector3(.025*sign_x,.119,.068),Vector3.ONE*.013,INK,true)
-                    block(obj,Vector3(.059*sign_x,.055,-.015),Vector3(.028,.057,.086),Color("ffb633"),true)
-            23: # Apple
-                size = Vector3(.14,.124,.14)
-                for sign_x in [-1,1]:
-                    block(obj,Vector3(.018*sign_x,.053,0),Vector3(.085,.103,.098),red,true)
-                block(obj,Vector3.UP*.111,Vector3(.006,.036,.006),Color("6d4321")).rotation.z=.22
-                block(obj,Vector3(.023,.12,0),Vector3(.048,.011,.024),Color("75ae43"),true).rotation.z=.3
-            24: # The last source is an absurdly small office building.
-                size = Vector3(.18,.212,.14)
-                block(obj,Vector3.UP*.103,Vector3(.17,.206,.126),Color("435472"))
-                for floor_id in 5:
-                    block(obj,Vector3.UP*(.041+floor_id*.041),Vector3(.18,.007,.14),metal)
-                    for col in 4:
-                        for side in [-1,1]:
-                            block(obj,Vector3((col-1.5)*.039,.021+floor_id*.041,.064*side),Vector3(.028,.02,.003),GOLD if (col+floor_id)%3 else MINT)
-        if absf(sin(yaw))>.5: size=Vector3(size.z,size.y,size.x)
-        dims.append(size)
-        var led := block(obj,Vector3(0,size.y+.023,0),Vector3(.026,.026,.026),GOLD,true)
-        led.hide()
-        leds.append(led)
 
 const EXCUSES := [
     "I’m testing the wireless range of my chair.",
