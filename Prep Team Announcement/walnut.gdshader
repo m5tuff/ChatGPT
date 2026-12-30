@@ -15,19 +15,20 @@ void fragment(){
     vec3 n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
     vec3 v=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.)).xyz);
     vec3 wood=texture(grain,UV).rgb;
-    float top=smoothstep(.15,.95,n.y);
+    float top=smoothstep(.75,.99,abs(n.y));
     float across=dot(world.xz,vec2(.72,-1.0));
     float bands=pane(across*.83,.115)*pane(dot(world.xz,vec2(.84,.5))*.46,.075);
     float patches=smoothstep(-.49,.62,sin(across*2.7+.3)+.55*cos(world.z*4.6));
-    float pool=bands*(.32+.68*patches)*top;
+    float pool=bands*(.11+.89*patches)*top;
     float edge=1.-smoothstep(.0,.012,.66053-local.y);
     float grain_luma=dot(wood,vec3(.3,.57,.13));
-    ALBEDO=max(vec3(.01),wood*vec3(.99,.88,.78)+(grain_luma-.51)*.23);
+    ALBEDO=max(vec3(.01),wood*vec3(.89,.83,.80)+(grain_luma-.51)*.23);
     ROUGHNESS=clamp(.47-.26*(grain_luma-.3),.31,.57);
     SPECULAR=.34;
     float fres=pow(1.-clamp(dot(n,v),0.,1.),3.);
-    vec3 window=vec3(1.,.62,.29);
+    vec3 window=vec3(1.,.72,.44);
     vec3 reflected=reflect(-v,n);
     float gloss=smoothstep(.34,.99,abs(dot(reflected.xz,vec2(.85,.527))));
-    EMISSION=window*(pool*(.063+.13*grain_luma+.095*gloss)+fres*.085*top+edge*(1.-top)*.13);
+    ALBEDO*=1.-.24*(1.-pool)*top;
+    EMISSION=window*(pool*(.18+.28*grain_luma+.16*gloss)+fres*.085*top+edge*(1.-top)*.28);
 }

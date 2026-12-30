@@ -287,7 +287,7 @@ func register_prop(id:int,item:Array):
 func contact_mesh()->Mesh:
     var gradient:=Gradient.new()
     gradient.offsets=PackedFloat32Array([0.,.55,1.])
-    gradient.colors=PackedColorArray([Color(0.06,.023,.014,.79),Color(.09,.035,.02,.46),Color(.12,.06,.02,0.)])
+    gradient.colors=PackedColorArray([Color(0.06,.023,.014,.65),Color(.09,.035,.02,.36),Color(.12,.06,.02,0.)])
     var tex:=GradientTexture2D.new()
     tex.gradient=gradient
     tex.fill=GradientTexture2D.FILL_RADIAL
@@ -322,8 +322,8 @@ func add_contacts():
         p.y=Z+.00082
         layout.append(["Contact",Transform3D(Basis.from_scale(size),p)])
         if key in ["Display","SideDisplay","Canopy","Books","Flask2","PencilCup","Coffee","Sprout","HiFi","Tower","Print","Organizer"]:
-            var drift:=frame.basis.inverse()*Vector3(.095,0,.048)
-            var pool:=size*Vector3(1.48,1,1.24)
+            var drift:=frame.basis.inverse()*Vector3(.046,0,.028)
+            var pool:=size*Vector3(1.18,1,1.14)
             layout.append(["Contact",Transform3D(Basis.from_scale(pool),p+drift*.64+Vector3.UP*.0001)])
 
 func dress_finn():

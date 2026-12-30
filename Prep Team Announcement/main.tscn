@@ -14,11 +14,11 @@ background_mode = 1
 background_color = Color(0.65, 0.82, 0.97, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.87, 0.919, 1, 1)
-ambient_light_energy = 0.33
+ambient_light_energy = 0.345
 fog_enabled = true
 fog_light_color = Color(0.82, 0.69, 0.61, 1)
 fog_light_energy = 0.92
-fog_density = 0.008
+fog_density = 0.004
 fog_sky_affect = 0.0
 
 [node name="OfficeWalk" type="Node3D"]
@@ -43,7 +43,7 @@ directional_shadow_blend_splits = true
 [node name="WindowFill" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-35, -108, 0)
 light_color = Color(1, 0.74, 0.52, 1)
-light_energy = 0.53
+light_energy = 0.44
 light_specular = 0.52
 
 [node name="Player" type="CharacterBody3D" parent="."]
