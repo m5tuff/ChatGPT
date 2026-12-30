@@ -30,10 +30,10 @@ func build(office: Node3D) -> void:
         panel.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
         panel.emission_enabled=false
         panel.albedo_color=Color("f6f8ff")
-    parts.Shell.surface_get_material(0).roughness=.425
-    var dark := StandardMaterial3D.new()
-    dark.albedo_color = Color("101321")
-    dark.roughness = .32
+    for key in ["Shell","Input","Display","PenMount","Coffee","Books","Journal","List","Organizer"]:
+        preload("res://finish_pass.gd").apply(parts[key])
+    var dark:=ShaderMaterial.new()
+    dark.shader=preload("res://standby.gdshader")
     for key in ["Screenmailbox","Canvas0"]:
         var blank: Mesh = parts[key].duplicate()
         for surface in blank.get_surface_count():
@@ -113,7 +113,7 @@ func build(office: Node3D) -> void:
         var node := MultiMeshInstance3D.new()
         node.name = key
         node.multimesh = batch
-        if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):
+        if key.begins_with("Contact") or key.begins_with("Memo") or key.begins_with("Sketch"):
             node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(node)
 
@@ -161,10 +161,10 @@ func decorate(id:int) -> void:
         var fill:=OmniLight3D.new()
         fill.position=frame*Vector3(.61 if id%3 else -.59,1.59,.316)
         fill.light_color=Color("ffce93")
-        fill.light_energy=1.36
+        fill.light_energy=1.19
         fill.omni_range=1.78
         fill.distance_fade_enabled=true
-        fill.distance_fade_begin=2.3
+        fill.distance_fade_begin=2.8
         fill.distance_fade_length=1.7
         add_child(fill)
     if id==CAFFEINE:
@@ -255,7 +255,7 @@ func register_prop(id:int,item:Array):
     if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Coin"]:return
     if key.begins_with("Side"):return
     if key.begins_with("Screen") or key.begins_with("Canvas") or key.begins_with("Off"):return
-    if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):return
+    if key.begins_with("Contact") or key.begins_with("Memo") or key.begins_with("Sketch"):return
     # Avoid buried cans. Keep the two outside faces, loose cans, and exposed tops.
     if id==CAFFEINE:
         var local:Vector3=item[1].origin
@@ -287,7 +287,7 @@ func register_prop(id:int,item:Array):
 func contact_mesh()->Mesh:
     var gradient:=Gradient.new()
     gradient.offsets=PackedFloat32Array([0.,.55,1.])
-    gradient.colors=PackedColorArray([Color(0.13,.055,.025,.5),Color(.14,.07,.03,.29),Color(.12,.06,.02,0.)])
+    gradient.colors=PackedColorArray([Color(0.06,.023,.014,.65),Color(.09,.035,.02,.36),Color(.12,.06,.02,0.)])
     var tex:=GradientTexture2D.new()
     tex.gradient=gradient
     tex.fill=GradientTexture2D.FILL_RADIAL
@@ -309,15 +309,22 @@ func add_contacts():
         var b:AABB=item[1]*parts[key].get_aabb()
         if absf(b.position.y-Z)>.025 or b.size.y<.02:continue
         var p:=b.get_center()
-        var size:=Vector3(b.size.x*1.38,1,b.size.z*1.4)
+        var size:=Vector3(b.size.x*1.65,1,b.size.z*1.65)
         if key=="Palm":size=Vector3(.26,1,.26)
         if key=="SideDisplay":
             size=Vector3(.215,1,.20)
             p=item[1]*Vector3(0,0,-.218)
         if key=="Display":size=Vector3(.43,1,.26)
         if key=="Input":size=Vector3(.63,1,.29);p.x=0.
-        p.y=Z+.00035
+        if key=="Canopy":size=Vector3(.28,1,.26)
+        if key=="Input":
+            layout.append(["Contact",Transform3D(Basis.from_scale(Vector3(.317,1,.305)),item[1]*Vector3(.377,.00082,.191))])
+        p.y=Z+.00082
         layout.append(["Contact",Transform3D(Basis.from_scale(size),p)])
+        if key in ["Display","SideDisplay","Canopy","Books","Flask2","PencilCup","Coffee","Sprout","HiFi","Tower","Print","Organizer"]:
+            var drift:=frame.basis.inverse()*Vector3(.046,0,.028)
+            var pool:=size*Vector3(1.18,1,1.14)
+            layout.append(["Contact",Transform3D(Basis.from_scale(pool),p+drift*.64+Vector3.UP*.0001)])
 
 func dress_finn():
     put("Basket",.633,.13,0,0)

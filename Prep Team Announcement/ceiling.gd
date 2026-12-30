@@ -90,7 +90,8 @@ func _ready() -> void:
     var carpet := ShaderMaterial.new()
     carpet.shader = preload("res://carpet.gdshader")
     var concrete := finish("deck")
-    var white := finish("paint")
+    var white := ShaderMaterial.new()
+    white.shader=preload("res://plaster.gdshader")
     for item in $"../Office".get_children():
         if item is MeshInstance3D and str(item.name).begins_with("office_"):
             var id := str(item.name).trim_prefix("office_")

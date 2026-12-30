@@ -170,6 +170,7 @@ func _ready() -> void:
         for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1):arrays[channel]=null
         revised.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
         revised.surface_set_material(revised.get_surface_count()-1,mat)
+    preload("res://finish_pass.gd").apply(revised)
     surface.mesh=revised
     var parts:Dictionary=$"../IndustrialCeiling/Workstations".parts
     # Keep clear of the laptop hinge and the headset landing area.
