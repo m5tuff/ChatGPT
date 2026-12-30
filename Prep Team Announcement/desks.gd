@@ -45,6 +45,10 @@ func build(office: Node3D) -> void:
     for i in maker.TYPES: parts[maker.TYPES[i]]=maker.make(i)
     parts["Contact"]=contact_mesh()
     preload("res://widescreen.gd").build(parts)
+    for plant in ["Canopy","Sprout"]:
+        parts[plant]=preload("res://botany.gd").new().make(plant)
+    parts["HiFi"]=preload("res://collectibles.gd").new().make("HiFi")
+    parts["CatMug"]=preload("res://collectibles.gd").new().make("CatMug")
     for key in parts:
         dimensions[key]=parts[key].get_aabb().size
     # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
@@ -138,6 +142,9 @@ func decorate(id:int) -> void:
     if pen:
         put("PenMount",.492*hand)
         put("Canvas"+str(TABLETS.find(id)%6) if powered else "OffCanvas0",.492*hand)
+    if id==0:
+        dress_finn()
+        return
     if id==CAFFEINE:
         # Two stepped walls, spare cans and one fallen soldier.
         for side in [-1,1]:
@@ -311,3 +318,29 @@ func add_contacts():
         if key=="Input":size=Vector3(.63,1,.29);p.x=0.
         p.y=Z+.00035
         layout.append(["Contact",Transform3D(Basis.from_scale(size),p)])
+
+func dress_finn():
+    put("Basket",.633,.13,0,0)
+    var bounce:=OmniLight3D.new()
+    bounce.name="WindowBounce00"
+    bounce.position=frame*Vector3(.69,1.51,.02)
+    bounce.light_color=Color("ffcc94")
+    bounce.light_energy=.94
+    bounce.omni_range=1.86
+    bounce.omni_attenuation=1.35
+    bounce.distance_fade_enabled=true
+    bounce.distance_fade_begin=5.
+    bounce.distance_fade_length=2.
+    add_child(bounce)
+    memo(-.274,.85,-.157,0)
+    put("Print",-.705,-.09,.09)
+    put("Volume1",-.864,.148,.01,Z,0,1.22)
+    put("Volume3",-.868,.149,-.027,Z+.04514,0,1.22)
+    put("List",-.591,.36,-.02,Z,0,1.21)
+    put("CatMug",-.393,.135,.05,Z,0,1.13)
+    put("Sprout",0.,-.022)
+    put("Coupe",.391,-.063,.045)
+    put("HiFi",.606,-.108,-.075)
+    put("Canopy",.844,-.21,.1)
+    put("Phone",.603,.354,.016)
+    put("Organizer",.835,.339,-.01)
