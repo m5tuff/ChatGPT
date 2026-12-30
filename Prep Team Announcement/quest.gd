@@ -172,6 +172,13 @@ func _ready() -> void:
         revised.surface_set_material(revised.get_surface_count()-1,mat)
     surface.mesh=revised
     var parts:Dictionary=$"../IndustrialCeiling/Workstations".parts
+    # Keep clear of the laptop hinge and the headset landing area.
+    for extra in [["Sprout",Vector3(.225,.661,-.021)],["Memo0",Vector3(-.386,.662,.166)]]:
+        var accent:=MeshInstance3D.new()
+        accent.mesh=parts[extra[0]]
+        station.add_child(accent)
+        accent.position=extra[1]
+        if extra[0]=="Memo0":accent.rotation.x=-PI/2
     station.add_child(portrait_display)
     portrait_display.transform=PANELS.secondary(1,.661)
     portrait_display.setup(parts)
