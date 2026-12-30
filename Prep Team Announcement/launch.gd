@@ -2,6 +2,10 @@ extends CanvasLayer
 
 const OFFICE := "Loading Office"
 const WORKERS := "Loading Office Workers"
+const DESKS := "Loading Desks"
+const PLANTS := "Loading Plants"
+const DETAILS := "Loading Details"
+const DRAW_LABELS := [OFFICE, OFFICE, OFFICE, DESKS, DETAILS, PLANTS, WORKERS, WORKERS, DETAILS]
 const ASSETS:=[
     "Office.glb","DeskKit.glb","Workstation.glb","Arm-Low.glb","Headset.glb",
     "coworker.glb","cast/Boss.glb","cast/June.glb","cast/Kit.glb","cast/Leon.glb",
@@ -78,7 +82,16 @@ func report(percent:float,caption:String):
 
 func step(percent:float,_detail:String):
     # Reserve the final quarter for the first real draws, not asset setup.
-    report(remap(percent,58.,97.,58.,74.),WORKERS if percent>=89. and percent<97. else OFFICE)
+    var caption:=OFFICE
+    if percent==63.:
+        caption=PLANTS
+    elif percent>=61. and percent<72.:
+        caption=DESKS
+    elif percent>=89. and percent<97.:
+        caption=WORKERS
+    elif (percent>=72. and percent<76.) or percent>=83.:
+        caption=DETAILS
+    report(remap(percent,58.,97.,58.,74.),caption)
     await get_tree().process_frame
 
 func begin():
@@ -132,7 +145,7 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
     var workstations:=ceiling.get_node("Workstations")
     var room:=office.get_node("Office")
     var batches:=[]
-    for i in 9:batches.append({})
+    for i in DRAW_LABELS.size():batches.append({})
     report(75.,OFFICE)
     await get_tree().process_frame
     for part in office.find_children("*","GeometryInstance3D",true,false):
@@ -161,7 +174,7 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
     for i in batches.size():
         var batch:Dictionary=batches[i]
         if batch.is_empty():continue
-        var caption:=WORKERS if i in [6,7] else OFFICE
+        var caption:String=DRAW_LABELS[i]
         # Split large groups across at most three draws. Keep every original
         # material group and restore the light masks before drawing each part.
         var parts:=batch.keys()
@@ -172,6 +185,6 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
             for j in range(floori(float(chunk)*parts.size()/chunks),floori(float(chunk+1)*parts.size()/chunks)):
                 parts[j].layers=batch[parts[j]]
             if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
-    report(99.,OFFICE)
+    report(99.,DETAILS)
     await get_tree().process_frame
     if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
