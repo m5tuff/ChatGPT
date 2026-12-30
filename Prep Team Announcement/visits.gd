@@ -80,6 +80,9 @@ func _ready() -> void:
     animation.seek(0, true)
     var body := CharacterBody3D.new()
     add_child(body)
+    # Keep query hits and world collision, but never pin the player in a doorway.
+    quest.player.add_collision_exception_with(body)
+    body.add_collision_exception_with(quest.player)
     capsule.radius = .232
     collider.shape = capsule
     body.add_child(collider)
@@ -172,7 +175,37 @@ func conversation(delta: float) -> void:
         waypoints.assign(path.slice(1))
         change(State.RETURN)
 
+var give := Vector3.ZERO
+var chair_give := Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
+    # Preserve the route and chair anchors. Only the displayed pose yields.
+    position -= give
+    chair.position -= chair_give
+    simulate(delta)
+    yield_space(delta)
+
+func yield_space(delta:float) -> void:
+    var away:Vector3 = position - quest.player.position
+    away.y = 0
+    var sitting := state == State.WORK
+    var target := Vector3.ZERO
+    if not quest.seated and away.length() < .64:
+        var lateral:Vector3 = base.basis.x if sitting else quest.player.basis.x
+        var side_dir:Vector3 = lateral if away.dot(lateral)>=0 else -lateral
+        var dir:Vector3 = side_dir if sitting else (away.normalized()+side_dir*.85).normalized()
+        target = dir*minf(.64-away.length(),.20 if sitting else .51)
+    give = give.move_toward(target,delta*(2.9 if target!=Vector3.ZERO else 1.3))
+    if not give.is_zero_approx():
+        var body := collider.get_parent() as CharacterBody3D
+        var hit := KinematicCollision3D.new()
+        if body.test_move(body.global_transform.translated(Vector3.UP*.025),give,hit):
+            give = hit.get_travel()
+    chair_give = give if sitting else Vector3.ZERO
+    position += give
+    chair.position += chair_give
+
+func simulate(delta: float) -> void:
     if quest.opening.reserve(home):
         var scene_time:float=quest.opening.time
         var looking:bool=home==19 and quest.opening.mode=="look"

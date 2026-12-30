@@ -11,7 +11,7 @@ const Z := .661
 var parts := {}
 var plans := {}
 var candidates := {}
-var prior := 0
+var dimensions := {}
 var total := 0
 var rng := RandomNumberGenerator.new()
 var layout: Array
@@ -23,6 +23,13 @@ func build(office: Node3D) -> void:
         if piece is MeshInstance3D:
             parts[str(piece.name)] = piece.mesh
     kit.free()
+    # Preserve the screen artwork under direct sun.
+    for key in ["Screenmailbox","Screenprojectdesk"]:
+        var panel:StandardMaterial3D=parts[key].surface_get_material(0)
+        panel.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+        panel.emission_enabled=false
+        panel.albedo_color=Color("f6f8ff")
+    parts.Shell.surface_get_material(0).roughness=.425
     var dark := StandardMaterial3D.new()
     dark.albedo_color = Color("101321")
     dark.roughness = .32
@@ -36,6 +43,21 @@ func build(office: Node3D) -> void:
         parts["Buzz"+str(i)] = preload("res://cans.gd").make(colors[i])
     var maker:=preload("res://props.gd").new()
     for i in maker.TYPES: parts[maker.TYPES[i]]=maker.make(i)
+    parts["Contact"]=contact_mesh()
+    for key in parts:
+        dimensions[key]=parts[key].get_aabb().size
+    # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
+    var table:MeshInstance3D=office.get_node("tall_table")
+    var slab:AABB=table.global_transform*table.get_aabb()
+    frame=Transform3D.IDENTITY
+    candidates[-1]=[]
+    var radio:=MeshInstance3D.new()
+    radio.name="BreakTableRadio"
+    radio.mesh=parts.Radio
+    radio.rotation.y=-PI/2
+    radio.position=Vector3(slab.position.x+.29,slab.position.y+1.13,slab.get_center().z)
+    add_child(radio)
+    register_prop(-1,["Radio",radio.transform])
     var batches := {}
     for desk in office.get_children():
         if not str(desk.name).begins_with("desk") or desk.name == &"desk_020":
@@ -46,8 +68,19 @@ func build(office: Node3D) -> void:
         layout = []
         rng.seed = 13482 + id*739
         decorate(id)
-        prior+=layout.size()
-        enrich(id)
+        for prop in layout:
+            if prop[0]=="Lamp":
+                var bulb:=OmniLight3D.new()
+                bulb.position=frame*prop[1]*Vector3(0,.35,.135)
+                bulb.light_color=Color("ffbf76")
+                bulb.light_energy=.68
+                bulb.omni_range=.93
+                bulb.omni_attenuation=1.6
+                bulb.distance_fade_enabled=true
+                bulb.distance_fade_begin=4.5
+                bulb.distance_fade_length=2.
+                add_child(bulb)
+        add_contacts()
         total+=layout.size()
         candidates[id]=[]
         plans[id] = layout
@@ -71,7 +104,7 @@ func build(office: Node3D) -> void:
         var node := MultiMeshInstance3D.new()
         node.name = key
         node.multimesh = batch
-        if key.begins_with("Memo") or key.begins_with("Sketch"):
+        if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):
             node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         add_child(node)
 
@@ -84,20 +117,20 @@ func jitter(r: float) -> float:
     return rng.randf_range(-r,r)
 
 func memo(x:float,h:float,depth:float,i:int) -> void:
-    put("Memo"+str(i%6),x,depth,0,h,-.086,1.+jitter(.1),jitter(.27))
+    put("Memo"+str(i%6),x,depth,0,h,-.086,1.+jitter(.1),jitter(.05))
 
 func stack(x:float,d:float,count:int) -> void:
     for k in count:
-        put("Volume"+str(rng.randi_range(0,5)),x+jitter(.008),d+jitter(.01),jitter(.24),Z+k*.038)
+        put("Volume"+str(rng.randi_range(0,5)),x+jitter(.002),d+jitter(.002),jitter(.032),Z+k*.037)
 
 func decorate(id:int) -> void:
     put("Shell",0,0,0,0)
-    put("Input",jitter(.019),jitter(.016),jitter(.049))
+    put("Input",jitter(.009),jitter(.005),jitter(.016))
     var powered := STAFF.ROSTER.has(id)
     var pen := id in TABLETS
     var single := id in [REMINDERS,2,7,9,16,22,25,28,33,38,41,50]
     var hand := -1 if id in [3,18,30,43] else 1
-    var shift := jitter(.036) if id!=REMINDERS else 0.
+    var shift := jitter(.008) if id!=REMINDERS else 0.
     var display_x := shift if single else shift-.352*hand
     put("Display",display_x)
     put(("Screenmailbox" if id%3 or single else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
@@ -119,35 +152,21 @@ func decorate(id:int) -> void:
         put("Buzz1",-.82,.403,.25,Z+.034,0,1.,PI/2)
         return
     var occupied := id in [ARTIST,OVERFLOW,REMINDERS]
-    var count := 0 if id in QUIET else rng.randi_range(1,8)
+    var count := 0 if id in QUIET else rng.randi_range(1,5)
     for k in count:
-        memo(display_x-.274+k*.076,.85+jitter(.013),-.157,k+id)
+        memo(display_x-.274+k*.076,.85+jitter(.002),-.157,k+id)
     if id%3 == 0:
         put("Basket",.633,.13,0,0)
     if id%4 == 1 or id==OVERFLOW:
         put("Satchel",-.667,.195,jitter(.38),0)
     if id in QUIET:
-        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.79 if id%2 else -.72,-.16+jitter(.15),jitter(.22))
+        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.16+jitter(.15),jitter(.22))
         return
-    var side := 1 if id%2 else -1
-    if occupied: side = -1
-    put("Palm" if occupied or id%4 else "Books",side*.865,-.33,jitter(.14),Z,0,.81)
-    if id%3 or occupied:
-        put("Organizer" if id%3==1 else "Books",-side*.862,-.304,jitter(.16))
-    if id%5 or occupied:
-        put("Print" if id%3 else "Books",side*.836,-.041,jitter(.18))
-    var slots := [[-.369,.153],[-.614,.147],[-.855,.128],[-.855,.414],[.855,.413],[.849,-.023],[.598,.381]]
-    var options := ["Coffee","Coupe","Journal","List","Succulent","Flask"+str(id%6),"Stack"]
-    var amount := 0 if id==OVERFLOW else 7 if occupied else rng.randi_range(2,7)
-    for k in amount:
-        var slot: Array = slots.pop_at(rng.randi_range(0,slots.size()-1))
-        var item: String = options.pop_at(rng.randi_range(0,options.size()-1))
-        var x: float = slot[0]+jitter(.009)
-        var d: float = slot[1]+jitter(.01)
-        if item=="Stack":
-            stack(x,d,12 if id==OVERFLOW else rng.randi_range(2,5))
-        else:
-            put(item,x,d,jitter(.27),Z,0,2.1 if item=="Succulent" else .89)
+    if not occupied:
+        arrange(id,pen)
+        return
+    put("Palm",-.86,-.35,0,Z,0,.55)
+    put("Organizer",.85,-.31)
     if id==OVERFLOW:
         for i in 3:
             stack(-.886+.197*i,.186,7+i*3)
@@ -164,6 +183,13 @@ func decorate(id:int) -> void:
             put("Memo"+str(i%6),jitter(.88),jitter(.1),jitter(.65),Z+.0001*(i+1),-PI/2)
         put("List",-.326,.157,-.15,Z+.004)
         put("Journal",-.16,-.018,PI/2,Z+.003)
+    if id in [ARTIST,REMINDERS]:
+        stack(-.859,.272,3)
+        put("Coffee",-.41,.128)
+        put("Flask2",.89,.121)
+        put("Cube",.67,.113,0,Z,0,.79)
+        put("Pen",.59,.358,.15,Z+.01)
+        put("Print",.836,-.07)
     if id==ARTIST:
         for k in 21:
             var x := -.874+(k%7)*.29+jitter(.033)
@@ -189,71 +215,101 @@ func decorate(id:int) -> void:
 
 func register_prop(id:int,item:Array):
     var key:String=item[0]
-    if key in ["Shell","Display","Input","Basket","Satchel","PenMount","Palm","Books","Coin"]:return
+    if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Books","Coin"]:return
     if key.begins_with("Screen") or key.begins_with("Canvas") or key.begins_with("Off"):return
-    if key.begins_with("Memo") or key.begins_with("Sketch"):return
+    if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):return
     # Avoid buried cans. Keep the two outside faces, loose cans, and exposed tops.
     if id==CAFFEINE:
         var local:Vector3=item[1].origin
         if absf(local.x)>.7 and absf(local.x)<.82 and local.z<.1:
             for other in layout:
                 if other[0].begins_with("Buzz") and other[1].origin.distance_to(local+Vector3.UP*.146)<.01:return
+    var exposed:=true
+    if key.begins_with("Volume"):
+        for peer in layout:
+            if peer[0].begins_with("Volume") and peer[1].origin.distance_to(item[1].origin+Vector3.UP*.037)<.01:
+                exposed=false
+                break
     var transform3:Transform3D=frame*item[1]
     var box:AABB=transform3*parts[key].get_aabb()
     var label:String={"Coupe":"toy car","Print":"picture frame","Tower":"model building","List":"checklist","Coffee":"coffee mug","Marker":"highlighter"}.get(key,key.to_lower())
     for prefix in ["Volume","Buzz","Flask"]:
         if key.begins_with(prefix):
             label={"Volume":"book","Buzz":"energy drink","Flask":"bottle"}[prefix]
-    candidates[id].append({"mesh":parts[key],"pose":transform3,"box":box,"label":label,"desk":id})
+    # Measure along the object's own axes so yaw cannot promote a thin pen.
+    var size:Vector3=dimensions[key]*transform3.basis.get_scale().abs()
+    var longest:=size[size.max_axis_index()]
+    var breadth:=maxf(size.x*size.y,maxf(size.y*size.z,size.x*size.z))
+    var grade:="small"
+    if longest>=.14 and breadth>=.009:grade="medium"
+    if longest>=.22 and breadth>=.025:grade="large"
+    candidates[id].append({"exposed":exposed,"dimensions":size,"size_class":grade,"mesh":parts[key],"pose":transform3,"box":box,"label":label,"desk":id})
 
-func footprint(item:Array) -> Rect2:
-    var box:AABB=item[1]*parts[item[0]].get_aabb()
-    return Rect2(box.position.x,box.position.z,box.size.x,box.size.z).grow(.006)
+# Keep the keyboard, mouse path and contoured front edge free. Each bay has
+# a maximum footprint, with small rotations only on hand-held items.
+func arrange(id:int,tablet:bool):
+    var side:=1 if (id+floori(id/6.))%2 else -1
+    var style:=id%6
+    var ink:=rng.randi_range(0,5)
+    put("Palm" if style!=4 else "Books",side*.87,-.37,0,Z,0,.565 if style!=4 else 1.)
+    put(["Fan","Lamp","Clock","Printer","Lamp","Radio"][style],-side*.862,-.368,.08*side,Z,0,.79)
+    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.842,-.095,-side*.035)
+    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,-.073,side*.04,Z,0,.76)
+    # A matched writing set, book pile and drink in reach of the left hand.
+    var swap:=id%5 in [0,2]
+    var book_x:=.874 if swap else -.865
+    var writing_x:=-.628 if id%4<2 else .65
+    var tools_x:=.65 if writing_x<0 else -.628
+    stack(book_x,.316 if swap else .175,2+id%4)
+    put("List",writing_x,.346,-.035)
+    put("Pen",writing_x+.058,.348,-.10,Z+.025)
+    put("Coffee" if style%2 else "Mug",-.393,.132,.08)
+    put(["Cube","Duck","Apple","Bell","Coupe","Cube"][style],-.61,.071,.04,Z,0,.78)
+    put("Journal",-.865 if swap else .882,.175 if swap else .37,.025)
+    put("Calculator" if id%3 else "Phone",tools_x,.367,.035)
+    if id%4!=1:put("Flask"+str(ink),.893,.125)
+    put(["Coupe","Cube","Coupe","Stapler","Apple","Stapler"][style],.643,.147,.055,Z,0,.91)
+    if not tablet:
+        put("Succulent",0,-.045,0,Z,0,1.56)
+        put("Marker",.209,-.037,PI/2)
+    # Bound memo pad and clips, contained on a shallow valet tray.
+    put("Tray",-.862,.438)
+    for i in 5:put("Memo"+str(ink),-.902,.438,0,Z+.01+i*.001,-PI/2,.84)
+    for i in 3:put("Paperclip",-.847+.026*i,.437,.05,Z+.01)
+    if id%3!=0:
+        put("Phone",-.392,.316,-.06)
+    if style in [2,4] and not tablet:
+        put("Bell",-.233,-.041,.07,Z,0,.70)
 
-func enrich(id:int):
-    if id in [OVERFLOW,REMINDERS,CAFFEINE]:return
-    var used:Array[Rect2]=[Rect2(-.52,.265,1.04,.4)]
-    for item in layout:
-        if item[0] in ["Shell","Basket","Satchel"] or item[1].origin.y>Z+.15:continue
-        used.append(footprint(item))
-    var choices:=["Clock","Radio","Speaker","Printer","Fan","Tissues","Cube","Bell","Tower","Duck","Phone","Calculator","Stapler","Apple","Mug","Succulent","Volume"+str(id%6),"Flask"+str(id%6),"Coupe","Coffee","Journal","List"]
-    for k in range(choices.size()-1,0,-1):
-        var j:=rng.randi_range(0,k)
-        var swap=choices[k]
-        choices[k]=choices[j]
-        choices[j]=swap
-    choices.resize(16)
-    for k in 8: choices.append(["Paperclip","Apple","Pen","Memo","Cube","Pen","Volume","Memo"][k])
-    if id not in QUIET:
-        for k in 18: choices.append(["Pen","Memo","Paperclip","Marker","Coin","Coin"][k%6])
-    var room:=Rect2(-.987,-.51,1.974,1.025)
-    var added:=0
-    for name_key in choices:
-        if id in QUIET and added>=4:break
-        var key:String=name_key
-        if key=="Volume":key+=str(rng.randi_range(0,5))
-        if key=="Memo":key+=str(rng.randi_range(0,5))
-        var scale_factor:float=rng.randf_range(.66,.95)
-        if key=="Paperclip":scale_factor=1.42
-        if key=="Succulent":scale_factor=1.5
-        if key in ["Pen","Coin","Marker"]:scale_factor=1.
-        for attempt in 34:
-            var x:=jitter(.96)
-            var d:=jitter(.5)
-            if absf(x)<.68 and d<-.15:continue
-            var yaw:=jitter(.44) if key in ["Clock","Speaker","Radio","Printer","Calculator","Phone"] else jitter(PI)
-            put(key,x,d,yaw,Z+.0006,-PI/2 if key.begins_with("Memo") else 0.,scale_factor)
-            var area:=footprint(layout.back())
-            var fits:=room.encloses(area)
-            for other in used:
-                if area.intersects(other):
-                    fits=false
-                    break
-            if fits:
-                if key.begins_with("Volume"):
-                    for level in rng.randi_range(1,3):
-                        put("Volume"+str(rng.randi_range(0,5)),x,d,yaw+jitter(.035),Z+.0006+(level+1)*.038*scale_factor,0,scale_factor)
-                used.append(area)
-                added+=1
-                break
-            layout.pop_back()
+# Soft grounding under props, shared by every desk in one transparent batch.
+func contact_mesh()->Mesh:
+    var gradient:=Gradient.new()
+    gradient.offsets=PackedFloat32Array([0.,.55,1.])
+    gradient.colors=PackedColorArray([Color(0.13,.055,.025,.5),Color(.14,.07,.03,.29),Color(.12,.06,.02,0.)])
+    var tex:=GradientTexture2D.new()
+    tex.gradient=gradient
+    tex.fill=GradientTexture2D.FILL_RADIAL
+    tex.fill_from=Vector2(.5,.5)
+    tex.fill_to=Vector2(1,.5)
+    var mat:=StandardMaterial3D.new()
+    mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    mat.albedo_texture=tex
+    var plane:=PlaneMesh.new()
+    plane.size=Vector2.ONE
+    plane.material=mat
+    return plane
+
+func add_contacts():
+    for item in layout.duplicate():
+        var key:String=item[0]
+        if key in ["Shell","Satchel","Basket","PenMount"] or key.begins_with("Sketch"):continue
+        var b:AABB=item[1]*parts[key].get_aabb()
+        if absf(b.position.y-Z)>.025 or b.size.y<.02:continue
+        var p:=b.get_center()
+        var size:=Vector3(b.size.x*1.38,1,b.size.z*1.4)
+        if key=="Palm":size=Vector3(.26,1,.26)
+        if key=="Display":size=Vector3(.43,1,.26)
+        if key=="Input":size=Vector3(.63,1,.29);p.x=0.
+        p.y=Z+.00035
+        layout.append(["Contact",Transform3D(Basis.from_scale(size),p)])
