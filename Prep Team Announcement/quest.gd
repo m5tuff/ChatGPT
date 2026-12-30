@@ -307,9 +307,11 @@ func request_time() -> void:
     if permit_work < work:
         permit_work = work
         seconds = 55 + work*5
-        note("Approved for %ds" % int(seconds))
+        opening.carina(17)
+        note("Approved.   ·   %ds" % int(seconds))
     else:
-        note("Complete another task before renewing")
+        opening.carina(18)
+        note("Complete another task before renewing.")
 
 func equipped() -> bool:
     return hunt.equipped()
@@ -630,7 +632,7 @@ func tick_audio(delta: float) -> void:
             advance()
 
 func _process(delta: float) -> void:
-    audio.duck=0.12 if opening.greeting else 1.
+    audio.duck=0.12 if opening.greeting or opening.voice.playing else 1.
     if hunt.voices.is_empty() and source.playing:
         var dist:=get_viewport().get_camera_3d().global_position.distance_to(source.position)
         source.volume_db=normal_db+linear_to_db(audio.duck*audio.gain_at(dist))
@@ -884,6 +886,8 @@ func begin_warning() -> void:
     player.velocity=Vector3.ZERO
 
 func turn_to_june(delta: float) -> void:
+    if not opening.greeting and warning_elapsed<.42 and warning_elapsed+delta>=.42:
+        opening.carina(14)
     warning_elapsed+=delta
     var eyes := player.get_node("Eyes") as Camera3D
     var offset := people[0].global_position+Vector3.UP*1.43-eyes.global_position
@@ -896,15 +900,16 @@ func excuse_rect(i:int) -> Rect2:
     return Rect2(256,409+48*i,640,42)
 
 func excuse_at_pointer() -> int:
-    if warning_elapsed<.65: return -1
+    if warning_elapsed<.65+opening.VO.clip("June",14).get_length(): return -1
     for i in 3:
         if excuse_rect(i).has_point(pointer): return i
     return -1
 
 func answer_warning(index:int) -> void:
-    if opening.greeting or not dialogue or warning_elapsed<.65: return
+    if opening.greeting or not dialogue or warning_elapsed<.65+opening.VO.clip("June",14).get_length(): return
     if used_excuses.size()==3:
         if index!=0: return
+        opening.carina(16)
         note("Carina: No more excuses. Back to work!")
     else:
         if index<0 or index>=3 or index in used_excuses: return
@@ -912,7 +917,8 @@ func answer_warning(index:int) -> void:
         pressure=0.
         seconds=20.
         warned=false
-        note("Carina: Fair enough. You have 20 seconds.")
+        opening.carina(15)
+        note("Carina: Fair enough. You have twenty seconds.")
     dialogue=false
     left_down=false
     held=0.

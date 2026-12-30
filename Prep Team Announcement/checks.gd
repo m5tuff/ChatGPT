@@ -380,6 +380,9 @@ func run() -> void:
         return
     q.opening.voice.stop()
     await create_timer(.36).timeout
+    if not check_dialogue(q):
+        fail("NPC voice coverage")
+        return
     print("Office checks passed")
     quit()
 
@@ -599,7 +602,7 @@ func check_stand(q) -> bool:
     if not q.dialogue or not q.opening.greeting:return false
     q.opening.conversation(.5)
     if q.opening.voice.stream!=q.opening.JUNE:return false
-    q.opening.conversation(3.2)
+    q.opening.conversation(4.)
     if q.dialogue or q.opening.first or q.warned or q.used_excuses.size():return false
     for i in 800:
         june.advance(.04)
@@ -636,7 +639,7 @@ func check_warning(q) -> bool:
         if not q.dialogue:
             print("Carina stalled ",june.position," ",june.state," ",june.waypoints.size())
             return false
-        q.turn_to_june(1.)
+        q.turn_to_june(3.)
         var eyes: Camera3D=q.player.get_node("Eyes")
         if -eyes.global_basis.z.dot(eyes.global_position.direction_to(june.position+Vector3.UP*1.43))<.99: return false
         if attempt in [1,2]:
@@ -715,3 +718,25 @@ func check_chairs(scene)->bool:
     if player.position.z>chair_pos.z-.54 or player.position.y>.03:return false
     print("Chair passage blocked, desk 06 query-only")
     return true
+
+func check_dialogue(q) -> bool:
+    var vo=preload("res://dialogue.gd")
+    var count:=0
+    var pairs:=0
+    var longest:=0.
+    for design in vo.TAKES:
+        for id in vo.TAKES[design]:
+            count+=1
+            if vo.TEXT[id].is_empty() or vo.clip(design,id).get_length()<.25: return false
+    for a in q.people:
+        for b in q.people:
+            if a.design==b.design:continue
+            var order=vo.exchange(a.design,b.design)
+            var one=b if order[0] else a
+            var two=a if order[0] else b
+            var t:float=.52+vo.clip(one.design,order[1]).get_length()/one.pitch+.54+vo.clip(two.design,order[2]).get_length()/two.pitch+.78
+            if t>20. or order[1]+3!=order[2]:return false
+            longest=maxf(t,longest)
+            pairs+=1
+    print(count," voice clips, ",pairs," eligible pairings, longest visit dialogue ",longest," seconds")
+    return count<=50 and pairs==540

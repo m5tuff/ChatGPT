@@ -5,17 +5,15 @@ var expression := preload("res://expressions.gd").new()
 var design: String
 var mobile: bool
 const SPEED := 1.08
-const DIALOGUE := [
-    [
-        ["Is the stand-up still standing?", "We've moved it to a sit-down."],
-        ["How many points for this chat?", "Three. Five if we document it."],
-        ["Can we skip the retro?", "Let's look back on that next week."]
-    ], [
-        ["Can I expense my headphones?", "Only if you can hear the anthem."],
-        ["Is there a budget for silence?", "We spent it on speakers."],
-        ["Any news on my promotion?", "You're now in charge of reminders."]
-    ]
-]
+const VO = preload("res://dialogue.gd")
+var talk_audio := AudioStreamPlayer3D.new()
+var host_first := false
+var turn_index := -1
+var next_turn := .52
+var end_time := 20.
+var line_end := 0.
+var host_speaks := false
+var pitch := 1.
 enum State { WORK, LEAVE, WALK, TALK, RETURN, SIT, SEEK, WARN }
 var state := State.WORK
 var remaining := 0.
@@ -86,6 +84,12 @@ func _ready() -> void:
     capsule.radius = .232
     collider.shape = capsule
     body.add_child(collider)
+    add_child(talk_audio)
+    talk_audio.unit_size=1.6
+    talk_audio.max_distance=6.5
+    talk_audio.volume_db=-3.
+    talk_audio.max_db=0.
+    pitch=VO.PITCH.get(home,1.)
     speech.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     speech.font_size = 34
     speech.outline_size = 10
@@ -129,7 +133,13 @@ func begin_visit(other,route: Array[Vector3]) -> void:
     side = signf((base.affine_inverse()*exit_point).x)
     host_side = signf((other.base.affine_inverse()*path.back()).x)
     waypoints.assign(path.slice(1))
-    lines = DIALOGUE[1 if last_host==28 or home==28 else 0].pick_random()
+    var pair := VO.exchange(design,other.design)
+    host_first=pair[0]
+    lines=[pair[1],pair[2]]
+    turn_index=-1
+    next_turn=.52
+    end_time=20.
+    line_end=0.
     change(State.LEAVE)
 
 func blocked(point: Vector3) -> bool:
@@ -181,16 +191,29 @@ func rest_arms(weight:float,startle:=0.,gesture:=0.):
 
 func conversation(delta: float) -> void:
     face(partner.position, delta)
-    var answering := elapsed >= 3.45
-    var turn := -host_side*1.96 * (1.0 - smoothstep(5.96, 6.6, elapsed))
-    partner.rotation.y = rotate_toward(partner.rotation.y, original_yaw + turn, delta * 3)
+    if elapsed>=next_turn and turn_index<1:
+        turn_index+=1
+        host_speaks=host_first != (turn_index==1)
+        var actor=partner if host_speaks else self
+        var cue:int=lines[turn_index]
+        talk_audio.pitch_scale=actor.pitch
+        talk_audio.stream=VO.clip(actor.design,cue)
+        talk_audio.global_position=actor.global_position+Vector3.UP*(1.22 if host_speaks else 1.53)
+        talk_audio.play()
+        speech.text=VO.TEXT[cue]
+        speech.modulate=Color("ffe6a1") if host_speaks else Color.WHITE
+        speech.position=actor.position+Vector3.UP*(1.85 if host_speaks else 2.13)
+        line_end=elapsed+talk_audio.stream.get_length()/actor.pitch
+        next_turn=line_end+randf_range(.32,.54)
+        if turn_index==1: end_time=minf(20.,line_end+.78)
+    speech.visible=elapsed<line_end
+    var turn := -host_side*1.96 * (1.0 - smoothstep(end_time-.64,end_time,elapsed))
+    partner.rotation.y = rotate_toward(partner.rotation.y, original_yaw + turn, delta * 3.2)
     partner.chair.rotation.y = partner.rotation.y + PI
-    speech.visible = elapsed > .45 and elapsed < 6.35
-    speech.text = lines[int(answering)]
-    speech.modulate = Color("ffe6a1") if answering else Color.WHITE
-    speech.position = partner.position + Vector3.UP*1.85 if answering else position + Vector3.UP*2.13
-    animation.seek(6 + fmod(elapsed, 2) if not answering else 3.5, true)
-    if elapsed >= 6.6:
+    animation.seek(6 + fmod(elapsed, 2) if speech.visible and not host_speaks else 3.5, true)
+    if elapsed >= end_time:
+        talk_audio.stop()
+        speech.hide()
         partner.rotation.y = original_yaw
         partner.chair.rotation.y = original_yaw + PI
         partner.guest = null
@@ -234,7 +257,7 @@ func simulate(delta: float) -> void:
     if quest.opening.reserve(home):
         var scene_time:float=quest.opening.time
         var looking:bool=home==7 and quest.opening.mode=="look"
-        expression.update(delta,looking and scene_time>1.45 and scene_time<2.09,looking,false)
+        expression.update(delta,looking and quest.opening.voice.playing,looking,false)
         if looking and ((scene_time>.56 and scene_time<1.43) or (scene_time>=5. and scene_time<5.72)):
             expression.shader.set_shader_parameter("shut",false)
             expression.shader.set_shader_parameter("expression",2)
@@ -242,16 +265,22 @@ func simulate(delta: float) -> void:
         if not looking: animation.seek(fmod(Time.get_ticks_msec()*.001,2.),true)
         return
     var paused: bool=not quest.started or quest.finished or quest.shopping
-    var speaking: bool=state==State.TALK and elapsed>.45 and elapsed<3.45
-    var listening: bool=state==State.TALK and elapsed>=3.45
-    if guest and guest.state==State.TALK:
-        speaking=guest.elapsed>=3.45 and guest.elapsed<6.35
-        listening=guest.elapsed<3.45
-    if state==State.WARN or chair_warning:
-        speaking=quest.dialogue and quest.warning_elapsed<2.8
-        if quest.opening.greeting:
-            var t:float=quest.warning_elapsed
-            speaking=(t>.59 and t<1.38) or (t>1.86 and t<2.88)
+    var chat=guest if guest and guest.state==State.TALK else self
+    var in_chat:bool=chat.state==State.TALK
+    var speaking:bool=in_chat and chat.elapsed<chat.line_end and chat.host_speaks==(chat!=self)
+    var listening:bool=in_chat and not speaking
+    if home==34 and quest.opening.voice.playing and quest.opening.voice.stream!=quest.opening.RAVI:
+        speaking=true
+        listening=false
+    var interacting:bool=not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum")
+    if state==State.TALK:
+        var hold_chat:bool=paused or interacting or quest.opening.voice.playing or quest.dialogue
+        talk_audio.stream_paused=hold_chat
+        if hold_chat:
+            expression.update(delta,false,false,on_call)
+            speech.hide()
+            return
+    if in_chat and chat.talk_audio.stream_paused: speaking=false
     if home==34 and quest.focused=="scrum" and quest.left_down: listening=true
     expression.update(delta,speaking and not paused,listening,on_call)
     if paused:
@@ -286,7 +315,7 @@ func advance(delta: float) -> void:
             if guest and guest.state==State.TALK:
                 var t:float=guest.elapsed
                 animation.seek(fmod(elapsed,2.),true)
-                rest_arms(smoothstep(0.,.42,t)*(1.-smoothstep(6.08,6.6,t)))
+                rest_arms(smoothstep(0.,.42,t)*(1.-smoothstep(guest.end_time-.52,guest.end_time,t)))
                 next_sample=elapsed
                 return
             if elapsed >= next_sample:
@@ -349,6 +378,7 @@ func dispatch() -> void:
                 partner.rotation.y=original_yaw
                 partner.chair.rotation.y=original_yaw+PI
             staff.release(self)
+            talk_audio.stop()
             partner=null
             speech.hide()
         change(State.SEEK)

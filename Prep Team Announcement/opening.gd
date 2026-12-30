@@ -2,8 +2,9 @@ extends RefCounted
 
 const HINGE := Vector3(0,-.097,-.072)
 const TOP := Vector3(-.075,.114,-.196)
-const RAVI := preload("res://ravi.ogg")
-const JUNE := preload("res://june.ogg")
+const VO = preload("res://dialogue.gd")
+var RAVI = VO.clip("Ravi",12)
+var JUNE = VO.clip("June",13)
 var q
 var ravi
 var voice := AudioStreamPlayer.new()
@@ -102,7 +103,7 @@ func conversation(delta:float):
     if prev<.42 and q.warning_elapsed>=.42:
         voice.stream=JUNE
         voice.play()
-    if q.warning_elapsed>3.5:
+    if q.warning_elapsed>maxf(3.5,.55+JUNE.get_length()):
         q.dialogue=false
         greeting=false
 
@@ -238,3 +239,7 @@ func titles():
         line("THE PREP TEAM",281,78,true,true)
         line("IS LOOKING FOR YOU!",371,50,true)
         q.ui.draw_set_transform(Vector2.ZERO)
+
+func carina(cue:int):
+    voice.stream=VO.clip("June",cue)
+    voice.play()
