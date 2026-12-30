@@ -50,6 +50,8 @@ func build(office: Node3D) -> void:
         parts[plant]=preload("res://botany.gd").new().make(plant)
     parts["HiFi"]=preload("res://collectibles.gd").new().make("HiFi")
     parts["CatMug"]=preload("res://collectibles.gd").new().make("CatMug")
+    parts["PencilCup"]=pencil_cup()
+    parts["Puzzle"]=preload("res://collectibles.gd").new().make("Puzzle")
     for key in parts:
         dimensions[key]=parts[key].get_aabb().size
     # The tall table includes a centrepiece, so use its slab, not the mesh maximum.
@@ -173,6 +175,9 @@ func decorate(id:int) -> void:
         put("Basket",.633,.13,0,0)
     if id%4 == 1 or id==OVERFLOW:
         put("Satchel",-.667,.195,jitter(.38),0)
+    if id==1:
+        dress_nina()
+        return
     if id in QUIET:
         put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.004+jitter(.033),jitter(.22))
         return
@@ -357,3 +362,53 @@ func dress_finn():
     put("Canopy",.844,-.21,.1)
     put("Phone",.603,.354,.016)
     put("Organizer",.835,.339,-.01)
+
+func pencil_cup()->ArrayMesh:
+    var kit:=preload("res://collectibles.gd").new()
+    kit.surface=SurfaceTool.new()
+    kit.surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var ink:=Color("2a2126")
+    var brass:=Color("d89c51")
+    kit.turn(Vector3.ZERO,[Vector2(0,0),Vector2(45,0),Vector2(45,6),Vector2(0,6)],[ink,ink,ink],32)
+    kit.turn(Vector3.ZERO,[Vector2(45,96),Vector2(45,101),Vector2(41,101),Vector2(41,96)],[ink,brass,ink],32)
+    for i in 24:
+        var yaw:=Basis(Vector3.UP,TAU*i/24.)
+        for direction in [-1,1]:
+            var tilt:=yaw*Basis(Vector3.BACK,direction*.38)
+            kit.turn(yaw*Vector3(0,51,39),[Vector2(1.35,-51),Vector2(1.35,51)],[ink],5,tilt)
+    for i in 6:
+        var yaw:=Basis(Vector3.UP,TAU*i/6.)
+        var length:=155.+12.*(i%3)
+        var shade:=brass if i%2 else ink
+        kit.turn(yaw*Vector3(0,6,9),[Vector2(5,0),Vector2(5,length-12),Vector2(5,length-5),Vector2(5,length),Vector2(0,length)],[shade,brass,ink,ink],10,yaw*Basis(Vector3.RIGHT,.29-.04*(i%3)))
+    var mat:=StandardMaterial3D.new()
+    mat.vertex_color_use_as_albedo=true
+    mat.vertex_color_is_srgb=true
+    mat.roughness=.38
+    kit.surface.set_material(mat)
+    kit.surface.index()
+    return kit.surface.commit()
+
+func dress_nina():
+    var bounce:=OmniLight3D.new()
+    bounce.name="WindowBounce01"
+    bounce.position=frame*Vector3(.88,1.56,-.075)
+    bounce.light_color=Color("ffbf80")
+    bounce.light_energy=1.28
+    bounce.omni_range=1.98
+    bounce.omni_attenuation=1.35
+    bounce.distance_fade_enabled=true
+    bounce.distance_fade_begin=5.
+    bounce.distance_fade_length=2.
+    add_child(bounce)
+    for i in 3:
+        put("Volume3" if i==2 else "Volume2",-.851,.175,.012*(i-1),Z+.037*i)
+    put("Duck",-.85,.163,-.17,Z+.112,0,.62)
+    put("Contact",-.85,.163,0,Z+.1125,0,.103)
+    put("List",-.575,.363,-.026,Z,0,1.19)
+    put("Coffee",-.389,.16,.03,Z,0,1.12)
+    put("Sprout",-.026,-.023)
+    put("Canopy",.85,-.211,-.17,Z,0,1.00)
+    put("Puzzle",.614,.139,-.12,Z,0,1.22)
+    put("PencilCup",.832,.132,.04)
+    put("Journal",.803,.385,.026,Z,0,1.08)
