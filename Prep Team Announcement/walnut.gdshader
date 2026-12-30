@@ -23,12 +23,12 @@ void fragment(){
     float edge=1.-smoothstep(.0,.012,.66053-local.y);
     float grain_luma=dot(wood,vec3(.3,.57,.13));
     ALBEDO=max(vec3(.01),wood*vec3(.89,.83,.80)+(grain_luma-.51)*.23);
-    ROUGHNESS=clamp(.47-.26*(grain_luma-.3),.31,.57);
+    ROUGHNESS=clamp(.47-.26*(grain_luma-.3),.36,.57);
     SPECULAR=.34;
     float fres=pow(1.-clamp(dot(n,v),0.,1.),3.);
     vec3 window=vec3(1.,.72,.44);
     vec3 reflected=reflect(-v,n);
     float gloss=smoothstep(.34,.99,abs(dot(reflected.xz,vec2(.85,.527))));
     ALBEDO*=1.-.24*(1.-pool)*top;
-    EMISSION=window*(pool*(.228+.34*grain_luma+.18*gloss)+fres*.085*top+edge*(1.-top)*.28);
+    EMISSION=window*(pool*(.214+.31*grain_luma+.135*gloss)+fres*.085*top+edge*(1.-top)*.28);
 }

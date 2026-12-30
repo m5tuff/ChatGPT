@@ -32,7 +32,8 @@ environment = SubResource("Sky")
 [node name="Daylight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-9, -112, 0)
 light_color = Color(1, 0.768, 0.533, 1)
-light_energy = 1.26
+light_energy = 1.14
+light_specular = 0.42
 shadow_enabled = true
 directional_shadow_max_distance = 36.0
 shadow_bias = 0.025
