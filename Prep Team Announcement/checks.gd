@@ -39,6 +39,25 @@ func run() -> void:
             fail("Step down %s" % p.position)
             return
     var q = scene.get_node("Quest")
+    var colleague=q.staff.actors[1]
+    var saved:Vector3=colleague.position
+    var saved_chair:Vector3=colleague.chair.position
+    q.seated=false
+    colleague.position=Vector3(2.2,0,0)
+    colleague.chair.position=saved_chair
+    p.position=Vector3(2.2,.01,.8)
+    var pushed:=false
+    for i in 36:
+        scene.walk(Vector3.FORWARD,1./60)
+        colleague._physics_process(1./60)
+        pushed=pushed or colleague.give.length()>.05
+    if not pushed or p.position.z>-.7 or colleague.give.length()>.01:
+        fail("NPC passage or recovery %s %s %s"%[pushed,p.position,colleague.give])
+        return
+    colleague.position=saved
+    colleague.chair.position=saved_chair
+    q.seated=true
+    print("NPC contact, passage and recovery checked")
     if not check_captions(q):
         fail("Song captions")
         return
@@ -196,6 +215,12 @@ func run() -> void:
             if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible!=q.owned[3]:
                 fail("Repeated location or radar visibility")
                 return
+            if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.35)>.005):
+                fail("First device not on tall table")
+                return
+            if wave<=4 and obj.size_class=="small":
+                fail("Small early device")
+                return
             desks[obj.desk]=true
             seen[obj.pose.origin]=true
         if wave==4 and not desks.has(44):
@@ -267,7 +292,7 @@ func check_captions(q) -> bool:
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
     var desks_node=q.get_node("../IndustrialCeiling/Workstations")
-    if desks_node.total<desks_node.prior*1.8 or desks_node.candidates[44].size()<40:return false
+    if desks_node.total<1500 or desks_node.candidates[44].size()<40:return false
     if plans.size()!=50 or q.people.size()!=25 or q.staff.actors.size()!=25: return false
     var seen := {}
     var tablets := 0

@@ -19,12 +19,13 @@ func setup(game,desks):
     pool=desks.candidates
     pulse.shader=RADAR
     hover.shader=preload("res://outline.gdshader")
-    print("Workstation layout entries ",desks.prior," -> ",desks.total)
+    print("Workstation layout entries ",desks.total)
 
 func start_wave():
     wave+=1
     var desks:=pool.keys()
     desks.shuffle()
+    if wave==1:desks=[-1]
     var count:int=WAVES[wave-1]
     # Give the can collection a turn even on a short playthrough.
     if wave==4:
@@ -33,7 +34,7 @@ func start_wave():
     # One physical item per desk in each wave. Use fresh items before repeats.
     for id in desks:
         var options:Array=pool[id].filter(func(p):return not used.has(p.pose.origin))
-        if wave<3:options=options.filter(func(p):return p.box.size.y>.055)
+        if wave<=4:options=options.filter(func(p):return p.size_class!="small")
         if options.is_empty():continue
         var item:Dictionary=options.pick_random().duplicate()
         used[item.pose.origin]=true

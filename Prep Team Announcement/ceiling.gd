@@ -124,20 +124,20 @@ func _ready() -> void:
         var sky := OmniLight3D.new()
         sky.position = Vector3(p.x,2.39,p.y)
         sky.light_color = Color("e0efff")
-        sky.light_energy = 1.05
+        sky.light_energy = 1.22
         sky.omni_range = 9.0
         sky.omni_attenuation = 0.75
         add_child(sky)
     # Share wide, soft pools across rows to limit overlapping WebGL lights.
-    for p in [Vector2(-1.6,-1.45),Vector2(-1.6,8),Vector2(6.7,-5.7),Vector2(6.7,4.8),Vector2(6.7,16),Vector2(14.55,-5.5),Vector2(14.55,4.6),Vector2(14.55,10.2)]:
+    for p in [Vector2(-1.6,-1.45),Vector2(-1.6,8),Vector2(-1.6,12.4),Vector2(-1.6,-6.0),Vector2(6.7,-5.7),Vector2(6.7,4.8),Vector2(6.7,16),Vector2(14.55,-5.5),Vector2(14.55,4.6),Vector2(14.55,10.2)]:
         var light := SpotLight3D.new()
         light.position = Vector3(p.x,2.99,p.y)
         light.rotation.x = -PI/2
         light.spot_angle = 72
         light.spot_range = 6.7
         light.spot_attenuation = 0.6
-        light.light_energy = 0.82
-        light.light_color = Color("fff0d6")
+        light.light_energy = 1.24
+        light.light_color = Color("ffdaa9")
         add_child(light)
 
 func prop(frame: Transform3D, key: String, local: Vector3, size: Vector3, yaw := 0.0, round_profile := false) -> void:

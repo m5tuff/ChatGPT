@@ -4,7 +4,7 @@ const GOLD := Color("ffcb73")
 const CREAM := Color("fff3db")
 const MINT := Color("77ebcb")
 const INK := Color("1e2334")
-const TYPES := {0:"Speaker",1:"Paperclip",2:"Mug",3:"Clock",4:"Stapler",5:"Radio",6:"Calculator",7:"Fan",8:"Tissues",9:"Printer",19:"Cube",20:"Bell",21:"Phone",22:"Duck",23:"Apple",24:"Tower",25:"Pen",26:"Marker",27:"Coin"}
+const TYPES := {0:"Speaker",1:"Paperclip",2:"Mug",3:"Clock",4:"Stapler",5:"Radio",6:"Calculator",7:"Fan",8:"Tissues",9:"Printer",19:"Cube",20:"Bell",21:"Phone",22:"Duck",23:"Apple",24:"Tower",25:"Pen",26:"Marker",27:"Coin",28:"Tray",29:"Lamp"}
 
 func block(root: Node3D, pos: Vector3, size: Vector3, color: Color, round_part := false) -> MeshInstance3D:
     var obj := MeshInstance3D.new()
@@ -127,6 +127,29 @@ func make(i:int) -> ArrayMesh:
             block(obj,Vector3(0,.009,0),Vector3(.022,.018,.091),Color("e8ff48"))
             block(obj,Vector3(0,.009,.057),Vector3(.024,.018,.026),INK)
             block(obj,Vector3(0,.019,.042),Vector3(.009,.003,.048),INK)
+        28:
+            var leather:=Color("663c2d")
+            block(obj,Vector3.UP*.005,Vector3(.191,.01,.128),leather)
+            for sign_x in [-1,1]:
+                block(obj,Vector3(.094*sign_x,.013,0),Vector3(.005,.026,.13),leather)
+                block(obj,Vector3(0,.013,.063*sign_x),Vector3(.19,.026,.004),leather)
+            block(obj,Vector3(-.003,.009,0),Vector3(.003,.018,.12),GOLD)
+        29:
+            block(obj,Vector3.UP*.013,Vector3(.24,.026,.21),INK,true)
+            for x in [-.015,.015]:
+                block(obj,Vector3(x,.154,-.035),Vector3(.012,.295,.012),INK).rotation.x=-.26
+                block(obj,Vector3(x,.39,.005),Vector3(.012,.23,.012),INK).rotation.x=.78
+            for point in [Vector3(0,.298,-.075),Vector3(0,.47,.087)]:
+                block(obj,point,Vector3(.055,.042,.042),GOLD,true)
+            var shade:=block(obj,Vector3(0,.425,.106),Vector3.ONE,INK)
+            var cone:=CylinderMesh.new()
+            cone.top_radius=.042
+            cone.bottom_radius=.101
+            cone.height=.112
+            cone.radial_segments=24
+            shade.mesh=cone
+            shade.rotation.x=-.32
+            block(obj,Vector3(0,.37,.124),Vector3(.185,.021,.185),Color(2.,1.6,.81),true).rotation.x=-.32
         27:
             var coin:=block(obj,Vector3.UP*.002,Vector3(.026,.004,.026),GOLD)
             var disk:=CylinderMesh.new()

@@ -13,8 +13,8 @@ radius = 0.29
 background_mode = 1
 background_color = Color(0.65, 0.82, 0.97, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.95, 0.97, 1, 1)
-ambient_light_energy = 0.31
+ambient_light_color = Color(0.87, 0.919, 1, 1)
+ambient_light_energy = 0.39
 
 [node name="OfficeWalk" type="Node3D"]
 script = ExtResource("1")
@@ -26,13 +26,13 @@ environment = SubResource("Sky")
 
 [node name="Daylight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-22, -121, 0)
-light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 2.45
+light_color = Color(1, 0.889, 0.737, 1)
+light_energy = 2.05
 shadow_enabled = true
 directional_shadow_max_distance = 36.0
 shadow_bias = 0.025
-shadow_normal_bias = 0.8
-shadow_blur = 1.4
+shadow_normal_bias = 0.46
+shadow_blur = 1.85
 directional_shadow_blend_splits = true
 
 [node name="Player" type="CharacterBody3D" parent="."]
