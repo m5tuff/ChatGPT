@@ -274,12 +274,32 @@ func run() -> void:
         if wave==4 and not desks.has(44):
             fail("Missing can")
             return
-        hunt.update(4.)
-        hunt.ping()
-        if hunt.scan>0:
-            fail("Radar cooldown")
-            return
-        hunt.update(9.)
+        if q.owned[2]:
+            var viewer=hunt.thermal
+            hunt.update(1.9)
+            if viewer.leds.size()!=5 or not viewer.raised or not is_equal_approx(viewer.battery,3.):
+                fail("Five-second thermal battery")
+                return
+            hunt.ping()
+            hunt.update(.3)
+            hunt.update(1.6)
+            if viewer.visible or not is_equal_approx(viewer.battery,4.):
+                fail("Thermal stow and partial charge")
+                return
+            hunt.ping()
+            hunt.update(3.99)
+            if not viewer.raised:
+                fail("Partial charge lost")
+                return
+            hunt.update(.02)
+            if viewer.raised or viewer.screen.visible or viewer.battery>0.:
+                fail("Thermal battery overrun")
+                return
+            hunt.update(.3)
+            hunt.update(8.)
+            if viewer.battery!=5. or viewer.visible:
+                fail("Thermal recharge")
+                return
         if wave in [10,11,12,15]:
             var before:int=q.points
             q.press_primary("boss")

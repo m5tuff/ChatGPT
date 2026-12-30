@@ -1,16 +1,12 @@
 extends RefCounted
 
 const WAVES:=[1,1,2,3,5,7,9,11,13,16,19,22,25,28,30]
-const RADAR:=preload("res://radar.gdshader")
 var wave:=0
 var active:Array[Dictionary]=[]
 var selected:Dictionary={}
 var pool:Dictionary
 var q
-var scan:=0.
-var cooldown:=0.
-var heat:=ShaderMaterial.new()
-var thermal:=MeshInstance3D.new()
+var thermal:=preload("res://thermal_viewer.gd").new()
 var armed:=false
 var recharge:=0.
 var clock:=0.
@@ -21,16 +17,8 @@ var used:Dictionary={}
 func setup(game,desks):
     q=game
     pool=desks.candidates
-    heat.shader=RADAR
-    heat.render_priority=127
-    thermal.mesh=QuadMesh.new()
-    thermal.mesh.size=Vector2(2,2)
-    thermal.material_override=heat
-    thermal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    thermal.extra_cull_margin=256.
-    thermal.ignore_occlusion_culling=true
-    thermal.hide()
-    q.add_child(thermal)
+    q.player.get_node("Eyes").add_child(thermal)
+    thermal.build()
     hover.shader=preload("res://outline.gdshader")
     print("Workstation layout entries ",desks.total)
 
@@ -149,7 +137,7 @@ func remove_source(item:Dictionary):
     q.points+=3
     q.cleared+=1
     if active.is_empty():
-        scan=0.
+        thermal.raised=false
         if wave==WAVES.size():q.end_shift("Silence achieved. All 15 rounds cleared.")
         else:
             q.require_work()
@@ -157,10 +145,8 @@ func remove_source(item:Dictionary):
     else:q.note("+3 SP   ·   %d still playing"%active.size())
 
 func ping():
-    if not available() or not q.owned[2] or active.is_empty() or cooldown>0:return
-    scan=4.
-    cooldown=12.
-    q.note("Radar   ·   %d signals"%active.size())
+    if available() and q.owned[2]:
+        thermal.toggle()
 
 func mix_voices(cam:Camera3D):
     if voices.is_empty():return
@@ -199,23 +185,15 @@ func fire():
     elif not active.is_empty():q.note("Pulse   ·   %d muted   ·   +%d SP"%[hits,3*hits])
 
 func update(dt:float):
-    if q.finished:scan=0.
     clock+=dt
     recharge=maxf(0.,recharge-dt)
-    scan=maxf(0.,scan-dt)
-    cooldown=maxf(0.,cooldown-dt)
     var cam:Camera3D=q.get_viewport().get_camera_3d()
     mix_voices(cam)
-    thermal.visible=scan>0 and available()
+    if q.owned[2]:thermal.tick(dt,available(),positions())
     for item in active:
         var marker:MeshInstance3D=item.marker
         marker.visible=item==selected and q.focused=="device" and not thermal.visible
         if marker.visible:marker.material_override=hover
-    if thermal.visible:
-        var spots:=PackedVector3Array(positions())
-        spots.resize(30)
-        heat.set_shader_parameter("sources",spots)
-        heat.set_shader_parameter("count",active.size())
 
 func waves(cam:Camera3D,p:Vector3):
     if cam.is_position_behind(p) or cam.global_position.distance_to(p)>q.RANGES[q.levels[3]]:return
@@ -255,7 +233,8 @@ func draw():
     if not available():return
     if not thermal.visible:
         for item in active:waves(cam,item.box.get_center())
+    if thermal.visible:return
     if can_fire():draw_gun()
     if q.owned[2]:
         q.card(Rect2(881,73,250,33),q.INK)
-        q.write("Radar   ·   Right-click" if cooldown<=0 else ("Scanning…" if scan>0 else "Radar ready in %ds"%ceili(cooldown)),Vector2(898,96),16,q.MINT)
+        q.write("RMB   ·   Thermal   %d%%"%floori(thermal.battery*20.),Vector2(898,96),16,q.MINT)

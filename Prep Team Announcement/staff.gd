@@ -70,7 +70,7 @@ func dress(person,model: Node3D) -> void:
     body.material_override = shirt
     person.expression.setup(person,shirt)
 
-func populate(quest,office: Node3D) -> void:
+func populate(quest,office: Node3D,loader=null) -> void:
     setup_grid()
     for row in ROWS.size():
         for id in ROWS[row]:
@@ -87,6 +87,8 @@ func populate(quest,office: Node3D) -> void:
             worker.base = desk.transform.rotated_local(Vector3.UP,PI)
             quest.add_child(worker)
             actors[id] = worker
+            if loader and actors.size()%3==1:
+                await loader.step(90.+6.*actors.size()/25.,"Team ready  %d / 25"%actors.size())
     # Push unused chairs under the cutouts, keeping the shared aisles clear.
     for id in 51:
         if id==6 or actors.has(id): continue

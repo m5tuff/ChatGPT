@@ -9,7 +9,7 @@ var audio := preload("res://soundtrack.gd").new()
 var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
-const ITEMS := ["Signal meter","Mute speed","Thermal radar","Wave visibility","Pulse gun"]
+const ITEMS := ["Signal meter","Mute speed","Thermal camera","Wave visibility","Pulse gun"]
 const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54]]
 const SECONDS := [5.,3.,1.,0.]
 const RANGES := [1.5,3.,5.,8.,12.]
@@ -96,14 +96,18 @@ func block(root: Node3D, pos: Vector3, size: Vector3, color: Color, round_part :
 func manager(index: int) -> Vector3:
     return people[index].global_position + Vector3.UP*1.02
 
+var staged:=false
+
 func _ready() -> void:
+    if not staged:initialize()
+
+func initialize(loader=null) -> void:
     var layer := CanvasLayer.new()
     layer.layer = 3
     add_child(layer)
     layer.add_child(ui)
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    ui.draw.connect(paint)
     var station_origin:Vector3=$"../Office/desk_006".global_position
     HOME = station_origin + Vector3(0,1,-.936)
     SCREEN = station_origin + Vector3(PANELS.SHIFT,1.07,.174)
@@ -118,6 +122,7 @@ func _ready() -> void:
     var track := SONG.duplicate() as AudioStreamMP3
     track.loop = true
     track.loop_offset = 22.0
+    if loader:await loader.step(84.,"Preparing audio")
     audio.prepare(track)
     # Native stream fallback when browser decoding is unavailable.
     phones.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
@@ -133,6 +138,7 @@ func _ready() -> void:
     normal_db=source.volume_db
     add_child(source)
     add_child(headset)
+    if loader:await loader.step(85.,"Player hands and headset")
     setup_hands()
     # Retain the original contoured desktop as the physics surface.
     var original := $"../Office/desk_006"
@@ -147,6 +153,8 @@ func _ready() -> void:
     var surface:MeshInstance3D=station.get_node("Station")
     var revised:=ArrayMesh.new()
     for i in surface.mesh.get_surface_count():
+        if loader and i%8==0:
+            await loader.step(86.+3.*i/surface.mesh.get_surface_count(),"Desk 06  ·  Surface %d / %d"%[i+1,surface.mesh.get_surface_count()])
         var mat:=surface.mesh.surface_get_material(i)
         var arrays:=surface.mesh.surface_get_arrays(i)
         var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
@@ -205,10 +213,13 @@ func _ready() -> void:
         collider.position = bounds.get_center()
         furniture.add_child(collider)
 
-    staff.populate(self,$"../Office")
+    if loader:await loader.step(89.,"Planning walking routes")
+    await staff.populate(self,$"../Office",loader)
+    if loader:await loader.step(97.,"Setting up the opening scene")
     opening.setup(self,layer)
     outline.shader = preload("res://outline.gdshader")
     hunt.setup(self,$"../IndustrialCeiling/Workstations")
+    ui.draw.connect(paint)
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func note(text: String) -> void:
@@ -600,6 +611,7 @@ func _input(event: InputEvent) -> void:
                 get_tree().change_scene_to_file("res://launch.tscn")
         return
     if event.is_action_pressed("ui_cancel"):
+        hunt.thermal.raised=false
         shopping = false
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         left_down = false
@@ -815,7 +827,7 @@ func paint() -> void:
     if shopping:draw_shop()
     else:draw_lyric()
     var center := pointer if shopping else ui.size*.5
-    var text := "" if shopping else instruction()
+    var text := "" if shopping or hunt.thermal.visible else instruction()
     var font := ThemeDB.fallback_font
     if not finished:
         ui.draw_circle(center,3.8,INK)
@@ -875,7 +887,7 @@ func details(i:int)->String:
     match i:
         0:return "Direction and distance to the closest sound"
         1:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
-        2:return "Right-click for 4s of heat vision   ·   12s recharge"
+        2:return "Right-click to raise or lower   ·   5s power, 8s recharge"
         3:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
         _:return "Scroll to switch   ·   Click to fire   ·   %d m reach"%int(REACH[mini(n+1,3)])
 

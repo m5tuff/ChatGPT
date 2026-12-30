@@ -9,8 +9,18 @@ var climbing := 0.0
 const STEP := Vector3(0, 0.235, 0)
 const START := Vector3(2.2, 0.025, 11)
 
+var staged:=false
+
 func _ready() -> void:
-    for item in $Office.find_children("*", "MeshInstance3D", true, false):
+    if not staged:initialize()
+
+func initialize(loader=null) -> void:
+    var meshes:=$Office.find_children("*", "MeshInstance3D", true, false)
+    var processed:=0
+    for item in meshes:
+        if loader and processed%40==0:
+            await loader.step(78.+5.*processed/meshes.size(),"Collision surfaces  %d / %d"%[processed,meshes.size()])
+        processed+=1
         var part := item as MeshInstance3D
         if part.name == &"Glass_door":
             door = part

@@ -36,8 +36,9 @@ const config=$GODOT_CONFIG;
 const button=document.querySelector('#start'), loading=document.querySelector('#loading');
 const bar=document.querySelector('#bar'), label=document.querySelector('#label');
 window.officeProgress=(p,text)=>{
+  if(p<bar.value)return;
   bar.value=p;
-  label.textContent=text+' · '+Math.floor(p)+'%';
+  label.textContent=text+' · '+(p>=58 && p<100?p.toFixed(1):Math.floor(p))+'%';
 };
 window.officeReady=()=>{
   document.querySelector('#cover').hidden=true;
@@ -49,7 +50,7 @@ button.onclick=async()=>{
   try {
     const engine=new Engine(config);
     await engine.startGame({canvas:document.querySelector('canvas'),onProgress(current,total){
-      if(total>0) window.officeProgress(65*Math.min(1,current/total),'Downloading game');
+      if(total>0) window.officeProgress(40*Math.min(1,current/total),'Downloading game');
     }});
   }catch(error){
     label.textContent='Loading failed. Refresh to retry.';

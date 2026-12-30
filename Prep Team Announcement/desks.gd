@@ -18,7 +18,7 @@ var rng := RandomNumberGenerator.new()
 var layout: Array
 var frame: Transform3D
 
-func build(office: Node3D) -> void:
+func build(office: Node3D,loader=null) -> void:
     var kit := KIT.instantiate()
     for piece in kit.get_children():
         if piece is MeshInstance3D:
@@ -42,10 +42,12 @@ func build(office: Node3D) -> void:
     var colors := [Color("adf226"),Color("ff4763"),Color("29def4")]
     for i in colors.size():
         parts["Buzz"+str(i)] = preload("res://cans.gd").make(colors[i])
+    if loader:await loader.step(62.,"Building desk accessories")
     var maker:=preload("res://props.gd").new()
     for i in maker.TYPES: parts[maker.TYPES[i]]=maker.make(i)
     parts["Contact"]=contact_mesh()
     preload("res://widescreen.gd").build(parts)
+    if loader:await loader.step(63.,"Plants and collectibles")
     for plant in ["Canopy","Sprout"]:
         parts[plant]=preload("res://botany.gd").new().make(plant)
     parts["HiFi"]=preload("res://collectibles.gd").new().make("HiFi")
@@ -103,7 +105,13 @@ func build(office: Node3D) -> void:
                 batches[key] = []
             register_prop(id,item)
             batches[key].append(frame * item[1])
+        if loader and plans.size()%5==0:
+            await loader.step(63.+plans.size()*.18,"Desks arranged  %d / 50"%plans.size())
+    var grouped:=0
     for key in batches:
+        if loader and grouped%30==0:
+            await loader.step(72.+3.*grouped/batches.size(),"Grouping props  %d / %d"%[grouped,batches.size()])
+        grouped+=1
         var batch := MultiMesh.new()
         batch.transform_format = MultiMesh.TRANSFORM_3D
         batch.mesh = parts[key.get_slice("_",0)]
