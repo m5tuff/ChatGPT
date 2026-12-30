@@ -22,6 +22,25 @@ var game
 var packed_track: PackedScene
 var progress: ProgressBar
 var caption: Label
+var loading_stage: Label
+
+# Keep the descriptions paired with the assets in import order.
+const TRACK_PARTS := {
+	"road/circuit": "Loading the racetrack",
+	"island": "Loading trees and coastline",
+	"landmarks": "Loading landmarks",
+	"mountain": "Loading the mountain tunnel",
+	"alpine": "Loading distant peaks",
+	"verge": "Loading roadside plants",
+	"park": "Loading gardens",
+	"cars": "Loading parked cars",
+	"boulevard": "Loading city buildings",
+	"coast": "Loading the harbor",
+	"karts/gear": "Loading racers and karts",
+	"karts/bird": "Loading racers and karts",
+	"karts/fox": "Loading racers and karts",
+	"karts/turtle": "Loading racers and karts",
+}
 
 class Pattern extends Control:
 	func _draw():
@@ -437,25 +456,31 @@ func launch(trial: bool):
 		style.bg_color = INK if key == "background" else COLORS[0]
 		progress.add_theme_stylebox_override(key,style)
 	screen.add_child(progress)
+	loading_stage = text(screen,"Preparing the race",Vector2(640,557),32,INK)
+	loading_stage.position.x = 370
+	loading_stage.size.x = 540
 	progress.value = 5
 	await get_tree().create_timer(0.35).timeout
 	# The single-threaded web export needs a draw opportunity between imports.
 	# Hold the resources until the race script's preloads take ownership.
 	if not packed_track:
-		var pieces := ["road/circuit","island","landmarks","mountain","alpine","verge","park","cars","boulevard","coast","karts/gear","karts/bird","karts/fox","karts/turtle"]
 		var assets := []
-		for part in pieces:
+		for part in TRACK_PARTS:
+			loading_stage.text = TRACK_PARTS[part]
+			await get_tree().process_frame
 			var asset := load("res://%s.glb" % part)
 			if not asset:
 				load_failed()
 				return
 			assets.append(asset)
-			progress.value = 5 + 27.0*assets.size()/pieces.size()
-			await get_tree().process_frame
+			progress.value = 5 + 27.0*assets.size()/TRACK_PARTS.size()
+		loading_stage.text = "Loading race systems"
+		await get_tree().process_frame
 		packed_track = load(TRACK)
 		if not packed_track:
 			load_failed()
 			return
+	loading_stage.text = "Setting up the track"
 	progress.value = 38
 	await get_tree().process_frame
 	game = packed_track.instantiate()
@@ -465,7 +490,8 @@ func launch(trial: bool):
 	game.return_requested.connect(return_home)
 	add_child(game)
 	progress.value = 45
-	await game.prepare_tour(trial,progress)
+	await game.prepare_tour(trial,progress,loading_stage)
+	loading_stage.text = "Ready to race!"
 	progress.value = 100
 	await get_tree().process_frame
 	screen.remove_child(progress)

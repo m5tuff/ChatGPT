@@ -368,18 +368,23 @@ func end_tour():
 
 # Draw the starting grid and both ends of each pan behind the loading
 # canvas. Loading a PackedScene alone does not compile WebGL shaders.
-func prepare_tour(is_trial: bool, progress: ProgressBar):
+func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	start(is_trial, true)
 	state = "loading"
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.fov = 62
 	chase(1.0)
 	if DisplayServer.get_name() != "headless":
-		if ui.sound: await score.prepare(progress)
+		if ui.sound and OS.has_feature("web"):
+			stage.text = "Preparing race music"
+			await get_tree().process_frame
+			await score.prepare(progress)
+		stage.text = "Building shaders"
 		progress.value = 55
 		await warm_effects()
 		progress.value = 62
 		if OS.has_feature("web"):
+			stage.text = "Building tunnel shaders"
 			var samples := [407,442,480,506]
 			for i in samples.size():
 				var sample: int = samples[i]
@@ -387,6 +392,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 				cam.look_at(track.sample(float(sample+17)/track.sample_count)+Vector3.UP)
 				await RenderingServer.frame_post_draw
 				progress.value = 62 + 12.0*(i+1)/samples.size()
+		stage.text = "Preparing the starting grid"
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
 	progress.value = 76
@@ -396,6 +402,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar):
 	var count: int = tour.TITLES.size()
 	# Visit shots in reverse order so the final frame is the opening view.
 	for i in range(count-1,-1,-1):
+		stage.text = "Preparing " + tour.TITLES[i]
 		for fraction in [0.999,0.0]:
 			tour.time = (i+fraction)*tour.SECONDS
 			tour.shot(cam,track,ui)

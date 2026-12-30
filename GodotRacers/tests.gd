@@ -25,7 +25,15 @@ func run():
 			assert(amount > milestones.back())
 			milestones.append(amount)
 		)
-		while front.page == "loading": await process_frame
+		var stages := {}
+		while front.page == "loading":
+			var label: Label = front.loading_stage
+			assert(label.text != "" and label.get_combined_minimum_size().x <= 540)
+			stages[label.text] = true
+			await process_frame
+		assert(stages.has("Setting up the track") and stages.has("Ready to race!"))
+		for stage in ["Loading trees and coastline","Loading city buildings","Loading the harbor"]:
+			assert(stages.has(stage) == solo) # Only the first launch imports the models.
 		assert(milestones.size() >= 14 and milestones.back() == 100)
 		assert(root.scaling_3d_scale == (0.5 if solo else 1.0))
 		assert(root.get_visible_rect().size == canvas_size)
