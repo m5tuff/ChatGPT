@@ -18,7 +18,7 @@ void vertex() {
 // Project the view ray from the ground up through the next two rows.
 // A different phase per row breaks up the grid. Perpendicular rows keep
 // the effect visible when looking straight down either axis of the road.
-vec3 blades(vec3 soil, vec2 p, vec2 ray, float bend, float lod) {
+float blades(float shade, vec2 p, vec2 ray, float bend, float lod) {
     float dir = sign(ray.y);
     // At grazing angles keep the two rows nearest the tips, and soften
     // the transition as the back row leaves that window.
@@ -40,11 +40,13 @@ vec3 blades(vec3 soil, vec2 p, vec2 ray, float bend, float lod) {
         vec4 blade = textureLod(tufts, uv, lod);
         float weight = smoothstep(0.04,0.72,blade.a) * (1.0-smoothstep(0.79,0.90,t));
         weight *= smoothstep(0.0,0.19,gap-start);
-        soil = mix(soil, blade.rgb * (0.73 + seed*0.30 + h*0.37), weight);
+        // Use the atlas for shape and tone only. Keep the terrain hue and baked shadows.
+        float value = 0.69 + seed*0.04 + h*0.19 + blade.g*0.10;
+        shade = mix(shade, min(value, 1.0), weight);
         gap += 1.0;
         row += dir;
     }
-    return soil;
+    return shade;
 }
 
 void fragment() {
@@ -63,9 +65,9 @@ void fragment() {
         vec2 ray = turn * travel / 0.32;
         float wind = 0.075 * sin(dot(world.xz,vec2(0.8,1.2)) + TIME*2.3);
         float lod = clamp(log2(max(dist*395.0/VIEWPORT_SIZE.y,1.0)),0.0,3.8);
-        vec3 lawn = blades(base*0.82, p, ray, wind, lod);
-        lawn = blades(lawn, p.yx+0.37, ray.yx, wind*0.6, lod);
-        base = mix(base,lawn,grass*0.93);
+        float shade = blades(0.94, p, ray, wind, lod);
+        shade = blades(shade, p.yx+0.37, ray.yx, wind*0.6, lod);
+        base *= mix(1.0, shade, grass);
     }
     ALBEDO = base;
     ROUGHNESS = roughness;
