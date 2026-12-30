@@ -49,7 +49,7 @@ def pose(name, rotation):
 def grip(side, suffix, spine, wheel):
     # Solve both links in shoulder space, keeping the wrist on the rotating rim.
     pivot = Vector((0, 0, .67))
-    shoulder = pivot + spine @ (Vector((side*.275, 0, 1.033)) - pivot)
+    shoulder = pivot + spine @ (Vector((side*.3, 0, 1.018)) - pivot)
     center = Vector((0, -.516, .815))
     wrist = center + wheel @ Vector((side*.313, .093, .083))
     delta = spine.inverted() @ (wrist - shoulder)
@@ -58,7 +58,7 @@ def grip(side, suffix, spine, wheel):
     direction = delta.normalized()
     reach = min(delta.length, upper.length + lower.length)
     along = (upper.length_squared - lower.length_squared + reach**2) / (2*reach)
-    bend = Vector((side*.58, 0, -1))
+    bend = Vector((side*.82, 0, -1))
     elbow = direction*along + (bend - bend.project(direction)).normalized() * (
         max(0, upper.length_squared - along**2)**.5)
     arm = upper.rotation_difference(elbow).to_matrix()
@@ -87,7 +87,7 @@ for frame in range(31):
 
 scene.frame_set(15)
 bpy.ops.object.select_all(action='DESELECT')
-for obj in [rig, kart, *rig.children, *kart.children]:
+for obj in [rig, kart, *rig.children_recursive, *kart.children]:
     obj.select_set(True)
 if len(sys.argv)>1:
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[1])
