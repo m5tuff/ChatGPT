@@ -123,7 +123,7 @@ func begin():
     if web_shell:JavaScriptBridge.eval("window.officeReady()")
     queue_free()
 
-# Only alter the camera mask and visual layers. Leave hidden props, physics,
+# Only alter visual layers. Leave hidden props, physics,
 # animation state and shadow settings intact during the staged first draw.
 func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
     var camera:Camera3D=quest.seat
@@ -133,8 +133,8 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
     var labels:=["Room and windows","Furniture","Ceiling and lights","Monitors and keyboards",
         "Desk accessories","Plants and books","Coworkers 1 of 2","Coworkers 2 of 2",
         "Player desk and hands"]
-    var originals:={}
-    var sizes:={}
+    var batches:=[]
+    for i in labels.size():batches.append({})
     report(75.,"Sorting the first view")
     await get_tree().process_frame
     for part in office.find_children("*","GeometryInstance3D",true,false):
@@ -157,22 +157,17 @@ func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
                     batch=6 if quest.people.find(ancestor)%2==0 else 7
                     break
                 ancestor=ancestor.get_parent()
-        originals[geometry]=geometry.layers
-        sizes[batch]=sizes.get(batch,0)+1
-        geometry.layers=1<<(batch+1)
-    camera.cull_mask=0
+        batches[batch][geometry]=geometry.layers
+        geometry.layers=0
     office.show()
     for i in labels.size():
-        if not sizes.has(i):continue
+        if batches[i].is_empty():continue
         report(76.+i*2.5,"First render  %d / %d  ·  %s"%[i+1,labels.size(),labels[i]])
         # Let the browser paint the label before submitting a potentially
-        # expensive shader compilation. Render just this group once.
+        # expensive shader compilation. Keep the actual light masks intact.
         await get_tree().process_frame
-        camera.cull_mask=1<<(i+1)
+        for geometry in batches[i]:geometry.layers=batches[i][geometry]
         if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
     report(99.,"Drawing the complete office")
     await get_tree().process_frame
-    for geometry in originals:
-        geometry.layers=originals[geometry]
-    camera.cull_mask=saved_mask
     if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
