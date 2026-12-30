@@ -9,7 +9,7 @@ void vertex(){
 }
 // Soft projected window divisions. Broad panes survive minification in WebGL.
 float pane(float u, float softness){
-    return smoothstep(.032,.032+softness,abs(fract(u)-.5));
+    return smoothstep(.052,.052+softness,abs(fract(u)-.5));
 }
 void fragment(){
     vec3 n=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
@@ -17,7 +17,7 @@ void fragment(){
     vec3 wood=texture(grain,UV).rgb;
     float top=smoothstep(.75,.99,abs(n.y));
     float across=dot(world.xz,vec2(.72,-1.0));
-    float bands=pane(across*.83,.115)*pane(dot(world.xz,vec2(.84,.5))*.46,.075);
+    float bands=pane(across*.83,.079)*pane(dot(world.xz,vec2(.84,.5))*.46,.075);
     float patches=smoothstep(-.49,.62,sin(across*2.7+.3)+.55*cos(world.z*4.6));
     float pool=bands*(.11+.89*patches)*top;
     float edge=1.-smoothstep(.0,.012,.66053-local.y);
@@ -30,5 +30,5 @@ void fragment(){
     vec3 reflected=reflect(-v,n);
     float gloss=smoothstep(.34,.99,abs(dot(reflected.xz,vec2(.85,.527))));
     ALBEDO*=1.-.24*(1.-pool)*top;
-    EMISSION=window*(pool*(.18+.28*grain_luma+.16*gloss)+fres*.085*top+edge*(1.-top)*.28);
+    EMISSION=window*(pool*(.228+.34*grain_luma+.18*gloss)+fres*.085*top+edge*(1.-top)*.28);
 }
