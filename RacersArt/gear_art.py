@@ -111,7 +111,7 @@ def sculpt(rig):
     bpy.ops.object.mode_set(mode='EDIT')
     for s,suffix in [(1,'.L'),(-1,'.R')]:
         bones=rig.data.edit_bones
-        shoulder=Vector((s*.266,.036,.957))
+        shoulder=Vector((s*.311,.036,.957))
         elbow=shoulder+Vector((s*.23,-.014,-.161))
         wrist=elbow+Vector((s*.215,-.014,-.142))
         shift=wrist-bones['Hand'+suffix].head
@@ -243,9 +243,12 @@ def sculpt(rig):
     # sockets, keeping the lip and recessed back continuous with the shell.
     n=48
     # Broad rolled bevels with a shallow convex midsection.
-    levels=[(.636,.184),(.649,.224),(.683,.257),(.85,.283),
-            (.904,.282),(.957,.276),(1.01,.266),(1.046,.254),
+    levels=[(.651,.184),(.665,.234),(.702,.266),(.85,.273),
+            (.904,.273),(.957,.272),(1.01,.269),(1.046,.261),
             (1.078,.237),(1.101,.211),(1.113,.18),(1.116,.153)]
+    # Broad across the shoulders, shallow in profile. Compensate the
+    # socket rings for the oval section so their openings stay circular.
+    width_scale, depth_scale = 1.18, .79
     def body_radius(z):
         return float(np.interp(z,*zip(*levels)))
     vs,fs=[],[]
@@ -255,6 +258,8 @@ def sculpt(rig):
             if 3<j<7 and min(i,n-i,abs(i-n//2))<2:
                 continue
             t=2*pi*i/n
+            # Give the socket lip room within its surrounding quad patch.
+            t+=.205*sin(2*t)
             index[i,j]=len(vs)
             vs.append(Vector((r*cos(t),r*sin(t),z)))
     for j in range(len(levels)-1):
@@ -273,7 +278,7 @@ def sculpt(rig):
             nxt=[]
             for i in range(16):
                 t=2*pi*i/16
-                y=radius*cos(t)
+                y=radius*cos(t)/depth_scale
                 nxt.append(len(vs))
                 z=.957+radius*sin(t)
                 vs.append(Vector((side*((body_radius(z)**2-y*y)**.5-depth),side*y,z)))
@@ -294,6 +299,9 @@ def sculpt(rig):
             x,y,z=armor.verts[i]
             y-=body_radius(z)-.272
             armor.verts[i]=Vector((-y*sin(x/.272),y*cos(x/.272),z))
+    for v in armor.verts[start_body:]:
+        v.x*=width_scale
+        v.y*=depth_scale
     armor.barrel((0,0,.648),(0,0,1),.183,.112,'Socket',15)
     for v in armor.verts[start_body:]:
         v.y+=.036
