@@ -49,16 +49,16 @@ def pose(name, rotation):
 def grip(side, suffix, spine, wheel):
     # Solve both links in shoulder space, keeping the wrist on the rotating rim.
     pivot = Vector((0, 0, .67))
-    shoulder = pivot + spine @ (Vector((side*.186, 0, .96)) - pivot)
+    shoulder = pivot + spine @ (Vector((side*.275, 0, 1.033)) - pivot)
     center = Vector((0, -.516, .815))
-    wrist = center + wheel @ Vector((side*.246, .14, .153))
+    wrist = center + wheel @ Vector((side*.26, .088, .097))
     delta = spine.inverted() @ (wrist - shoulder)
-    upper = Vector((side*.18, -.014, -.12))
-    lower = Vector((side*.184, -.014, -.122))
+    upper = Vector((side*.216, -.014, -.15))
+    lower = Vector((side*.231, -.014, -.143))
     direction = delta.normalized()
     reach = min(delta.length, upper.length + lower.length)
     along = (upper.length_squared - lower.length_squared + reach**2) / (2*reach)
-    bend = Vector((side*1.6, 0, -1))
+    bend = Vector((side*.8, 0, -1))
     elbow = direction*along + (bend - bend.project(direction)).normalized() * (
         max(0, upper.length_squared - along**2)**.5)
     arm = upper.rotation_difference(elbow).to_matrix()

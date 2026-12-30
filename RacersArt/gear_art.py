@@ -1,12 +1,11 @@
-"""Blender 5.3 modelling and PBR textures for the blue team."""
-from math import pi, sin, cos, radians
+"""Blender 5.3 modelling and PBR textures for the Ion concept."""
+from math import pi, sin, cos
 from pathlib import Path
 import tempfile
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector, Matrix, Euler
-from mathutils.kdtree import KDTree
+from mathutils import Vector, Euler
 from PIL import Image, ImageDraw, ImageFilter
 
 tmp = tempfile.TemporaryDirectory()
@@ -60,208 +59,142 @@ def mat(name, color, rough=.42, metal=0, tex=None, normal=None, glow=0):
 
 
 def livery():
-    # Two planar UV islands on opposite sides of the helmet.
-    col = Image.new('RGB',(2048,1024),'#e1e4f6')
-    relief = Image.new('L',col.size,130)
-    for canvas, bump in [(col,False),(relief,True)]:
-        d=ImageDraw.Draw(canvas)
-        def ink(height,color):
-            return height if bump else color
-        d.rounded_rectangle((1380,484,1692,749),32,fill=ink(120,'#dadff3'),outline=ink(45,'#929abb'),width=6)
-        d.line([(1536,750),(1536,1024)],ink(65,'#acb3cf'),3)
-        for side in (-1,1):
-            x=512+side*206
-            for r,h,c in [(107,60,'#56628b'),(101,167,'#e7f6ff'),(94,159,'#6ac8ff'),(86,75,'#0c1327'),(79,98,'#171f35')]:
-                d.ellipse((x-r,521-r,x+r,521+r),fill=ink(h,c))
-            if not bump:
-                d.arc((x-71,450,x+71,592),213,285,fill='#424f68',width=9)
-        d.rounded_rectangle((450,572,574,633),5,fill=ink(42,'#838aa7'),outline=ink(34,'#505776'),width=7)
-        path=[(0,670),(176,670),(211,752),(388,752),(416,677),(608,677),(636,752),(813,752),(848,670),(1023,670)]
-        d.polygon(path+[(1023,1024),(0,1024)],fill=ink(174,'#f1f3ff'))
-        d.line(path,ink(44,'#8894b4'),10,joint='curve')
-        d.line([(x,y+8) for x,y in path],ink(202,'#ffffff'),6,joint='curve')
-    mat('Face','ffffff',.34,.09,image('Visor',col),emboss('VisorNormal',relief,3,.006))
-    cloth=emboss('Weave',Image.new('L',(128,128)),0,.018)
-    mat('Suit','e3e7fb',.36,.1,normal=cloth)
-    band=Image.new('RGB',(256,32),'#e3e7fb')
-    d=ImageDraw.Draw(band)
-    for x in [87,177]: d.rectangle((x,0,x+4,31),fill='#34446a')
-    mat('Cuff','ffffff',.32,.1,tex=image('CuffBand',band),normal=cloth)
-    mat('Boot','23365b',.42,normal=cloth)
-    mat('Cobalt','254894',.29,.29)
-    mat('Socket','202b41',.43,.34)
-    mat('Ceramic','e3e8fa',.31,.16)
+    col=Image.new('RGB',(2048,1024),'#e1e4f6')
+    light=Image.new('RGB',col.size)
+    relief=Image.new('L',col.size,158)
+    for side in (-1,1):
+        x=512+side*196
+        for canvas,inks in [(col,('#80859e','#070d1d','#101d39','#0a2453','#28acff','#b8fbff')),
+                            (relief,(96,42,72,78,99,105)),
+                            (light,('#000000','#000000','#000522','#002987','#007aff','#61eeff'))]:
+            draw=ImageDraw.Draw(canvas)
+            for (r,h),ink in zip([(102,119),(99,116),(89,105),(48,81),(29,63),(20,56)],inks):
+                draw.rounded_rectangle((x-r,505-h,x+r,505+h),r,ink)
+    for canvas,ink,outline in [(col,'#c6c8dd','#a9adc5'),(relief,86,62)]:
+        ImageDraw.Draw(canvas).rounded_rectangle((448,520,576,583),5,ink,outline,5)
+    face=mat('Face','ffffff',.33,.12,image('Visor',col),emboss('VisorNormal',relief,3,.005))
+    nt=face.node_tree
+    bs=nt.nodes.get('Principled BSDF')
+    t=nt.nodes.new('ShaderNodeTexImage')
+    t.image=image('Optics',light)
+    nt.links.new(t.outputs['Color'],bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value=4.5
+    mat('Cobalt','113d9e',.27,.28)
+    mat('Socket','202436',.44,.42)
+    mat('Ceramic','f8f6ff',.31,.16,normal=emboss('Enamel',Image.new('L',(128,128)),0,.012))
     mat('Joint','4c628e',.32,.38)
-    # A stamped badge with a recessed perimeter, six fasteners and real logo.
-    logo = Image.open(Path(__file__).with_name('godot_mark.png')).convert('RGBA').getchannel('A')
-    logo.thumbnail((296,296))
-    col = Image.new('RGB',(512,512),'#25488d')
-    relief = Image.new('L',col.size,105)
-    for canvas,bump in [(col,False),(relief,True)]:
-        d=ImageDraw.Draw(canvas)
-        d.rounded_rectangle((7,7,505,505),60,fill=135 if bump else '#3259a5',outline=50 if bump else '#143b8b',width=6)
-        for x in (43,469):
-            for y in (50,256,462):
-                d.ellipse((x-10,y-10,x+10,y+10),fill=52 if bump else '#14234b')
-                d.ellipse((x-7,y-7,x+7,y+7),fill=210 if bump else '#ffc070')
-                d.line((x-4,y,x+4,y),fill=120 if bump else '#734933',width=2)
-        canvas.paste(215 if bump else '#ffffff',((512-logo.width)//2,(512-logo.height)//2),logo)
-    mat('Badge','ffffff',.29,.21,image('Works',col),emboss('WorksNormal',relief,5,.008))
+    logo=Image.open(Path(__file__).with_name('godot_mark.png')).convert('RGBA').getchannel('A')
+    paint=Image.new('RGB',(1024,1024),'#ff8504')
+    paint.paste('#fff9da',(421,764),logo.resize((182,116),Image.Resampling.LANCZOS))
+    mat('Bonnet','ffffff',.24,.25,image('Ion',paint),emboss('IonNormal',paint.convert('L'),1.8,.004))
+    for key,base,ink in [('Stamp','#464857','#adb1c4')]:
+        canvas=Image.new('RGB',(256,256),base)
+        mask=logo.resize((180,163),Image.Resampling.LANCZOS)
+        canvas.paste(ink,(38,47),mask)
+        mat(key,'ffffff',.29,.21,image(key,canvas),emboss(key+'Normal',canvas.convert('L'),2,.005))
 
 
 def active(o):
     bpy.ops.object.select_all(action='DESELECT')
-    bpy.context.view_layer.objects.active = o
+    bpy.context.view_layer.objects.active=o
     o.select_set(True)
 
 
 def sculpt(rig):
     livery()
-    # Fuse in bind pose so the wheel, seat and hands cannot be welded together.
     for part in list(rig.children):
-        if part.name.startswith(('Mascot','Crown')):
-            bpy.data.objects.remove(part,do_unlink=True)
-    pieces=list(rig.children)
-    active(pieces[0])
-    for part in pieces:
-        part.select_set(True)
-    bpy.ops.object.join()
-    pilot = bpy.context.object
-    pilot.name = 'Suit'
-    weights = []
-    kd = KDTree(len(pilot.data.vertices))
-    for v in pilot.data.vertices:
-        kd.insert(v.co, v.index)
-        weights.append([(pilot.vertex_groups[g.group].name,g.weight) for g in v.groups])
-    kd.balance()
-    pilot.data.remesh_voxel_size = .008
-    pilot.data.use_remesh_preserve_volume = True
-    bpy.ops.object.voxel_remesh()
-    for typ, params in [('SMOOTH',dict(factor=.77,iterations=5)),
-                        ('DECIMATE',dict(ratio=3900/len(pilot.data.loop_triangles) if pilot.data.loop_triangles else 1950/len(pilot.data.polygons)))]:
-        mod = pilot.modifiers.new(typ,typ)
-        for k,v in params.items(): setattr(mod,k,v)
-        bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    mesh = pilot.data
-    mesh.name = "Pilot shell"
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
-    assert all(v.is_manifold for v in bm.verts)
-    todo = set(bm.verts)
-    islands = []
-    while todo:
-        stack=[todo.pop()]
-        group=[]
-        while stack:
-            v=stack.pop()
-            group.append(v)
-            for e in v.link_edges:
-                w=e.other_vert(v)
-                if w in todo:
-                    todo.remove(w)
-                    stack.append(w)
-        islands.append(group)
-    print('Closed components',list(map(len,islands)),flush=True)
-    islands.sort(key=len,reverse=True)
-    assert len(islands)==1 or len(islands[1])<120
-    for group in islands[1:]:
-        bmesh.ops.delete(bm,geom=group,context='VERTS')
-    print('Pilot volume',bm.calc_volume(),'triangles',len(bm.calc_loop_triangles()),flush=True)
-    bm.to_mesh(mesh)
-    bm.free()
-    pilot.vertex_groups.clear()
-    groups={b.name:pilot.vertex_groups.new(name=b.name) for b in rig.data.bones}
-    for v in mesh.vertices:
-        mix = {}
-        for _,i,dist in kd.find_n(v.co,6):
-            for name,w in weights[i]:
-                mix[name]=mix.get(name,0)+w/(dist+.005)**3
-        if v.co.z>1.085: mix={'Head':1}
-        links=sorted(mix.items(),key=lambda item:-item[1])[:4]
-        total=sum(w for _,w in links)
-        for name,w in links:
-            groups[name].add([v.index],w/total,'REPLACE')
-    mesh.materials.clear()
-    for key in ['Suit','Face','Cuff','Boot']: mesh.materials.append(materials[key])
-    while mesh.uv_layers: mesh.uv_layers.remove(mesh.uv_layers[0])
-    uv = mesh.uv_layers.new()
-    for f in mesh.polygons:
-        f.use_smooth=True
-        x,y,z=f.center
-        if z<.675 and abs(x)<.33:
-            f.material_index=3
-        elif .34<abs(x)<.62 and .58<z<.97:
-            f.material_index=2
-        else: f.material_index=0
-        for j in f.loop_indices:
-            x,y,z=mesh.vertices[mesh.loops[j].vertex_index].co
-            if f.material_index==2:
-                distance=.83*(.55-abs(x))+.55*(z-.718)
-                uv.data[j].uv=(.5+(distance-.094)*2.5,y*4)
-            else: uv.data[j].uv=(x*3+y*2,z*3-y*2)
-
-
-    # Use rigid weights for the mechanical shell and pivots.
+        bpy.data.objects.remove(part,do_unlink=True)
+    # Put the shoulder pivots at the outer edge of the chest.
+    active(rig)
+    bpy.ops.object.mode_set(mode='EDIT')
+    for s,suffix in [(1,'.L'),(-1,'.R')]:
+        bones=rig.data.edit_bones
+        shoulder=Vector((s*.275,0,1.033))
+        elbow=shoulder+Vector((s*.216,-.014,-.15))
+        wrist=elbow+Vector((s*.231,-.014,-.143))
+        shift=wrist-bones['Hand'+suffix].head
+        for bone in bones:
+            if bone.name.endswith(suffix) and bone.name.split('.')[0] in ('Hand','0','1','2','3','4'):
+                bone.translate(shift)
+        bones['Arm'+suffix].head=shoulder
+        bones['Arm'+suffix].tail=elbow
+        bones['Forearm'+suffix].head=elbow
+        bones['Forearm'+suffix].tail=wrist
+    bpy.ops.object.mode_set(mode='OBJECT')
     armor=Parts()
     bindings=[]
     def bind(name):
         bindings.extend([name]*(len(armor.verts)-len(bindings)))
-    # Closed, gently squared shell, flatter under the chin.
-    rings=[(1.115,.49),(1.124,.71),(1.15,.85),(1.196,.935),(1.27,.984),
-           (1.36,1),(1.51,1),(1.62,.977),(1.703,.93),(1.77,.84),
-           (1.824,.692),(1.859,.49),(1.876,.24)]
-    n=48
-    verts,faces=[],[]
-    def curve(x): return np.sign(x)*abs(x)**.76
-    for z,r in rings:
-        for i in range(n):
-            t=2*pi*i/n
-            verts.append((.462*r*curve(sin(t)),-.417*r*curve(cos(t)),z))
-        if len(verts)>n:
+
+    # Rounded helmet and separate lower bumper with a stepped upper edge.
+    def helmet(rings,lower=False):
+        vs,fs=[],[]
+        n=64
+        def curve(x): return np.sign(x)*abs(x)**.69
+        for z,r,lift in rings:
             for i in range(n):
-                a=len(verts)-2*n+i
-                b=a+1 if i<n-1 else a+1-n
-                faces.append((a,b,b+n,a+n))
-    faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
-    armor.add(verts,faces,'Face')
-    armor.uv.clear()
-    for face in faces:
-        front=sum(verts[i][1] for i in face)<0
-        for i in face:
-            x,y,z=verts[i]
-            armor.uv.append((.25+x*.5 if front else .75-x*.5,.5+z-1.49))
-    armor.panel((0,-.093,1.932),(.266,.298,.257),'Cobalt',.034,taper=-.08)
+                t=2*pi*i/n
+                x=.426*r*curve(sin(t))
+                y=-.373*r*curve(cos(t))
+                step=.089 if y<0 and .103<abs(x)<.293 else 0
+                vs.append((x,y,z-lift*step))
+            if len(vs)>n:
+                for i in range(n):
+                    a=len(vs)-2*n+i
+                    b=a+1 if i<n-1 else a+1-n
+                    fs.append((a,b,b+n,a+n))
+        fs.extend([tuple(reversed(range(n))),tuple(range(len(vs)-n,len(vs)))])
+        armor.add(vs,fs,'Ceramic' if lower else 'Face')
+        if not lower:
+            armor.uv.clear()
+            for face in fs:
+                front=sum(vs[i][1] for i in face)<0
+                for i in face:
+                    x,y,z=vs[i]
+                    armor.uv.append((.25+x*.5 if front else .75-x*.5,.5+z-1.511))
+    helmet([(1.22,.81,0),(1.25,.933,0),(1.31,.988,0),(1.43,1,0),
+            (1.65,.955,0),(1.742,.913,0),(1.79,.851,0),(1.818,.73,0),(1.832,.52,0)])
+    helmet([(1.184,.68,0),(1.196,.86,0),(1.232,.975,0),(1.284,1.016,0),
+            (1.392,1.047,1),(1.403,1.033,1),(1.405,.981,1),(1.39,.94,1)],True)
+    # Swept dorsal fin, with a second smaller runner behind it.
+    for offset,scale in [(0,1),(.12,.79)]:
+        armor.loft([(offset+y*scale,1.81+(z-1.81)*scale,w*scale,h*scale)
+                    for y,z,w,h in [(-.204,1.827,.092,.032),(-.157,1.867,.109,.074),
+                    (-.08,1.911,.111,.094),(.015,1.959,.109,.075),
+                    (.106,1.98,.094,.052),(.168,2.002,.078,.024)]],'Cobalt')
     for s in (-1,1):
-        armor.panel((s*.363,-.07,1.785),(.237,.267,.213),'Cobalt',.032,(0,s*.71,0))
-        armor.panel((s*.217,-.363,1.693),(.313,.142,.162),'Cobalt',.023,(.24,-s*.224,s*.31))
-        for x,r,w,m in [(.473,.133,.09,'Ceramic'),(.517,.104,.013,'Joint'),(.526,.099,.018,'Ceramic')]:
-            armor.barrel((s*x,0,1.382),(s,0,0),r,w,m,24)
+        armor.panel((s*.214,-.321,1.732),(.278,.127,.152),'Cobalt',.019,(.15,-s*.302,s*.32))
+        for x,r,w,m in [(.427,.081,.046,'Joint'),(.448,.074,.042,'Ceramic'),(.47,.055,.013,'Ceramic')]:
+            armor.barrel((s*x,.051,1.406),(s,0,0),r,w,m,16)
     bind('Head')
-    armor.barrel((0,0,1.066),(0,0,1),.177,.135,'Socket')
-    armor.panel((0,0,.842),(.584,.432,.411),'Ceramic',.087,taper=.13)
-    armor.barrel((0,0,.643),(0,0,1),.276,.082,'Socket')
+    armor.barrel((0,0,1.158),(0,0,1),.167,.126,'Socket',16)
+    armor.panel((0,0,.894),(.551,.452,.46),'Ceramic',.059,taper=.13)
+    armor.panel((0,-.226,.918),(.177,.037,.139),'Cobalt',.017)
+    armor.barrel((0,0,.648),(0,0,1),.183,.112,'Socket',16)
     bind('Spine')
     for s,suffix in [(1,'.L'),(-1,'.R')]:
-        axis=(s*.18,-.014,-.12)
-        armor.barrel((s*.27,-.006,.906),axis,.144,.186,'Joint',18)
-        armor.barrel((s*.32,-.01,.87),axis,.116,.048,'Socket',16)
-        bind('Arm'+suffix)
-        armor.turn((s*.449,-.021,.783),axis,[(-.112,.084),(-.088,.11),(.065,.106),
-            (.08,.096),(.08,.069),(-.112,.069)],'Ceramic',16)
-        armor.barrel((s*.521,-.026,.737),axis,.098,.014,'Joint',14)
-        bind('Forearm'+suffix)
-    shell=bpy.data.objects.new('Shell',bpy.data.meshes.new('Shell'))
+        for bone,r in [('Arm',.062),('Forearm',.076),('Thigh',.087),('Shin',.071)]:
+            link=rig.data.bones[bone+suffix]
+            a,b=link.head_local,link.tail_local
+            diff=b-a
+            armor.barrel((a+b)*.5,diff,r,diff.length,'Ceramic',14)
+            armor.ball(a,r*1.14,'Cobalt' if bone=='Forearm' else 'Joint')
+            bind(bone+suffix)
+        armor.panel((s*.18,-.086,.096),(.154,.262,.122),'Socket',.035)
+        bind('Foot'+suffix)
+        armor.panel((s*.78,-.033,.708),(.15,.169,.16),'Ceramic',.039,(0,s*.49,0))
+        for j in range(3):
+            armor.panel((s*.835,-.085+.052*j,.657),(.078,.05,.095),'Joint',.023,(0,s*.26,0))
+        armor.ball((s*.78,-.107,.679),.046,'Ceramic')
+        bind('Hand'+suffix)
+    shell=bpy.data.objects.new('Suit',bpy.data.meshes.new('Shell'))
     bpy.context.collection.objects.link(shell)
     armor.finish(shell)
-    for name in set(bindings):
+    for name in sorted(set(bindings)):
         shell.vertex_groups.new(name=name).add([i for i,b in enumerate(bindings) if b==name],1,'REPLACE')
-    shell.matrix_world=pilot.matrix_world
-    active(pilot)
-    shell.select_set(True)
-    bpy.ops.object.join()
-    print('Armored driver triangles',len(pilot.data.loop_triangles),flush=True)
+    shell.parent=rig
+    shell.modifiers.new('Pilot','ARMATURE').object=rig
+    print('Driver triangles',len(shell.data.loop_triangles),flush=True)
 
 
 class Parts:
@@ -314,18 +247,30 @@ class Parts:
     def barrel(self,c,axis,r,w,material,n=24):
         self.turn(c,axis,[(-w/2,r*.91),(-w*.39,r),(w*.39,r),(w/2,r*.91),(w/2,.001),(-w/2,.001)],material,n)
 
-    def arch(self,side,y,z,r,half,material):
+    def ball(self,center,r,material):
+        bm=bmesh.new()
+        bmesh.ops.create_uvsphere(bm,u_segments=12,v_segments=7,radius=r)
+        bm.verts.index_update()
+        self.add([v.co+Vector(center) for v in bm.verts],[tuple(v.index for v in f.verts) for f in bm.faces],material)
+        bm.free()
+
+    def loft(self,stations,material):
+        # Longitudinal stations give the fairings a changing crown and taper.
         vs,fs=[],[]
-        for j in range(21):
-            t=radians(-63+j*6.3)
-            for x,dr in [(-half,-.033),(-half,0),(-half+.026,.02),(half-.026,.02),(half,0),(half,-.033)]:
-                vs.append((side*((.60 if y>0 else .694)+x),y+(r+dr)*sin(t),z+(r+dr)*cos(t)))
-            if j:
-                for i in range(6):
-                    k=(i+1)%6
-                    fs.append((6*j+i,6*j+k,6*j+k-6,6*j+i-6))
-        fs.extend([tuple(range(6)),tuple(reversed(range(120,126)))])
-        self.add(vs,fs,material)
+        n=20
+        def curve(x): return np.sign(x)*abs(x)**.46
+        for y,z,w,h in stations:
+            for i in range(n):
+                t=2*pi*i/n
+                vs.append((w*curve(cos(t)),y,z+h*curve(sin(t))))
+            if len(vs)>n:
+                for i in range(n):
+                    a=len(vs)-2*n+i
+                    b=a+1 if i<n-1 else a+1-n
+                    fs.append((a,b,b+n,a+n))
+        fs.extend([tuple(reversed(range(n))),tuple(range(len(vs)-n,len(vs)))])
+        coords=[(.5+x/.68,1-(y-.413)/.75) for x,y,z in vs] if material=='Bonnet' else None
+        self.add(vs,fs,material,coords)
 
     def finish(self,obj):
         mesh=bpy.data.meshes.new(obj.name+' Works')
@@ -353,15 +298,10 @@ class Parts:
 
 
 def build_kart(kart,rim):
-    mat('Pearl','e2e8fa',.27,.41)
     mat('Alloy','919ab0',.32,.68)
-    mat('Ocean','294d99',.25,.25)
-    mat('Blue edge','43d9ff',.25,.3,glow=.55)
     mat('Axle','40485e',.31,.64)
     mat('Grille','101524',.59)
-    mat('Lamp','cbfaff',.18,glow=2.3)
     mat('Brake','fc2111',.22,glow=.45)
-    mat('Filament','ff2818',.18,glow=.85)
     mat('Leather','212637',.64)
     h=Image.new('L',(256,256),144)
     ink=ImageDraw.Draw(h)
@@ -370,72 +310,79 @@ def build_kart(kart,rim):
     mat('Rubber','252533',.68,normal=emboss('TreadNormal',h,1.35,.034))
     body=Parts()
     panel=body.panel
-    panel((0,0,.32),(1.04,1.96,.28),'Pearl',.12)
-    panel((0,0,.23),(1.15,1.98,.22),'Axle',.085)
-    panel((0,-.17,.405),(.76,.71,.17),'Leather',.078)
-    panel((0,-.463,.59),(.74,.189,.57),'Leather',.09,(.18,0,0),-.21)
-    # Swept front fairing with an inset shield, recessed intake and headlights.
-    panel((0,.731,.46),(.64,.53,.525),'Pearl',.14,(.76,0,0),-.23)
-    slope=.81
-    panel((0,.925,.582),(.666,.194,.59),'Pearl',.078,(slope,0,0),-.16)
-    panel((0,1.002,.664),(.522,.045,.455),'Badge',.023,(slope,0,0),-.14)
-    panel((0,1.013,.233),(1.04,.26,.23),'Axle',.075)
-    panel((0,1.137,.234),(.39,.055,.097),'Grille',.026,taper=-.16)
-
-    panel((0,1.074,.133),(.92,.206,.052),'Leather',.03)
-    # High-backed seat fairing and recessed transaxle.
-    panel((0,-.669,.69),(.703,.475,.744),'Cobalt',.117,taper=-.17)
-    panel((0,-.902,.863),(.551,.057,.37),'Badge',.028,(.06,0,pi),-.13)
-    panel((0,-.914,.352),(.723,.227,.303),'Axle',.07)
-    panel((0,-1.03,.236),(.284,.135,.211),'Leather',.039)
-    panel((0,-1.106,.236),(.195,.019,.132),'Grille',.008)
-    mat('Tangerine','ef7410',.3,.22)
-    mat('Apricot','ff9622',.27,.26)
+    mat('Tangerine','ff8504',.24,.25)
+    mat('Apricot','ffab24',.24,.36)
     mat('Heat shield','33374a',.4,.62)
+    mat('Strip','0084ff',.2,glow=3.7)
+    mat('Ice','6edfff',.17,glow=6)
+    mat('Core','ff6015',.19,glow=3)
+    panel((0,0,.231),(.927,1.95,.208),'Axle',.074)
+    panel((0,-.17,.363),(.672,.72,.23),'Leather',.075)
+    panel((0,-.416,.75),(.63,.207,.74),'Leather',.075,(.17,0,0),-.19)
+    # One continuous tapered bonnet and a shallow front wing.
+    body.loft([(.413,.683,.098,.061),(.466,.696,.118,.089),(.539,.676,.142,.118),
+               (.732,.543,.205,.135),(.962,.397,.264,.141),(1.116,.344,.281,.079),
+               (1.162,.343,.245,.031)],'Bonnet')
+    body.loft([(.775,.301,.324,.048),(.879,.322,.426,.089),
+               (1.047,.33,.525,.047),(1.139,.329,.491,.021)],'Tangerine')
+    panel((0,1.006,.232),(1.072,.314,.232),'Heat shield',.072,taper=-.048)
+    panel((0,1.162,.196),(.396,.022,.091),'Grille',.01,taper=-.17)
+    panel((0,1.053,.125),(.952,.228,.045),'Leather',.02)
+    # Seat back, wiring cover, light bar and illuminated rear grille.
+    panel((0,-.578,.781),(.544,.221,.653),'Socket',.102,taper=-.21)
+    panel((0,-.708,.861),(.274,.094,.291),'Axle',.044,(.095,0,pi))
+    panel((0,-.759,.861),(.153,.015,.152),'Stamp',.007,(.095,0,pi))
+    panel((0,-.839,.581),(.963,.194,.151),'Heat shield',.048)
+    panel((0,-.939,.579),(.51,.016,.045),'Grille',.007)
+    panel((0,-.911,.326),(.677,.244,.301),'Heat shield',.068)
+    for y,w,h,k in [(-1.033,.504,.233,'Grille'),(-1.052,.424,.172,'Strip'),
+                    (-1.064,.405,.153,'Socket'),(-1.078,.34,.106,'Grille')]:
+        panel((0,y,.307),(w,.03,h),k,.014)
+    for i in range(-4,5):
+        panel((i*.033,-1.096,.307),(.009,.009,.092),'Alloy',.004,(0,.36,0))
     for side in (-1,1):
-        # Paired swept exhausts. Each rolled lip surrounds a deep, stepped bore.
-        origin=Vector((side*.505,-.655,.934))
-        axis=Vector((side*.234,-.863,.51)).normalized()
-        panel((side*.442,-.496,.707),(.177,.214,.304),"Heat shield",.042,(.22,0,0))
-        body.barrel((side*.448,-.489,.791),(side,0,0),.083,.252,"Axle",20)
-        body.barrel((side*.575,-.489,.791),(side,0,0),.041,.014,"Alloy",16)
-        body.barrel(origin-axis*.132,axis,.111,.325,'Heat shield')
-        body.barrel(origin-axis*.224,axis,.084,.257,'Alloy')
-        body.turn(origin,axis,[(-.168,.116),(-.155,.146),(-.128,.175),
-            (.116,.18),(.119,.176),(.119,.146),(-.115,.133)],'Tangerine')
-        body.turn(origin,axis,[(.108,.17),(.112,.177),(.133,.177),(.138,.165),
-            (.138,.149),(.108,.149)],'Heat shield')
-        body.turn(origin,axis,[(.125,.164),(.128,.18),(.182,.18),(.201,.173),
-            (.211,.156),(.211,.133),(.199,.127),(.13,.129)],'Apricot')
-        body.turn(origin,axis,[(.025,.138),(.2,.138),(.208,.127),(.205,.11),
-            (.169,.107),(.163,.088),(.025,.088)],'Heat shield')
-        body.barrel(origin+axis*.06,axis,.113,.035,'Grille')
-        body.turn(origin,axis,[(.083,.095),(.12,.094),(.122,.084),(.082,.083)],'Alloy',24)
+        origin=Vector((side*.511,-.646,.917))
+        axis=Vector((side*.16,-.952,.35)).normalized()
+        panel((side*.388,-.471,.657),(.082,.124,.554),'Alloy',.034,(.464,0,0))
+        body.barrel((side*.42,-.526,.819),(side,0,0),.075,.22,'Axle',16)
+        body.turn(origin,axis,[(-.33,.038),(-.304,.054),(-.118,.102),(-.073,.107),
+            (-.08,.031),(-.326,.024)],'Alloy',24)
+        body.barrel(origin-axis*.333,axis,.026,.014,'Apricot',12)
+        body.barrel(origin-axis*.128,axis,.128,.108,'Socket',24)
+        body.turn(origin,axis,[(-.148,.125),(-.147,.142),(-.132,.155),(.128,.219),
+            (.162,.224),(.187,.212),(.19,.178),(.147,.164),(-.144,.103)],'Tangerine')
+        body.turn(origin,axis,[(.128,.221),(.136,.225),(.143,.222),(.141,.215),(.13,.21)],'Apricot')
+        body.turn(origin,axis,[(.095,.158),(.185,.174),(.216,.16),(.236,.137),
+            (.236,.122),(.214,.113),(.091,.11)],'Alloy')
+        body.turn(origin,axis,[(.024,.115),(.218,.119),(.225,.108),(.211,.092),(.025,.092)],'Grille')
+        body.barrel(origin+axis*.041,axis,.118,.022,'Grille')
         radial=Vector((0,0,1)).cross(axis).normalized()
         for i in range(8):
             a=i*pi/4
             normal=cos(a)*radial+sin(a)*axis.cross(radial)
-            body.barrel(origin-axis*.086+normal*.174,normal,.013,.012,'Apricot',8)
-        panel((side*.523,.01,.421),(.698,.285,.37),'Ocean',.063,(0,0,-side*pi/2),.16)
-        panel((side*.667,.01,.427),(.364,.025,.313),'Badge',.012,(0,0,-side*pi/2))
-        panel((side*.54,.008,.221),(.707,.326,.065),'Leather',.027,(0,0,-side*pi/2))
-        panel((side*.352,-.922,.422),(.135,.138,.212),'Heat shield',.042,(.3,0,0))
-        body.barrel((side*.413,-.804,.29),(1,0,0),.087,.367,'Grille',16)
-        panel((side*.509,.01,.593),(.759,.316,.044),'Pearl',.019,(0,0,-side*pi/2))
-        body.arch(side,-.674,.338,.392,.176,'Pearl')
-        panel((side*.401,1.112,.233),(.25,.125,.129),'Heat shield',.038,(0,-side*.09,0))
-        panel((side*.401,1.177,.233),(.177,.024,.062),'Lamp',.012,(0,-side*.09,0))
-        panel((side*.38,-.948,.572),(.296,.158,.197),'Heat shield',.048,(0,-side*.095,0))
-        panel((side*.38,-1.031,.572),(.232,.046,.128),'Brake',.021,(0,-side*.095,0))
-        panel((side*.38,-1.06,.572),(.17,.024,.069),'Filament',.011,(0,-side*.095,0))
+            body.barrel(origin+axis*.081+normal*.208,normal,.015,.015,'Apricot',10)
+        # Angled intake recessed into each orange sill.
+        for x,w,h,key in [(.458,.705,.263,'Tangerine'),(.571,.596,.184,'Alloy'),(.582,.54,.138,'Grille')]:
+            panel((side*x,0,.304),(w,.216 if key=='Tangerine' else .023,h),key,.04,(0,.108,-side*pi/2),.077)
+        for i in range(3):
+            panel((side*.597,-.199+i*.041,.326),(.012,.012,.105),'Axle',.005,(.32,0,0))
+        for y,z in [(.64,.305),(-.685,.371)]:
+            body.barrel((side*.428,y,z),(side,0,0),.055,.398,'Socket',16)
+            body.barrel((side*.417,y-.124,z+.034),(side,-.23,-.22),.023,.375,'Alloy',12)
+        for y,w,h,key in [(1.149,.252,.093,'Grille'),(1.165,.212,.064,'Strip'),(1.179,.174,.034,'Ice')]:
+            panel((side*.364,y,.249),(w,.025,h),key,.012,(0,-side*.098,0))
+        for y,w,h,key in [(-.939,.215,.1,'Brake'),(-.955,.151,.053,'Core')]:
+            panel((side*.352,y,.583),(w,.025,h),key,.012,(0,-side*.085,0))
+        for z in [.251,.363]:
+            body.barrel((side*.281,-1.035,z),(0,1,0),.016,.031,'Apricot',10)
     body.barrel((0,.43,.641),(0,-.34,.94),.055,.38,'Axle')
     for index in range(4):
         front=index<2
         side=1 if index%2 else -1
-        radius=.303 if front else .338
-        half=.162 if front else .193
+        radius=.317 if front else .371
+        half=.185 if front else .219
         tire=bpy.context.scene.objects.get('Tire'+str(index))
-        tire.location=(side*.694,.670 if front else -.674,radius)
+        tire.location=(side*.738,.668 if front else -.706,radius)
         wheel=Parts()
         axis=(side,0,0)
         profile=[(-half,.49),(-half,.81),(-half*.96,.91),(-half*.80,.986)]
@@ -443,7 +390,7 @@ def build_kart(kart,rim):
             profile.extend([(half*(t-.055),1),(half*(t-.025),.96),(half*(t+.025),.96),(half*(t+.055),1)])
         profile.extend([(half*.8,.986),(half*.96,.91),(half,.81),(half,.49)])
         wheel.turn((0,0,0),axis,[(x,r*radius) for x,r in profile],'Rubber',44)
-        for d,r,inner,material in [(1.025,.732,.566,'Pearl'),(1.038,.584,.547,'Alloy'),(.98,.55,.416,'Ocean'),(.82,.43,.09,'Axle')]:
+        for d,r,inner,material in [(1.025,.741,.654,'Axle'),(1.038,.668,.612,'Apricot'),(.997,.624,.413,'Alloy'),(.81,.43,.09,'Axle')]:
             wheel.turn((0,0,0),axis,[(half*.56,r*radius),(half*d-.009,r*radius),(half*d,(r-.02)*radius),(half*d,inner*radius),(half*.56,inner*radius)],material)
         wheel.barrel((side*half*.86,0,0),axis,radius*.225,half*.38,'Grille')
         wheel.barrel((side*half*1.07,0,0),axis,radius*.142,.021,'Alloy',16)
