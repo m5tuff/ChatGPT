@@ -330,6 +330,7 @@ func check_grass(track: Node3D):
 	var verge := shoulder.get_active_material(0) as ShaderMaterial
 	var lawn := median.get_active_material(0) as ShaderMaterial
 	assert(verge.shader == shader and lawn.shader == shader)
+	assert(verge.get_shader_parameter("strands") == preload("res://strand_bump.png"))
 	assert(verge.get_shader_parameter("shoulder") and not lawn.get_shader_parameter("shoulder"))
 	assert(lawn.get_shader_parameter("height_m") < verge.get_shader_parameter("height_m"))
 	var island := track.find_child("Sunberry",true,false) as MeshInstance3D
