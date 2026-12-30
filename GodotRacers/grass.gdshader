@@ -24,15 +24,15 @@ void fragment() {
     grass *= smoothstep(0.65,0.9,n.y) * (1.0-smoothstep(fade_end*0.48,fade_end,dist));
     // Smaller strands on mown lawns. Derivatives stay outside the grass mask
     // so hardware mip selection also works along the edges of a patch.
-    vec2 p = world.xz * (0.17 / height_m);
+    vec2 p = world.xz * (0.10 / height_m);
     vec2 dx = dFdx(p);
     vec2 dy = dFdy(p);
     if (grass > 0.002) {
         vec3 bump = textureGrad(strands, p, dx, dy).rgb;
         vec3 slope = vec3(bump.r-0.5, 0.0, bump.g-0.5);
         slope -= n * dot(n, slope);
-        NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX)*slope) * (0.84*grass));
-        base *= 1.0 - 0.15 * grass * (1.0-bump.b);
+        NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX)*slope) * (1.65*grass));
+        base *= 1.0 - 0.32 * grass * (1.0-bump.b);
     }
     ALBEDO = base;
     ROUGHNESS = roughness;
