@@ -178,6 +178,9 @@ func decorate(id:int) -> void:
     if id==1:
         dress_nina()
         return
+    if id==2:
+        dress_shared_desk()
+        return
     if id in QUIET:
         put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.004+jitter(.033),jitter(.22))
         return
@@ -412,3 +415,27 @@ func dress_nina():
     put("Puzzle",.614,.139,-.12,Z,0,1.22)
     put("PencilCup",.832,.132,.04)
     put("Journal",.803,.385,.026,Z,0,1.08)
+
+func dress_shared_desk():
+    # Keep the centre clear for a visitor, and the two screens powered down.
+    put("Books",-.867,-.134,.015,Z,0,1.12)
+    put("Coffee",-.675,-.009,.035,Z,0,1.08)
+    put("Journal",-.658,.282,-.045,Z,0,1.20)
+    put("Pen",-.644,.282,-.138,Z+.0305,0,1.23)
+    put("Sprout",.27,-.052,.05,Z,0,1.12)
+    put("Tray",.747,.265,0,Z,0,1.33)
+    for i in 8:
+        put("Memo0",.682,.265,0,Z+.0136+i*.0013,-PI/2,1.07)
+    for x in [.786,.832]:
+        put("Paperclip",x,.265,-.04,Z+.011,0,1.38)
+    var bounce:=OmniLight3D.new()
+    bounce.name="WindowBounce02"
+    bounce.position=frame*Vector3(.66,1.54,.33)
+    bounce.light_color=Color("ffc48a")
+    bounce.light_energy=1.48
+    bounce.omni_range=2.12
+    bounce.omni_attenuation=1.28
+    bounce.distance_fade_enabled=true
+    bounce.distance_fade_begin=5.
+    bounce.distance_fade_length=2.
+    add_child(bounce)
