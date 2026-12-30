@@ -176,6 +176,13 @@ func park_prizes() -> PackedVector3Array:
 	return PackedVector3Array([_park_point(1558,34),_park_point(1590,41)])
 
 func right_width(t:float) -> float:
+	# Continue onto the paved apron in front of the concessions, leaving
+	# the stalls and audience outside the course. Taper at both ends.
+	var i := fposmod(t,1.0)*sample_count
+	var apron := 3.0*smoothstep(1564,1568,i)*(1.0-smoothstep(1618,1622,i))
+	return quay_width(t)+apron
+
+func quay_width(t:float) -> float:
 	var i := fposmod(t,1.0)*sample_count
 	if i <= 1492 or i >= 1664: return half_width(t)
 	if i <= 1542: return 7.0+15.0*smoothstep(1492,1542,i)
@@ -205,12 +212,12 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 	if lateral < 0 or idx < 1382 or idx > 1665:
 		var limit := half_width(t)-radius
 		return point-right*(lateral-clampf(lateral,-limit,limit))
-	# Join the road boundary to the first outside post so a kart cannot
-	# slip behind the rail from the sandy shoulder at the fork.
+	# Join the road boundary to the outer deck edge so a kart cannot
+	# cut across the sandy shoulder at the fork.
 	if idx < 1391:
 		var outer := lerpf(7,17.1,(idx-1382)/9)-radius
 		if lateral > outer: return point-right*(lateral-outer)
-	# The bridge is open at each end. Prevent side entry across the rails.
+	# The mole is open at each end. Keep the kart within the painted edges.
 	var index := _deck_index(point)
 	if index >= 4:
 		var delta := (point-_bridge_sample(index)).slide(Vector3.UP)
@@ -223,7 +230,7 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 			return point
 		if distance < DECK_HALF+radius:
 			point += delta.normalized()*(DECK_HALF+radius-distance+0.01)
-	# Project onto the real sloping fence instead of snapping to a lateral
+	# Project onto the sloping course boundary instead of snapping to a lateral
 	# offset. Its long taper forces a glancing blow back along the exit.
 	if idx >= 1542 and lateral > right_width(t)-radius*5:
 		var best := INF

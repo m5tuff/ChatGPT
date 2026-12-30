@@ -11,8 +11,11 @@ void vertex() {
 
 void fragment() {
     vec3 surface = pow(texture(summits, UV).rgb, vec3(0.45)) * 1.32;
-    float haze = mix(0.59, 0.29, smoothstep(25.0, 164.0, altitude));
-    haze *= smoothstep(0.0, 460.0, length(VERTEX));
+    // Keep the nearest slopes distinct and fade successive mountain layers into the sky.
+    float distance_m = length(VERTEX);
+    float haze = mix(0.70, 0.45, smoothstep(25.0, 164.0, altitude));
+    haze *= smoothstep(0.0, 405.0, distance_m);
+    haze += 0.14 * smoothstep(350.0, 590.0, distance_m);
     vec3 air = vec3(0.44, 0.64, 0.93);
     if (OUTPUT_IS_SRGB) {
         air = vec3(0.69, 0.82, 0.98);

@@ -36,14 +36,21 @@ def handle(i,adj,sign):
 knots = np.vstack([handle(first,stops[1],-1),stops,handle(last,stops[-2],1)])
 P = np.vstack([P[:first],resample(knots,last-first+600),P[last:]])
 N = len(P)
+# Level the grid and align the approach with the finish arch. Blend at both ends.
+for i in range(-50,51):
+    t = np.clip((abs(i)-31)/19,0,1)
+    P[i,1:] = K[0,1:] + (P[i,1:]-K[0,1:])*t*t*(3-2*t)
 (OUT/'path.json').write_text(json.dumps(P.round(5).tolist()))
 print("Circuit length:",np.linalg.norm(np.roll(P,-1,0)-P,axis=1).sum())
 
 # Vary the width through open bends with gentle, tangent-continuous tapers.
 # Retain clearance for the gantry, Cedar Crossing, rock walls and city curbs.
-anchors = [(0,7),(28,7),(82,9.3),(118,8.2),(167,10),(205,8.6),
+# The grid spans the final 30 m and the stripe. Ease back to 14 m on both sides.
+grid_width = 7 * 1.2
+grid_start = N - int(np.ceil(30 / (np.linalg.norm(np.roll(P,-1,axis=0)-P,axis=1).sum()/N)))
+anchors = [(0,grid_width),(9,grid_width),(28,7),(82,9.3),(118,8.2),(167,10),(205,8.6),
            (258,10),(317,7),(323,7),(360,9.4),(401,7),(560,7),
-           (614,10),(668,7),(690,11),(925,11),(956,7),(N,7)]
+           (614,10),(668,7),(690,11),(925,11),(956,7),(N-50,7),(grid_start,grid_width),(N,grid_width)]
 widths = np.empty(N)
 for (i,a),(j,b) in zip(anchors, anchors[1:]):
     t = np.arange(j-i)/(j-i)
@@ -95,15 +102,6 @@ rgb = np.clip(noise[:,:,None]+[77,76,85],0,255).astype('uint8')
 normal = np.stack([np.roll(grain,1,i)-grain for i in (0,1)]+[grain*0+8],axis=2)
 normal = (127.5+127.5*normal/np.linalg.norm(normal,axis=2,keepdims=True)).astype('uint8')
 paint('Tarmac','ffffff',.87,Image.fromarray(rgb),Image.fromarray(normal))
-from banner_mark import stamp
-banner = Image.new("RGB",(1390,320),"#1045ca")
-draw = ImageDraw.Draw(banner)
-font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',94)
-for y,c in [(171,'#031d70'),(158,'#fffdf0')]:
-    draw.text((695,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
-assert font.getlength('GODOT KART GP') < 920
-for x in (123,1267):
-    stamp(banner,x,160,197)
 # Broken gravel edge fades into meadow beyond the asphalt.
 y,x=np.mgrid[:1024,:256]
 chip=rng.normal(0,1,x.shape)
@@ -117,7 +115,7 @@ grain=rng.normal(0,6,(256,256))+rng.normal(0,10,(256,1))+7*np.sin(y[:256]*.35+np
 paint('Cedar','ffffff',.78,Image.fromarray((grain[:,:,None]+[143,85,46]).clip(0,255).astype('uint8')))
 paint('Endgrain','b78756')
 paint('Bolt','475260',.32)
-paint('Title','ffffff',image=banner)
+
 for name,hexcode in dict(cream='fffdf1',red='f32248',ink='162645',blue='1045ca',
                          wall='627088',gold='ffaf05',verge='8db643',violet='8040cf',rail='8696ad',paving='bcb2ac',steel='bcd3ec').items():
     paint(name,hexcode)
@@ -167,7 +165,7 @@ def strip(mat,i,l,r,h=0,k=None):
 
 for i in range(N):
     strip('Tarmac',i,-7,7)
-    if i%10 in (4,5,6):
+    if i%10 in (4,5,6) and i < N-11:  # Keep the start brackets clear.
         if 698<=i<899:
             for d in (-5.5,5.5): strip('cream',i,d-.08,d+.08,.012)
         else:
@@ -202,6 +200,10 @@ for i in range(N):
             lane('paving' if city else 'verge',7.53,9.25,.105,0)
             lane('wall',9.25,10,0,-.8)
             lane('wall',10,10,-.8,-25)
+        if side == 1 and (i < 25 or i >= N-44):
+            # Flush timber promenade and bollards replace the seawall here.
+            lane('Cedar',7.54,10,.108,.108)
+            continue
         if city or i < 28 or i > N-28:
             lane(('violet' if city else 'red') if i%8<4 else 'cream',9,9,0,.86)
             lane('cream',9,9.44,.86,.86)
@@ -257,27 +259,12 @@ for pad in json.loads((OUT/'pads.json').read_text()):
                 b = at(i+1,lane,.064)
                 face('light' if j>0 else 'mint',[a,b,b+.8*F[i],a+.8*F[i]])
 
-for i in range(20):
+tiles = round(2*grid_width/.7)
+for i in range(tiles):
     for j in range(2):
-        box('cream' if (i+j)%2 else 'ink',np.array([.7*j,.02,170+.7*i-6.65]),F[0],.70,.022,.70)
-for side in [-1,1]:
-    p = at(0,8.35*side,0)
-    for mat,y,w,h,d in [('ink',3.7,1.4,7.4,1.1),('blue',1.45,1.8,2.9,1.45),
-                        ('gold',2.92,1.87,.21,1.58),('steel',6.62,1.68,1.12,1.34)]:
-        box(mat,p+up*y,F[0],w,h,d)
-    for y in [3.6,4.4,5.2]:
-        box('mint',p+up*y,F[0],1.46,.32,1.19)
-    for a in range(5):
-        for b in range(4):
-            box('ink' if (a+b)%2 else 'cream',at(0,side*(6.55+.58*b),6.36+a*.58),F[0],1.56,.58,.58)
-box('ink',at(0,0,7.5),F[0],1.45,3.35,18)
-box('gold',at(0,0,9.19),F[0],1.64,.18,18.33)
-box('mint',at(0,0,5.85),F[0],1.54,.12,18.33)
-face('Title',[at(0,r,h)-F[0]*.78 for r,h in [(-6.3,6.05),(6.3,6.05),(6.3,8.95),(-6.3,8.95)]])
-face('Title',[at(0,r,h)+F[0]*.78 for r,h in [(6.3,6.05),(-6.3,6.05),(-6.3,8.95),(6.3,8.95)]])
-for x in [-2,-1,0,1,2]:
-    box('ink',at(0,x,5.51),F[0],.8,.75,.9)
-    box('light',at(0,x,5.5)-F[0]*.42,F[0],.12,.44,.53)
+        box('cream' if (i+j)%2 else 'ink',np.array([.7*j,.02,170+.7*(i+.5)-grid_width]),F[0],.70,.022,.70)
+from sunberry import build
+build(face, box, paint, P[0], F[0], R[0])
 
 for mat,(vertices,faces,uv,_) in buffers.items():
     mesh = bpy.data.meshes.new(mat)

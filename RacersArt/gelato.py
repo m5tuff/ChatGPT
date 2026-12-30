@@ -8,7 +8,7 @@ def concessions():
             beam(paint,pt(x,y+h*radius,z),pt(x,y+k*radius,z),radius*r,radius*s,10)
 
     def stall(i,label,paint,accent):
-        frame(terrace(i,11),-R[i])
+        frame(terrace(i,6.4 if 1578<=i<=1594 else 11),-R[i]*.866025-F[i]*.5)
         # Enamel counters with a scoop display below a scalloped awning.
         box('slate',0,.08,0,6.45,.42,4.35)
         box(paint,0,.8,0,6.3,1.14,4.2)
@@ -31,6 +31,9 @@ def concessions():
             face(c,[pt(a,2.81,3.16),pt((a+b)*.5,2.59,3.16),pt(b,2.81,3.16)])
         box('cream',0,3.84,2.46,5.08,1.35,.27)
         panel(label,0,3.84,2.61,4.94,1.21)
+        for x in range(-4,5):
+            globe(.68*x,3.98,-1.2,.35,'lemon' if x%2 else 'cream')
+            globe(.66*x,2.4,-1.52,.27,paints[x%7])
         # Oversized signs distinguish the shops from a kart or from above.
         if label=='GELATO':
             beam('honey',pt(0,4,-.3),pt(0,6.05,-.3),.2,1.03,12)
@@ -51,12 +54,14 @@ def concessions():
             for x,c in [(.4,'lemon'),(1.25,'mint')]:
                 globe(x,4.89,-.3,.35,c)
 
-    for args in [(1570,'GELATO','rose','mint'),(1584,'SPLASH','mint','blue'),
-                 (1599,'GELATO','melon','lilac'),(1614,'ARCADE','plum','lemon')]:
+    for args in [(1569,'GELATO','rose','mint'),(1578,'ARCADE','blue','lemon'),
+                 (1586,'SPLASH','coral','blue'),(1594,'ARCADE','ocean','lemon'),
+                 (1601,'GELATO','melon','lilac'),(1608,'SPLASH','mint','blue'),
+                 (1615,'ARCADE','plum','lemon')]:
         stall(*args)
 
-    for i,c in [(1576,'lemon'),(1591,'coral'),(1606,'ocean'),(1617,'rose')]:
-        frame(terrace(i,4.8),-R[i])
+    for i,c in [(1573,'lemon'),(1605,'coral'),(1612,'ocean'),(1619,'rose')]:
+        frame(terrace(i,6.2),-R[i])
         box('white',0,.83,0,1.66,.14,1.35)
         beam('cedar',pt(0,-.17,0),pt(0,3.5,0),.09)
         for s in (-1,1):
@@ -69,8 +74,8 @@ def concessions():
             color=c if j%2 else 'white'
             face(color,[pt(0,3.51,0),q,p])
             face(color,[p,q,(p+q)*.5-up*.29])
-    for i in [1577,1591,1607]:
-        frame(terrace(i,12),-R[i])
+    for i in [1599,1612]:
+        frame(terrace(i,14),-R[i])
         box('cream',0,.35,0,2.22,1.08,3.61)
         for j in (-1,0,1):
             globe(0,1.13,j,1.04,'spring' if j else 'fern')

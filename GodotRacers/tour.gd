@@ -55,12 +55,12 @@ func shot(camera: Camera3D, track, ui):
 			focus = track.sample(790.0/track.sample_count)+Vector3.UP*8.0
 		3:
 			# Follow the racing line toward the grid with the wheel on the right.
-			eye = Vector3(-337,37,158).lerp(Vector3(-313,31,161),u)
-			focus = Vector3(-254,13,181)
+			eye = Vector3(-329,33,154).lerp(Vector3(-307,27,156),u)
+			focus = Vector3(-248,11,182)
 		_:
-			eye = Vector3(19,5,164).lerp(Vector3(11,2,168),u)
-			focus = Vector3(-2,3.8,170)
-	camera.fov = [49,52,53,48,48][index]
+			eye = Vector3(21,4.35,168.35).lerp(Vector3(11,2,169),u)
+			focus = Vector3(-2,2.77,171.42)
+	camera.fov = [49,52,53,48,45][index]
 	camera.position = eye
 	camera.look_at(focus)
 	ui.tour_title.text = "0%d   /   %s" % [index+1, TITLES[index]]

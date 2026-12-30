@@ -4,6 +4,10 @@ signal return_requested
 
 const Kart = preload("res://kart.gd")
 const Racer = preload("res://racer.gd")
+const GRID_SETBACK := 5.0
+const GRID_STEP := 2.2
+const GRID_SPACING := 3.08 # 80% of the previous 3.85 m spacing.
+var grid_lights: Array[MeshInstance3D] = []
 var racers: Array[Racer] = []
 var player: Racer
 const Rival = preload("res://rival.gd")
@@ -61,7 +65,6 @@ func _ready():
 	env.fog_enabled = true
 	env.fog_light_color = Color("b6d2fb")
 	env.fog_sun_scatter = 0.14
-	env.fog_density = 0.0021
 	env.fog_sky_affect = 0.12
 	var renderer := RenderingServer.get_current_rendering_method()
 	env.ssao_enabled = renderer in ["forward_plus","gl_compatibility"]
@@ -83,7 +86,7 @@ func _ready():
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.00055
 		env.volumetric_fog_length = 84.0
-		env.fog_density = 0.00155
+		env.fog_density = 0.00178
 	else:
 		# Compatibility processes lighting in a narrower range than Forward+.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -92,7 +95,7 @@ func _ready():
 		env.ambient_light_energy = 0.28
 		env.tonemap_exposure = 0.82
 		env.glow_intensity = 0.19
-		env.fog_density = 0.0015
+		env.fog_density = 0.00192
 	world.environment = env
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
@@ -154,12 +157,20 @@ func _ready():
 	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if mesh.name == "Tarmac":
+		if mesh.name in ["signal", "diode"]:
+			grid_lights.append(mesh)
+		elif mesh.name == "Grid bloom":
+			var halo := ShaderMaterial.new()
+			halo.shader = preload("res://road/grid_glow.gdshader")
+			mesh.material_override = halo
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name == "Tarmac":
 			mesh.material_override = asphalt
 		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
 			mesh.material_override = campus
-		elif mesh.name in ["Festival LEDs","Festival host","Promenade festival audience"]:
-			# Shared atlas supplies a little stage fill beneath the canopy, including on WebGL.
+		elif mesh.name in ["Midway arrows","Pier","Pier regatta","Midway crown","Gelato gardens","Midway booths","Sunset carousel","Pier roller coaster","Festival LEDs","Festival host","Promenade festival audience"]:
+			# Shared atlas supplies a little fill on the pier and beneath the canopy, including on WebGL.
 			var lit := mesh.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
 			lit.emission_enabled = true
 			lit.emission_texture = lit.albedo_texture
@@ -174,7 +185,7 @@ func _ready():
 			for surface in mesh.mesh.get_surface_count():
 				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
 					mesh.set_surface_override_material(surface,cliff)
-		elif mesh.name in ["Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
+		elif mesh.name in ["Midway lamps","Pier bulbs","Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
 			var lens := StandardMaterial3D.new()
 			lens.albedo_color = Color("ffac2d")
 			lens.emission_enabled = true
@@ -217,6 +228,7 @@ func _ready():
 		car.driver = i
 		add_child(car)
 		cars.append(car)
+	paint_grid()
 	add_child(cam)
 	add_child(note)
 	for hz in [1050, 1300]:
@@ -389,17 +401,49 @@ func menu():
 	ui.hud.hide()
 	return_requested.emit()
 
+func grid_slot(i: int) -> Vector2:
+	return Vector2(-GRID_SETBACK - i * GRID_STEP, (i - (cars.size() - 1) * 0.5) * GRID_SPACING)
+
+func paint_grid():
+	# One textured mesh for all four markings, including on WebGL.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in cars.size():
+		var slot := grid_slot(i)
+		var t: float = slot.x / track.length
+		var along := forward(t).normalized()
+		var right := along.cross(Vector3.UP)
+		var centre: Vector3 = track.sample(t) + right * slot.y + along * 2.16 + Vector3.UP * 0.014
+		for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			surface.set_uv(corner)
+			surface.set_normal(Vector3.UP)
+			surface.add_vertex(centre + right * (0.5 - corner.x) * 3.2 + along * (corner.y - 0.5) * 1.48)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_texture = preload("res://road/grid_marks.svg")
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.roughness = 0.9
+	var marks_mesh := MeshInstance3D.new()
+	marks_mesh.name = "Start brackets"
+	marks_mesh.mesh = surface.commit()
+	marks_mesh.material_override = paint
+	marks_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	track.add_child(marks_mesh)
+
 func start(is_trial:bool, touring := false):
 	score.reset()
+	for lamp in grid_lights: lamp.show()
 	trial = is_trial
 	state = "race"
 	elapsed = -3.0
 	marks.reset()
 	pilots = [Rival.new(),Rival.new(),Rival.new()]
 	racers.clear()
-	for i in 4:
+	for i in cars.size():
 		cars[i].reset_bonk()
-		racers.append(Racer.new(self,i,[0.0,-0.5,-4.5,-5.0][i],[0.0 if trial else -1.65,2.4,-3.0,0.1][i]))
+		var slot := Vector2.ZERO if trial and i == 0 else grid_slot(i)
+		racers.append(Racer.new(self, i, slot.x, slot.y))
 	player = racers[0]
 	items.reset(is_trial)
 	blackout.color.a = 0
@@ -478,6 +522,8 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	var before := elapsed
 	elapsed += dt
 	if absf(elapsed) < 0.00001: elapsed = 0.0
+	if before < 0 and elapsed >= 0:
+		for lamp in grid_lights: lamp.hide()
 	if not trial and elapsed >= 0:
 		var previous_yaw: float = items.yaw
 		items.control(dt,use_item,steer,float(gas)-float(brake))

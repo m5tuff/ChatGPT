@@ -29,11 +29,16 @@ func run():
 	assert(game.state == "menu")
 	assert(absf(game.track.length - 2016.0) < 1)
 	assert(game.track.pads.is_empty())
+	for meters in range(-34,35):
+		var grid_point: Vector3 = game.track.sample(meters / game.track.length)
+		assert(is_zero_approx(grid_point.y) and is_equal_approx(grid_point.z,170.0))
+	for meters in 31:
+		assert(is_equal_approx(game.track.half_width(-meters / game.track.length), 8.4))
 	assert(game.track.half_width(258.0/1800) == 10.0)
 	for i in range(1800):
 		var w: float = game.track.widths[i]
 		assert(w >= 7.0 and w <= 11.0 and absf(w-game.track.widths[i-1]) < 0.28)
-		if i >= 956 or (i >= 433 and i <= 515): assert(w == 7.0)
+		if (i >= 956 and i <= 1750) or (i >= 433 and i <= 515): assert(w == 7.0)
 	var gaps := 0
 	var was_open := false
 	for i in range(710,887):
@@ -57,12 +62,32 @@ func run():
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Garden gallery 745","Garden gallery 753","Garden gallery 773","Garden gallery 774","Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Garden gallery 745","Garden gallery 753","Garden gallery 773","Garden gallery 774","Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Pier regatta", "Midway crown", "Midway lamps", "Midway arrows", "Pier roller coaster", "Pier garlands", "Pier bulbs", "Pier boulevard", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
+	# The children's coaster belongs on the 18 m concession deck behind the shops.
+	var ride: MeshInstance3D = game.track.find_child("Pier roller coaster", true, false)
+	var ride_bounds := ride.global_transform * ride.get_aabb()
+	assert(ride_bounds.position.y >= 0 and ride_bounds.size.y < 10)
+	var seam := PackedVector3Array()
+	for i in range(1575,1600):
+		seam.append(game.track._park_point(i,game.track.quay_width(float(i)/game.track.sample_count)))
+	for vertex in ride.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var point: Vector3 = ride.global_transform * vertex
+		var distance := INF
+		var offset := 0.0
+		for i in range(seam.size()-1):
+			var along := seam[i+1]-seam[i]
+			var delta := point-Geometry3D.get_closest_point_to_segment(point,seam[i],seam[i+1])
+			if delta.length_squared() < distance:
+				distance = delta.length_squared()
+				offset = delta.dot(along.cross(Vector3.UP).normalized())
+		assert(offset > 7 and offset < 18)
 	var arcade = game.track.find_child("Avenue ENGINEERING 773", true, false)
 	assert(arcade.material_override is ShaderMaterial and arcade.material_override.shader == preload("res://campus.gdshader"))
 	var viaduct: AABB = game.track.find_child("Mill viaduct",true,false).get_aabb()
+	var high_pass: AABB = game.track.find_child("Pinecrest high pass",true,false).get_aabb()
+	assert(high_pass.end.z < viaduct.position.z and high_pass.end.y > viaduct.end.y)
 	var stream: AABB = game.track.find_child("Mill stream",true,false).get_aabb()
 	assert(viaduct.end.z < stream.position.z and viaduct.end.y > stream.end.y)
 	var drains: AABB = game.track.find_child("Mill storm drains",true,false).get_aabb()
@@ -108,6 +133,19 @@ func run():
 	var race_sun := Vector3(-33, 10, 0)
 	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	game.begin_tour(false)
+	assert(game.grid_lights.size() == 2)
+	for lamp in game.grid_lights: assert(lamp.visible)
+	var paint_vertices: PackedVector3Array = game.track.get_node("Start brackets").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert(paint_vertices.size() == 24)
+	var grid_gap: float = game.cars[0].position.distance_to(game.cars[1].position)
+	for slot in 4:
+		var racer = game.racers[slot]
+		var paint_center := (paint_vertices[slot*6] + paint_vertices[slot*6+2])*0.5
+		assert(paint_center.distance_to(racer.car.position + racer.heading*2.16) < 0.03)
+		assert(is_equal_approx(racer.progress_m, -5.0 - slot * 2.2))
+		assert(is_equal_approx(racer.lateral, (slot - 1.5) * 3.08))
+		if slot > 0:
+			assert(absf(game.cars[slot].position.distance_to(game.cars[slot-1].position) - grid_gap) < 0.04)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
 	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
 	for shot in 5:
@@ -129,6 +167,7 @@ func run():
 			if shot==3:
 				assert(game.ui.tour_title.text=="04   /   Sunset Pier")
 				assert(game.cam.is_position_in_frustum(Vector3(-262,18,198)))
+				assert(game.cam.is_position_in_frustum(ride_bounds.get_center()))
 				var view:Vector3 = -game.cam.global_basis.z
 				assert(view.dot(game.forward(1574.0/1800))>0.9)
 			game._process(game.tour.SECONDS/16)
@@ -166,6 +205,7 @@ func run():
 	for i in 3: game.pilots[i].press_at = [-1.6,-0.6,-2.3][i]
 	game.ui.sound = true
 	for frame in 180: game.step(1.0/60,0,frame>=84,false,false)
+	for lamp in game.grid_lights: assert(not lamp.visible)
 	assert(game.racers[1].boost == game.player.boost and game.player.boost > 0)
 	assert(game.racers[2].boost == 0 and game.racers[2].spin == 0)
 	assert(game.racers[3].spin > 0 and game.racers[3].boost == 0)
@@ -195,6 +235,7 @@ func run():
 		assert(absf(wrapf(dist - fraction * game.track.length, -game.track.length/2, game.track.length/2)) < 0.1)
 	assert(game.track.sample(0).distance_to(game.track.sample(1)) < 0.001)
 	game.start(true)
+	assert(game.player.progress_m == 0 and game.player.lateral == 0)
 	game.elapsed = 0
 	var initial:Vector3 = game.player.heading
 	for i in 120: game.step(1.0/60,0,true,false,false)
@@ -485,8 +526,12 @@ func check_items(game):
 	game.grid(dt,0)
 	assert(absf(game.cars[0].model.rotation.y)<0.01)
 	game.chase(1)
+	# Use the current camera transform for aiming without an intervening render tick.
+	game.cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for i in [1,2,3]:
 		game.cars[i].position = game.cars[0].position-game.player.heading*(i*16)
+		# Keep the other two targets off-axis to avoid a three-way tie at screen center.
+		if i != 1: game.cars[i].position += game.player.heading.cross(Vector3.UP)*4.0
 	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
 	for j in 100: kit.control(dt,true)
 	for i in [1,2,3]: game.cars[i].position += game.player.heading*100
@@ -545,7 +590,7 @@ func check_bay(game):
 		assert(road.constrain(pos,projected,0.85).distance_to(pos)<0.01)
 		assert(absf(road.surface_y(pos,projected)-pos.y)<0.03)
 		assert(not road.is_water(pos,projected))
-	# Both the lighthouse meadow and the concessions sit behind continuous barriers.
+	# Keep the lighthouse meadow outside the driving area.
 	for i in range(1382,1420):
 		var t: float = float(i)/road.sample_count
 		var inside: Vector3 = road._park_point(i,5.9)
@@ -568,6 +613,12 @@ func check_bay(game):
 		var t: float = float(i)/road.sample_count
 		var wall: Vector3 = road._park_point(i,road.right_width(t))
 		assert(wall.distance_to(road.constrain(wall,t,0.85))>0.75)
+	# The old rail line and the first metre of the shop apron are now open.
+	for i in range(1568,1619):
+		var t: float = float(i)/road.sample_count
+		var apron: Vector3 = road._park_point(i,road.quay_width(t)+1.0)
+		assert(road.constrain(apron,t,0.85).distance_to(apron)<0.01)
+		assert(not road.is_water(apron,t))
 	# Follow the open lane past the wheel, carousel and last booth.
 	for i in range(1564,1640):
 		var t: float = float(i)/road.sample_count

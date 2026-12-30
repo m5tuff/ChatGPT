@@ -1,7 +1,7 @@
 """Sunset Pier amphitheater, using the waterfront mesh batches and palette."""
 
 def festival():
-    # The existing continuous midway fence is the audience-side track boundary.
+    # Continue the concession deck around the audience and stage.
     # Loft the extension from its outside edge to a rounded timber landing.
     level = 1.06
     def deck(i,v):
@@ -14,9 +14,7 @@ def festival():
         return p
     def rail(a,b):
         seawall(a,b)
-        beam('ocean',a+.36*up,b+.36*up,.39,n=4)
-        beam('cream',a+up,b+up,.095)
-        beam('coral',a,a+1.12*up,.13)
+        park_rail(a,b)
     for i in range(1622,1664):
         for j in range(14):
             a,b=j/14,(j+1)/14
@@ -28,7 +26,7 @@ def festival():
     save('Festival pier')
 
     # Local +Z points from the stage through the crowd to the carousel axle.
-    origin=np.array([-159.,level,228.])
+    origin=np.array([-155.,level,220.])
     front=edge(1600,1,25,0)-origin
     front[1]=0
     front/=np.linalg.norm(front)
@@ -41,13 +39,13 @@ def festival():
     # Peaked canopy with striped fabric and a lit fascia.
     for j in range(-10,10):
         a,b=j*1.41,(j+1)*1.41
-        def ridge(x,z): return pt(x,15.9-abs(x)*.20,z)
+        def ridge(x,z): return pt(x,16.8-.018*x*x,z)
         z,w=-7,6.6
         cloth=[ridge(a,z),ridge(a,w),ridge(b,w),ridge(b,z)]
         face(['rose','coral','melon','lemon','white'][j%5],cloth)
         face('plum',[p-.14*up for p in cloth],True)
         face('ink',[ridge(a,w)-up*.8,ridge(b,w)-up*.8,ridge(b,w),ridge(a,w)])
-        box('cream',(a+b)/2,15.5-abs(a+b)*.1,6.7,.45,.28,.18)
+        box('cream',(a+b)/2,16.4-.0045*(a+b)**2,6.7,.45,.28,.18)
     for side in (-1,1):
         for z in [-5.7,5.25]:
             x=side*12.3

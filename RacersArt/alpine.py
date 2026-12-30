@@ -53,6 +53,13 @@ bearing=(x-98)/distance
 north=pass_weight(bearing-.09,.30)*np.clip((-z-275)/45,0,1)
 skyline=30.5+distance*(.36-.19*north)+noise(x,z,27)*12
 h-=np.maximum(h-skyline,0)*np.clip(north*8,0,1)
+# A second, more distant folded ridge rises behind the open saddle.
+# Keep the valley between summits low enough for the sunlit cloud bank.
+profile=np.interp(bearing,[-.17,-.09,-.044,.012,.042,.082,.135,.187,.245,.31],
+                  [.105,.206,.246,.21,.23,.197,.235,.259,.221,.1])
+summit=30.5+distance*profile-np.abs(z+527+21*np.sin(23*bearing))*.85
+summit+=noise(x,z,11)*5+noise(x,z,5)*2
+h=np.where((z<-370)&(abs(bearing-.07)<.245),np.maximum(h,summit),h)
 westward=pass_weight(z+199,190)*np.clip((-x-275)/95,0,1)
 h-=np.maximum(h,0)*(.72*westward)
 points=np.stack([x,h,z],axis=-1)
@@ -111,4 +118,52 @@ for n in range(10):
     mesh.uv_layers.new().data.foreach_set('uv',uv[faces].astype('f').ravel())
     mesh.materials.append(mat)
     bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
+# Conifers and two turbine silhouettes on the shoulder behind the aqueduct.
+# Plant at sampled terrain vertices so the feet follow the sculpted saddle.
+trees=np.random.default_rng(358)
+verts,faces,slots=[],[],[]
+def taper(base,tip,radius,end,paint,n=5):
+    axis=tip-base
+    axis/=np.linalg.norm(axis)
+    axis_x=np.cross(axis,[0.,0.,1.])
+    axis_x/=np.linalg.norm(axis_x)
+    axis_y=np.cross(axis,axis_x)
+    first=len(verts)
+    for center,size in [(base,radius),(tip,end)]:
+        for t in np.arange(n)*2*np.pi/n:
+            verts.append(center+size*(np.cos(t)*axis_x+np.sin(t)*axis_y))
+    for k in range(n):
+        a,b=first+k,first+(k+1)%n
+        faces.append((a,b,b+n,a+n))
+        slots.append(paint)
+
+up=np.array([0.,1.,0.])
+for i,j in np.argwhere((z<-318)&(z>-390)&(abs(bearing-.03)<.24)&(slope>.42)&(h>55)):
+    if trees.random()>.39: continue
+    base=points[i,j]-up*2
+    size=trees.uniform(4.5,9)
+    paint=trees.integers(0,3)
+    for rise,width in [(0,.203),(.32,.147)]:
+        taper(base+up*rise*size,base+up*size*(.72+rise),width*size,.04,paint)
+for b,phase in [(.008,.44),(.104,1.81)]:
+    patch=(abs(bearing-b)<.006)&(z<-360)&(z>-395)
+    base=points.reshape(-1,3)[np.argmax(np.where(patch,(h-30)/distance,-1))]
+    hub=base+up*14
+    taper(base-up*3,hub,.78,.38,3,8)
+    taper(hub,hub+up*1.1,1.15,.85,3,8)
+    for t in phase+np.arange(3)*2*np.pi/3:
+        ray=np.array([np.cos(t),np.sin(t),0.])
+        start=hub+np.array([0.,.55,1.3])
+        taper(start,start+ray*7.5,.62,.12,3)
+        taper(start+ray*7.5,start+ray*8.6,.15,.06,4)
+mesh=bpy.data.meshes.new('Pinecrest high pass')
+mesh.from_pydata((np.array(verts)[:,[0,2,1]]*[1,-1,1]).tolist(),[],faces)
+for name,tint in [('Spruce blue',(.026,.11,.142)),('Pine shade',(.03,.105,.094)),
+                  ('Larch',(.125,.235,.085)),('Porcelain',(.95,.97,1)),('Signal',(.87,.094,.035))]:
+    material=bpy.data.materials.new(name)
+    material.diffuse_color=(*tint,1)
+    material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=material.diffuse_color
+    mesh.materials.append(material)
+mesh.polygons.foreach_set('material_index',np.array(slots,dtype='i'))
+bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
 bpy.ops.export_scene.gltf(filepath=str(out/'alpine.glb'),export_format='GLB',export_yup=True)

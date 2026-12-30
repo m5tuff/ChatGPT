@@ -118,9 +118,10 @@ for j in range(5):
     for x in (777,1017): draw.ellipse((x-2,y+18,x+2,y+22),'#724746')
     for k in range(3):
         draw.line((800+j*11, y+7+k*11, 1000-j*9, y+9+k*11),'#d68c5c',2)
-regions['PIER']=(771,906,250,56)
-draw.rectangle((768,889,1023,984),'#c83355')
-draw.text((897,934),'SUNSET PIER',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',31),fill='#fff5c3',anchor='mm')
+from banner_mark import stamp
+regions['mark']=(785,895,84,84)
+draw.rectangle((768,889,1023,984),'#163ba4')
+stamp(sheet,827,937,68)
 # Narrow strip of mottled rock and turf below the pier sign.
 flecks=random.Random(714)
 for j,(name,rgb) in enumerate([('basalt',(87,93,115)),('shale',(133,133,145)),('granite',(185,175,161)),
@@ -242,9 +243,13 @@ def hotel(name,w,floors,style):
     if name=='AZUR':
         for k in range(7):
             box('sky',w*(k-3)*.16,h*.5+2.7,.35,.19,h-5,.74)
-        for k in range(3):
-            box('blue' if k%2 else 'sky',0,h+1+k*1.9,-d*.5,w*(.88-k*.21),1.95,d-k*3)
-        beam('white',pt(0,h+5,-6),pt(0,h+11,-6),.2,.06)
+        if 1520<=i<=1660:
+            hotel_garden(w,h)
+            azur_suites(w,h)
+        else:
+            for k in range(3):
+                box('blue' if k%2 else 'sky',0,h+1+k*1.9,-d*.5,w*(.88-k*.21),1.95,d-k*3)
+            beam('white',pt(0,h+5,-6),pt(0,h+11,-6),.2,.06)
     elif name=='PALMS' or not boutique:
         for f in range(floors):
             box('white',0,5.5+3.45*f,.46,w+.1,.33,1.41)
@@ -256,6 +261,7 @@ def hotel(name,w,floors,style):
             box('wood' if style%2 else 'white',w*(k-2)*.225,h*.5+2.7,.29,.33,h-5,.7)
         box(color,0,h+.41,-d*.5,w*.93,.37,d-.5)
     box('white',0,h,-d/2,w+.42,.45,d+.6)
+    if 1520<=i<=1660 and not tower: garden(0,h+.24,-.6,w-.5,1.5)
     if tower:
         box(color,0,h-1.3,1.21,sign_width+.4,2.2,.46)
         panel(name,0,h-1.3,1.46,sign_width,1.93)
@@ -332,7 +338,7 @@ def yacht(i,d):
     box(a,1,14.55,0,2,.8,.12)
 def pier(i):
     # A cantilevered boardwalk and a sixteen-car observation wheel.
-    frame(P[i]+R[i]*38, F[i]*-.8-R[i]*.6)
+    frame(P[i]+R[i]*38, -F[i]*.965926-R[i]*.258819)
     # Circular wheel island, shared footprint with track.gd.
     beam('ocean',pt(0,-1,0),pt(0,.82,0),12,n=32)
     beam('white',pt(0,.82,0),pt(0,1.02,0),12,n=32)
@@ -352,23 +358,34 @@ def pier(i):
         for j in range(33):
             a=j*tau/32
             curr=pt(14*cos(a),18+14*sin(a),s)
-            if prev is not None: beam('white',prev,curr,.29,n=5)
+            if prev is not None: beam('honey',prev,curr,.33,n=7)
             if j%2==1:
-                beam('cream',center,curr,.12,n=4)
+                beam('honey',center+Z*s,curr,.21,n=5)
                 if s==1:
                     x=14*cos(a)
                     y=18+14*sin(a)
-                    c=paints[(j//2)%7]
-                    box(c,x,y-1.42,0,2.39,1.26,2.81)
-                    box('sky',x,y-.45,0,2.28,.97,2.56)
-                    box(c,x,y+.09,0,2.61,.3,2.84)
+                    c=['coral','blue','mint','plum','coral','ocean','lemon','blue'][j//2%8]
+                    box(c,x,y-1.42,0,2.96,1.48,2.95)
+                    box('slate',x,y-.45,0,2.21,.97,2.48)
+                    box('cream',x,y-.8,0,3.06,.13,3.03)
+                    for dx in [-1,1]: box(c,x+dx*1.25,y-.42,1.29,.15,.98,.14)
+                    box(c,x,y+.09,0,3.14,.36,3.05)
+                    box('white',x,y+.27,0,2.83,.08,2.84)
+                    box('lemon',x,y-2.15,0,2.74,.11,2.73)
+                    box('cream',x,y-.45,1.28,.085,.72,.08)
             prev=curr
         box('lemon',0,18,s*1.35,3.6,3.6,1.1)
-        box('coral',0,18,s*1.94,1.9,1.9,.14)
+        box('blue',0,18,s*1.94,3.18,3.18,.15)
+        if s==1: panel('mark',0,18,2.03,3.16,3.16)
+    for j in range(16):
+        a,b=j*tau/16,(j+1)*tau/16
+        beam('lemon',pt(2.07*cos(a),18+2.07*sin(a),1.83),
+             pt(2.07*cos(b),18+2.07*sin(b),1.83),.2)
     save('Pier')
+    wheel_garden()
 
 def midway():
-    # Keep the optional midway fence and islands aligned with track.gd.
+    # Leave the bridge mouth and the shopfront promenade open.
     width=quay_width
     def mark(i,d,y=0):
         return P[i]+R[i]*d+up*y
@@ -383,13 +400,10 @@ def midway():
         # No fence between the sand and the timber approach.
         if i<1542: continue
         a,b=rim(i),rim(i+1)
-        face('cedar',[a,b,b-6*up,a-6*up])
+        if i<1556:
+            seawall(a,b)
+            park_rail(a,b,i%2==0)
         if 1556<=i<1564: continue
-        beam('ocean',a+.31*up,b+.31*up,.32,n=4)
-        beam('cream',a+up,b+up,.12,n=5)
-        if i%2==0:
-            beam('coral',a-up,a+1.15*up,.21)
-            beam('cream',a+1.12*up,a+1.26*up,.23,.09)
         if width(i)>8.5 and width(i+1)>8.5:
             for d,c,w in [(7,'ocean',.46),(7.46,'lemon',.13)]:
                 face(c,[mark(k,s,.012) for k,s in [(i,d),(i,d+w),(i+1,d+w),(i+1,d)]])
@@ -421,16 +435,6 @@ def midway():
         drum(0,.42,0,1.50,.22,'fern',12)
         if i<1626:
             pennants(pt(0,5,0),mark(i+14,12.3,5))
-    # Broad arched marquee. Both spans rest on palm planters, leaving
-    # multiple clear openings along the entire road.
-    for i in [1563,1605]:
-        frame(mark(i,12.3),-R[i])
-        box('blue',0,5.55,0,11.4,2.38,.42)
-        box('lemon',0,5.55,.24,11.16,2.15,.1)
-        panel('PIER',0,5.55,.30,10.72,1.92)
-        for end in [-1,1]:
-            for j in range(13):
-                drum(j*.87-5.22,5.5+end*1.14,.28,.086,.18,'cream',6)
     save('Midway arrivals')
     # Candy-striped kiosks and bunches of helium balloons.
     for i,d,r,label,paint in [(1563,21,2.4,'GELATO','coral'),(1618,27,3.2,'SPLASH','mint')]:
@@ -445,8 +449,8 @@ def midway():
                 box('cream',r*.62*x,2.17,r*.62*side,.14,2.16,.14)
         roof(3.64,r,paint)
         panel(label,0,3.18,r+.01,r*1.4,r*.34)
-        for j in range(5):
-            p=pt(cos(j*1.24)*1.24,5.32+r+sin(j*3.1)*.86,sin(j*1.24)*1.24)
+        for j in range(7):
+            p=pt(cos(j*1.8)*1.43,5.32+r+sin(j*2.7)*.99,sin(j*1.8)*1.32)
             beam('white',pt(0,3.8,0),p,.015,n=3)
             for h,k,a,b in [(-.93,-.33,.06,.64),(-.33,.27,.64,.71),(.27,.71,.71,.48),(.71,.89,.48,.06)]:
                 beam(paints[j],p+h*up,p+k*up,a,b,8)
@@ -493,6 +497,27 @@ def seawall(a,b):
     for h,k,c in [(0,-.48,'cream'),(-.48,-2.5,'slate'),(-2.5,-5,'ink')]:
         face(c,[a+h*up,b+h*up,b+k*up,a+k*up])
 
+def park_rail(a,b,post=True):
+    # Twin rails only along the exposed waterfront, including the stage deck.
+    beam('ocean',a+.36*up,b+.36*up,.19,n=5)
+    beam('cream',a+1.08*up,b+1.08*up,.115,n=6)
+    if post:
+        beam('coral',a-.16*up,a+1.18*up,.19,n=6)
+        beam('cream',a+1.16*up,a+1.27*up,.21,.16)
+
+def turn_boards():
+    # Face arriving karts and point inland around the wheel toward the exit.
+    for i,d in [(1568,4.7),(1582,4.7),(1598,4.7),(1615,4.7),(1633,2.1)]:
+        frame(terrace(i,d),-F[i]*.8-R[i]*.6)
+        for s in [-1,1]:
+            box('slate',s*1.35,.8,0,.18,1.7,.2)
+        box('honey',0,2.1,0,4.36,2.12,.32)
+        box('ink',0,2.1,.17,4.14,1.93,.11)
+        for x in [-1.25,0,1.25]:
+            for s in [-1,1]:
+                beam('lemon',pt(x-.36,2.1,.25),pt(x+.29,2.1+s*.71,.25),.20,n=6)
+    save('Midway arrows')
+
 def promenade():
     for i in range(1564,1622):
         for d in range(0,18,3):
@@ -500,11 +525,14 @@ def promenade():
                  [terrace(i,d),terrace(i,d+3),terrace(i+1,d+3),terrace(i+1,d)])
         a,b=terrace(i,18),terrace(i+1,18)
         seawall(a,b)
-        beam('ocean',a+.55*up,b+.55*up,.47,n=4)
-        beam('white',a+up,b+up,.12)
-    seawall(terrace(1564,0),terrace(1564,18))
-    seawall(terrace(1622,18),terrace(1622,0))
+        park_rail(a,b,i%2==0)
+    # End the return at the outside corner of the unrailed mole.
+    for d in range(18,0,-2):
+        a,b=terrace(1564,d),terrace(1564,d-2)
+        seawall(b,a)
+        park_rail(a,b)
     save('Gelato walk')
+    turn_boards()
     concessions()
 
 def harbor():
@@ -539,10 +567,7 @@ def harbor():
                 if s>0 or i>=14: strip(i,*sorted((s*l,s*r)),.015,c)
             a,b=mark(i,s*8),mark(i+1,s*8)
             seawall(a,b) if s>0 else seawall(b,a)
-            if i>=(4 if s>0 else 14):
-                beam('slate',a+.36*up,b+.36*up,.48,n=4)
-                beam('lemon' if i%2 else 'ink',a+.72*up,b+.72*up,.19,n=4)
-                if i%4==0: beam('cream',a,a+1.05*up,.19,n=6)
+    # Flush painted edges mark the kart limits. Raised rails resume on the midway.
     save('Marina causeway')
 
     # Cross sections from the first promontory out to the beacon plateau.
@@ -614,6 +639,8 @@ def harbor():
         return np.array([x,*[np.interp(x,rail[36:,0],rail[36:,k]) for k in (1,2)]])
     fleet()
 
+source=Path(__file__).with_name('sunset.py')
+exec(compile(source.read_text(),str(source),'exec'))
 assert len(P)==1800
 for start in range(960,1750,60):
     end=min(start+60,1750)
@@ -671,10 +698,16 @@ for start in range(960,1750,60):
             elif i%43 not in range(4,15) and i%7==1:
                 parasol(i,rng.uniform(18,23))
     save('Promenade '+str(start))
-for i in [1391,1430,1490,1525,1603,1643,1699]: yacht(i,rng.uniform(112,155))
+for i in [1391,1430,1490,1525,1603,1643,1699]:
+    distance=rng.uniform(112,155)
+    yacht(i,180 if i==1603 else distance)
 save('Regatta Sunset')
 pier(1574)
+seafront()
+coaster()
 midway()
+midway_trim()
+pier_regatta()
 for module in ['gelato','marina','bandstand','port','highrise','industrial','median']:
     source=Path(__file__).with_name(module+'.py')
     exec(compile(source.read_text(),str(source),'exec'))

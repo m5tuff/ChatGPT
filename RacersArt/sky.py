@@ -1,40 +1,109 @@
-"""Equirectangular cloud banks and layered islands. Azimuth zero faces +X."""
+"""Upper hemisphere panorama plus a small skirt below the ocean horizon."""
 from pathlib import Path
 import numpy as np
 from PIL import Image
-rng=np.random.default_rng(413)
-w,h=4096,1024
-# Extend distant terrain below zero elevation to meet the finite water plane.
+
+root=Path(__file__).resolve().parents[1]/'GodotRacers'
+w,h=8192,2048
 angle=np.arange(w)*2*np.pi/w
-alt=(.5-np.arange(h)[:,None]/h)*np.pi
+alt=np.linspace(np.pi/2,-.08,h)[:,None]
+
+def sat(x):return np.clip(x,0,1)
+def mix(a,b,t):return np.array(a)+(np.array(b)-a)*t[:,:,None]
+
+# Only synthesise billows and coastlines in the visible lower sky.
+rgb=np.broadcast_to(mix([188,230,255],[17,93,207],sat(alt*1.65)**.48),(h,w,3)).copy()
+sky=rgb[-850:]
+y=alt[-850:]
+clouds=np.random.default_rng(42)
+def texture(n):
+    field=clouds.normal(size=(n//8,n)).astype('f')
+    padded=np.pad(field,((0,0),(2,2)),mode='wrap')
+    pad=2*w//n
+    return np.asarray(Image.fromarray(padded).resize((w+2*pad,len(y)),Image.Resampling.BICUBIC))[:,pad:-pad]
+noise=sum(texture(128<<i)*.59**i for i in range(6))
+# Layer warm scalloped tops over cool, flatter rain shadows.
+banks=[(4.641,.192,.119),(4.795,.183,.048),(4.971,.202,.11)]
+# Sunberry faces west. Add the high clouds here without reseeding other horizons.
+banks.extend([(2.593,.177,.125),(2.77,.16,.086),(2.99,.224,.098),(3.25,.182,.128)])
+west=sat((.87-abs(angle-2.88))*5)[None,:]*sat(y*5)
+sky[:]=mix(sky,sky*[.44,.78,1.14],west)
+for count,base,size,local in [(42,.028,.058,False),(19,.071,.105,False),
+                             (10,.144,.158,False),(len(banks),.19,.107,True)]:
+    distance=np.full(noise.shape,-1.,dtype='f')
+    shade=np.zeros_like(distance)
+    # Local high cumulus over the north pass. Keep the coastal sky seed intact.
+    for j in range(count):
+        if local and j==3:
+            ridge_state=clouds.bit_generator.state
+        center=(j+.37)*2*np.pi/count
+        scale=clouds.uniform(.52,1.3)*size
+        floor=base*clouds.uniform(.42,1.12)
+        if local:
+            center,floor,scale=banks[j]
+        for k in range(19):
+            u=clouds.uniform(-1.35,1.35)
+            x=center+scale*u
+            radius=scale*clouds.uniform(.15,.55)*(1-.29*abs(u))
+            z=floor+scale*clouds.uniform(.06,.68)*max(.12,1-abs(u))
+            cols=np.arange(int((x-radius*1.8)*w/(2*np.pi)),int((x+radius*1.8)*w/(2*np.pi)))
+            rows=slice(np.searchsorted(-y[:,0],-z-radius*1.3),np.searchsorted(-y[:,0],-z+radius*1.3))
+            dx=(cols*2*np.pi/w-x)/(radius*1.34)
+            dy=(y[rows]-z)/radius
+            idx=(rows,cols%w)
+            d=(1-np.sqrt(dx*dx+dy*dy))*radius
+            if not local or j < 3:
+                d=np.minimum(d,(y[rows]-floor)*1.5+.08*d)
+            tone=.34+.59*dy-.28*dx+.22*sat((y[rows]-floor)/scale)
+            blend=sat(.5+(d-distance[idx])/(size*.11))
+            shade[idx]+=blend*(tone-shade[idx])
+            distance[idx]=np.maximum(distance[idx],d)
+    d=distance+noise*size*.033
+    rim=sat(1-d/.006)*sat(shade*2)
+    color=mix([145,182,237],[255,253,248],sat(shade+.09+rim*.45+noise*.073))
+    sky[:]=mix(sky,color,sat(d*490+.5)*sat((y-.002)*52))
+
+clouds.bit_generator.state=ridge_state
+# Asymmetric ridges with overlapping flanks and broken sunlit rock strata.
+for center,span,height,base in [
+    (1.026,.146,.057,[94,158,209]),(.948,.142,.025,[55,122,158]),
+    (.119,.21,.061,[100,166,218]),(-.008,.284,.112,[67,132,174]),
+    (.088,.228,.029,[53,119,150]),
+    (2.12,.24,.086,[111,167,210])]:
+    u=((angle-center+np.pi)%(2*np.pi)-np.pi)/span
+    crest=np.interp(u,[-1,-.82,-.49,-.37,-.16,.09,.19,.5,.69,.83,1],
+                    [-.2,.09,.34,.58,.49,1,.91,.35,.45,.12,-.2])
+    for freq in [22,49,93,187,361]:
+        crest+=np.sin(u*freq+clouds.uniform(0,6))*1.62/freq
+    profile=height*crest-.064*sat((abs(u)-.69)/.36)**2
+    columns=np.flatnonzero((profile>-.06)&(abs(u)<1))
+    depth=profile[columns]-y
+    rock=noise[:,columns]
+    # Folded spurs below each summit break up the vertical rock faces.
+    along=u[columns]
+    folds=along+depth*(.83+np.sin(16*along)*.72)+rock*.004
+    facets=np.sin(26*folds+y*95+rock*.56)+np.sin(95*folds-y*124)
+    facets+=np.sin(178*u[columns]+y*240+rock*.31)
+    light=facets*4+rock*3+sat(1-depth*220)*10
+    shelf=depth-.012*np.sin(10*along)+.002*rock
+    grass=sat(np.sin(145*shelf)+.4+rock*.23)
+    sunward=sat(np.cos(22*folds)+.28)
+    light+=sunward*grass*20
+    land=np.array(base)+light[:,:,None]*[1.2,1,.55]
+    land+=grass[:,:,None]*[2,14,-7]
+    haze=.56*sat(1-y/.048)
+    sky[:,columns]=mix(sky[:,columns],mix(land,[152,203,240],haze),sat(depth*900))
+Image.fromarray(rgb.clip(0,255).astype('uint8')).save(root/'summer.jpg',quality=96)
+
+# Preserve the original water seed independently of the sky generator.
+rng=np.random.default_rng(413)
+for i in range(7):
+    rng.standard_normal((16<<i,32<<i))
+rng.uniform(0,6,25)
 def field(n):
     a=rng.standard_normal((n//2,n)).astype('f')
     a=np.pad(a,((0,0),(2,2)),mode='wrap')
     return np.asarray(Image.fromarray(a).resize((w+4*w//n,h),Image.Resampling.BICUBIC))[:,2*w//n:-2*w//n]
-def sat(x):return np.clip(x,0,1)
-def mix(a,b,t):return np.array(a)+(np.array(b)-a)*t[:,:,None]
-sky=mix([185,226,255],[26,107,208],sat(alt*1.6)**.56)
-noise=sum(field(32<<i)*.59**i for i in range(7))
-cloud=sat((noise-.49)*2.8)*sat((.85-alt)*5)*sat((alt+.01)*15)
-light=sat(.66+.26*(noise-np.roll(noise,-7,axis=0)))
-rgb=mix(sky,mix([143,183,224],[255,254,248],light),cloud)
-# Broken ridges, sunward facets and mist at the foot of the headlands.
-for a,r,height,base in [(.966,.126,.069,[118,173,216]),(.935,.086,.035,[87,145,194]),
-                         (.105,.255,.098,[109,166,210]),(.035,.271,.13,[79,144,191]),
-                         (2.12,.24,.086,[111,167,210])]:
-    x=(angle-a+np.pi)%(2*np.pi)-np.pi
-    ridge=np.maximum(0,1-abs(x/r))**.82
-    for scale in [24,57,128,280,610]:
-        ridge+=np.sin(scale*x+rng.uniform(0,6))*3.6/scale
-    shore=sat(1-abs(x/r))
-    profile=(height*ridge+.03)*sat(shore*2.7)**.8-.03
-    mask=(profile>alt)&(profile>-.03)&(abs(x)<r)
-    slope=np.gradient(profile)*90
-    color=np.array(base)+np.clip(slope[:,None]*11,-9,9)
-    haze=sat(1-(alt+.026)/.062)*.64
-    rgb=np.where(mask[:,:,None],mix(color,[183,223,246],haze),rgb)
-Image.fromarray(rgb.clip(0,255).astype('uint8')).save(Path(__file__).resolve().parents[1]/'GodotRacers'/'summer.jpg',quality=96)
-
 # Tileable water microstructure, shared across both scrolling wave layers.
 w,h=256,256
 waves=sum(field(16<<i)*.76**i for i in range(4))

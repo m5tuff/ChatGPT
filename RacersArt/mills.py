@@ -229,7 +229,7 @@ for i in range(-9,9):
             beam((i,h+d,z),(i+1,k+d,z),.23,'wood',.26)
 save('Mill footbridge')
 
-frame((96,61,-267),-.08)
+frame((96,57.5,-267),-.08)
 # Span the saddle with wider masonry arches and footings below the ridge.
 rot=rot @ np.diag([1.25,1,1])
 box(0,1,0,72,1.65,4.4,'slate')
