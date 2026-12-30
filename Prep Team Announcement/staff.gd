@@ -117,6 +117,24 @@ func setup_grid() -> void:
             if GRID[z][x]=="#":
                 nav.set_point_solid(ORIGIN+Vector2i(x,z))
 
+    # Narrow gaps beside chairs can form isolated islands. Snap pursuit
+    # targets to the connected aisle network used by the managers.
+    var queue:=[nearest_cell(Vector3(2.2,0,0))]
+    var connected:={queue[0]:true}
+    var index:=0
+    while index<queue.size():
+        var node:Vector2i=queue[index]
+        index+=1
+        for offset in [Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN,Vector2i.RIGHT]:
+            var candidate:Vector2i=node+offset
+            if connected.has(candidate) or not nav.region.has_point(candidate) or nav.is_point_solid(candidate):continue
+            connected[candidate]=true
+            queue.append(candidate)
+    for y in nav.region.size.y:
+        for x in nav.region.size.x:
+            var id:=ORIGIN+Vector2i(x,y)
+            if not connected.has(id):nav.set_point_solid(id)
+
 func cell(point:Vector3) -> Vector2i:
     return Vector2i((Vector2(point.x,point.z)*5.).round())
 
@@ -142,7 +160,11 @@ func route(worker,other) -> Array[Vector3]:
         return path
     return []
 
+func reserved_for_axel(worker) -> bool:
+    return worker.quest.started and (worker.quest.cleared<2 or worker.quest.opening.boss_due) and worker.lane==actors[28].lane
+
 func book(worker) -> bool:
+    if reserved_for_axel(worker):return false
     if worker.quest.started and worker.quest.opening.first and worker.lane==actors[34].lane: return false
     if not worker.mobile or occupied.has(worker.lane) or worker.guest:
         return false
@@ -155,6 +177,7 @@ func book(worker) -> bool:
     choices.shuffle()
     for id in choices:
         var other = actors[id]
+        if reserved_for_axel(other):continue
         if worker.quest.started and worker.quest.opening.first and other.lane==actors[34].lane: continue
         if worker.quest.opening.reserve(id) or (id==34 and worker.quest.warning_pending): continue
         if occupied.has(other.lane) or other.guest or other.state!=ACTOR.State.WORK: continue

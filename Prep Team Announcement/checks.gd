@@ -75,6 +75,10 @@ func run() -> void:
     if not check_captions(q):
         fail("Song captions")
         return
+    for npc in q.people:
+        if npc.talk_audio.max_distance!=1. or npc.talk_audio.playing:
+            fail("Ambient conversation range or opening chatter")
+            return
     if not check_visits(q):
         fail("Worker visit cycle")
         return
@@ -275,8 +279,8 @@ func run() -> void:
             if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible or hunt.thermal.visible!=q.owned[2]:
                 fail("Repeated location or radar visibility")
                 return
-            if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.35)>.005):
-                fail("First device not on tall table")
+            if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.8355)>.005):
+                fail("First device not on shelf 014")
                 return
             if wave<=4 and (obj.size_class=="small" or not obj.exposed):
                 fail("Small early device")
@@ -371,6 +375,10 @@ func run() -> void:
                 if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
                     fail("Wrong emitter removed")
                     return
+        if wave==2:
+            if not check_axel(q):
+                fail("Axel shop visit")
+                return
     if not q.finished or not q.result.begins_with("Silence achieved") or spent!=225 or q.points!=total*3-spent:
         fail("Silence route")
         return
@@ -412,6 +420,9 @@ func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
     var desks_node=q.get_node("../IndustrialCeiling/Workstations")
     if desks_node.candidates[44].size()<40:return false
+    if desks_node.candidates[-2].size()!=7:return false
+    for item in desks_node.candidates[-2]:
+        if absf(item.box.position.y-1.352)>.002:return false
     for key in ["Screenprojectdesk","Screenmailbox","OffScreenmailbox"]:
         var size:Vector3=desks_node.parts[key].get_aabb().size
         if absf(size.x/size.y-21./9.)>.001:return false
@@ -603,11 +614,32 @@ func check_stand(q) -> bool:
     q.opening.conversation(.5)
     if q.opening.voice.stream!=q.opening.JUNE:return false
     q.opening.conversation(4.)
+    if q.opening.phase!="choice":return false
+    q.pointer=q.excuse_rect(0).get_center()
+    q.opening.choose()
+    q.opening.conversation(11.)
+    june.advance(.04)
+    if q.opening.pointing<.95:return false
+    q.opening.conversation(3.)
     if q.dialogue or q.opening.first or q.warned or q.used_excuses.size():return false
     for i in 800:
         june.advance(.04)
         if june.state==june.State.WORK:break
-    print("Intro, Ravi, laptop hinge, first stand and Carina greeting checked")
+    if june.state!=june.State.WORK:return false
+    q.opening.invite(false)
+    for i in 800:
+        june.advance(.04)
+        if q.dialogue:break
+    q.opening.conversation(.5)
+    q.opening.conversation(4.)
+    q.pointer=q.excuse_rect(1).get_center()
+    q.opening.choose()
+    if q.dialogue or q.opening.greeting or q.opening.phase!="":return false
+    for i in 800:
+        june.advance(.04)
+        if june.state==june.State.WORK:break
+    if june.state!=june.State.WORK:return false
+    print("Intro, Ravi, laptop hinge, both Carina choices, pointing and return checked")
     q.player.position += Vector3.RIGHT * 3
     q.player.rotation.y += 1
     if not q.headset.global_transform.is_equal_approx(placed):
@@ -721,7 +753,7 @@ func check_chairs(scene)->bool:
 
 func check_dialogue(q) -> bool:
     var vo=preload("res://dialogue.gd")
-    var count:=0
+    var count:int=q.opening.clips.size()
     var pairs:=0
     var longest:=0.
     for design in vo.TAKES:
@@ -740,3 +772,25 @@ func check_dialogue(q) -> bool:
             pairs+=1
     print(count," voice clips, ",pairs," eligible pairings, longest visit dialogue ",longest," seconds")
     return count<=50 and pairs==540
+
+func check_axel(q)->bool:
+    if not q.opening.boss_due:return false
+    var boss=q.people[1]
+    q.player.position=q.HOME+Vector3(0,-.99,-.96)
+    q._process(.03)
+    for i in 1200:
+        boss.advance(.04)
+        if q.dialogue:break
+    if not q.dialogue or not q.opening.boss_visit:return false
+    q.opening.conversation(.5)
+    if q.opening.phase!="SHOP":return false
+    q.opening.conversation(5.5)
+    if not q.shopping or q.dialogue:return false
+    q.press_primary("close")
+    if q.opening.phase!="BYE" or not q.dialogue:return false
+    q.opening.conversation(4.5)
+    for i in 1200:
+        boss.advance(.04)
+        if boss.state==boss.State.WORK:break
+    print("Axel greeting, automatic shop, farewell and return checked")
+    return not q.opening.greeting and not q.shopping and not q.dialogue and boss.state==boss.State.WORK

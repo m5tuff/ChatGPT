@@ -89,23 +89,112 @@ func begin(action:String):
         q.hands[0].hide()
         tap(0.)
 
+const VISIT=preload("res://visit_audio.gd")
+var approach_time:=0.
+var boss_due:=false
+var boss_visit:=false
+var phase:=""
+var speaker:=0
+var pointing:=0.
+var clips:={}
+
+func host_id()->int:
+    return 28 if boss_visit else 34
+
 func stand():
     if not first:return
     first=false
+    invite(false)
+
+func invite(boss:bool):
+    boss_visit=boss
+    boss_due=false
     greeting=true
+    phase="arrival"
+    approach_time=0.
     q.warning_pending=true
-    q.people[0].dispatch()
-    q.note("Carina is coming over…")
+    q.left_down=false
+    q.held=0.
+    q.player.velocity=Vector3.ZERO
+    q.staff.actors[host_id()].dispatch()
+    q.note("Axel is coming over…" if boss else "Carina is coming over…")
+
+func finish_visit():
+    greeting=false
+    phase=""
+    q.dialogue=false
+    q.left_down=false
+    q.held=0.
+    pointing=0.
+    boss_visit=false
+
+func say(key:String):
+    if not clips.has(key):
+        var stream:=AudioStreamMP3.new()
+        stream.data=Marshalls.base64_to_raw({"SHOP":VISIT.SHOP,"ANSWER":VISIT.ANSWER,"BYE":VISIT.BYE}[key])
+        clips[key]=stream
+    speaker=host_id()
+    phase=key
+    q.warning_elapsed=0.
+    voice.stream=clips[key]
+    voice.play()
 
 func conversation(delta:float):
-    var prev:float=q.warning_elapsed
     q.turn_to_june(delta)
-    if prev<.42 and q.warning_elapsed>=.42:
-        voice.stream=JUNE
-        voice.play()
-    if q.warning_elapsed>maxf(3.5,.55+JUNE.get_length()):
-        q.dialogue=false
-        greeting=false
+    var t:float=q.warning_elapsed
+    match phase:
+        "arrival":
+            if t<.42:return
+            if boss_visit:say("SHOP")
+            else:
+                phase="warning"
+                speaker=34
+                voice.stream=JUNE
+                voice.play()
+        "warning":
+            if t>.7+JUNE.get_length():
+                phase="choice"
+                q.pointer=Vector2(576,394)
+        "ANSWER":
+            pointing=smoothstep(9.8,10.48,t)*(1.-smoothstep(12.9,13.55,t))
+            if t>voice.stream.get_length()+.65:finish_visit()
+        "SHOP":
+            if t>voice.stream.get_length()+.15:
+                phase="store"
+                q.dialogue=false
+                q.press_primary("boss")
+        "BYE":
+            if t>voice.stream.get_length()+.15:finish_visit()
+
+func choose():
+    for i in 2:
+        if q.excuse_rect(i).has_point(q.pointer):
+            if i==0:say("ANSWER")
+            else:finish_visit()
+            return
+
+func draw_visit():
+    var t:float=q.warning_elapsed
+    match phase:
+        "warning":line("We are very busy. You need to go back to work.",402,27)
+        "choice":
+            q.card(Rect2(237,350,678,166),q.INK)
+            q.write("CARINA   /   SCRUM MASTER",Vector2(260,385),16,q.MINT)
+            for i in 2:
+                var rect:Rect2=q.excuse_rect(i)
+                var over:=rect.has_point(q.pointer)
+                q.card(rect,q.MINT if over else Color("254456"))
+                q.write(["What is that sound?","Okay, I will."][i],rect.position+Vector2(14,27),18,q.INK if over else q.CREAM)
+            q.ui.draw_circle(q.pointer,5,q.CREAM)
+        "ANSWER":
+            var words:="I don't know. It's something from the higher-ups."
+            if t>=9.85:words="You can find me at my desk right over there."
+            elif t>=8.12:words="We are very busy."
+            elif t>=5.89:words="But you need to come tell me first."
+            elif t>=3.55:words="But feel free to go and turn it off."
+            line(words,402,26)
+        "SHOP":line("You're doing a good job." if t<2.1 else "Please let me know if you need something.",402,27)
+        "BYE":line("If you need anything else, just come find me.",402,27)
 
 func cut(delta:float):
     var before:=time
@@ -136,6 +225,7 @@ func cut(delta:float):
             q.seat.basis=start_view.slerp(view,smoothstep(0.,1.02,time)).slerp(Basis.looking_at(aim-q.EYE),smoothstep(5.42,6.32,time))
             q.seat.fov=75.-39.*smoothstep(.15,1.22,time)+39.*smoothstep(5.33,6.32,time)
             if before<1.38 and time>=1.38:
+                speaker=7
                 voice.stream=RAVI
                 voice.play()
             if time>=5. and q.laptop_pending:
@@ -241,5 +331,6 @@ func titles():
         q.ui.draw_set_transform(Vector2.ZERO)
 
 func carina(cue:int):
+    speaker=34
     voice.stream=VO.clip("June",cue)
     voice.play()

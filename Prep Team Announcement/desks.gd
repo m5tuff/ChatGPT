@@ -61,14 +61,18 @@ func build(office: Node3D,loader=null) -> void:
     var table:MeshInstance3D=office.get_node("tall_table")
     var slab:AABB=table.global_transform*table.get_aabb()
     frame=Transform3D.IDENTITY
+    var shelf:MeshInstance3D=office.get_node("closed_shelves_014")
+    var top:AABB=shelf.global_transform*shelf.get_aabb()
     candidates[-1]=[]
-    var radio:=MeshInstance3D.new()
-    radio.name="BreakTableRadio"
-    radio.mesh=parts.Radio
-    radio.rotation.y=-PI/2
-    radio.position=Vector3(slab.position.x+.29,slab.position.y+1.13,slab.get_center().z)
-    add_child(radio)
-    register_prop(-1,["Radio",radio.transform])
+    shared_prop(-1,"Radio",Vector3(top.get_center().x,top.end.y,top.position.z+.15),PI)
+    candidates[-2]=[]
+    var center:=slab.get_center()
+    center.y=slab.position.y+1.132
+    # Leave space for the built-in planter and the standing work areas.
+    for entry in [["Volume0",-1.13,.07,.07],["Coffee",-.87,.19,.3],
+        ["Puzzle",-.48,-.18,.24],["Flask0",.53,-.19,0.],
+        ["Coffee",.86,-.1,-.4],["Sprout",1.25,.18,0.],["HiFi",1.23,-.17,PI]]:
+        shared_prop(-2,entry[0],center+Vector3(entry[1],0,entry[2]),entry[3])
     var batches := {}
     for desk in office.get_children():
         if not str(desk.name).begins_with("desk") or desk.name == &"desk_006":
@@ -755,3 +759,13 @@ func style_desk(id:int):
             put("Print",-.622,-.102,.14)
             put("Coffee",.602,.027)
             notes(.808,.315,.026)
+
+func shared_prop(id:int,key:String,base:Vector3,yaw:float):
+    var prop:=MeshInstance3D.new()
+    prop.mesh=parts[key]
+    prop.name="ShelfRadio" if id==-1 else "TallTable"+key
+    prop.rotation.y=yaw
+    var bounds:AABB=prop.transform*prop.mesh.get_aabb()
+    prop.position=base-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+    add_child(prop)
+    register_prop(id,[key,prop.transform])

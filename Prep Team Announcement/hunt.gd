@@ -136,6 +136,7 @@ func remove_source(item:Dictionary):
     if selected==item:selected={}
     q.points+=3
     q.cleared+=1
+    if q.cleared==2:q.opening.boss_due=true
     if active.is_empty():
         thermal.raised=false
         if wave==WAVES.size():q.end_shift("Silence achieved. All 15 rounds cleared.")

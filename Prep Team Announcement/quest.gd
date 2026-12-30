@@ -531,13 +531,19 @@ func update_hold(what: String, delta: float) -> void:
         "scrum": request_time()
 
 # Shop actions consume one press, including clicks on the empty panel.
+func close_store():
+    shopping=false
+    message_time=0
+    if opening.phase=="store":
+        dialogue=true
+        opening.say("BYE")
+
 func press_primary(what: String) -> void:
     held = 0
     left_down = false
     if shopping:
         if what=="close":
-            shopping = false
-            message_time = 0
+            close_store()
         elif what.begins_with("buy"):
             buy(int(what.right(1)))
     elif what=="boss":
@@ -564,12 +570,12 @@ func _input(event: InputEvent) -> void:
         return
     if event.is_action_pressed("ui_cancel"):
         hunt.thermal.raised=false
-        shopping = false
+        if shopping:close_store()
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         left_down = false
         held = 0
         return
-    if opening.mode!="" or opening.greeting: return
+    if opening.mode!="" or (opening.greeting and opening.phase not in ["choice","store"]): return
     if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         if owned[4] and hunt.available():
             hunt.armed=not hunt.armed
@@ -584,7 +590,8 @@ func _input(event: InputEvent) -> void:
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
             return
         if event.pressed:
-            if dialogue: answer_warning(excuse_at_pointer())
+            if opening.phase=="choice":opening.choose()
+            elif dialogue: answer_warning(excuse_at_pointer())
             else: press_primary(focus())
         else:
             left_down = false
@@ -632,7 +639,9 @@ func tick_audio(delta: float) -> void:
             advance()
 
 func _process(delta: float) -> void:
-    audio.duck=0.12 if opening.greeting or opening.voice.playing else 1.
+    audio.duck=.12 if opening.voice.playing else 1.
+    if opening.boss_due and not (moving or dialogue or warning_pending or shopping or finished or opening.mode!=""):
+        opening.invite(true)
     if hunt.voices.is_empty() and source.playing:
         var dist:=get_viewport().get_camera_3d().global_position.distance_to(source.position)
         source.volume_db=normal_db+linear_to_db(audio.duck*audio.gain_at(dist))
@@ -651,9 +660,14 @@ func _process(delta: float) -> void:
             work_pose(1.0)
     message_time -= delta
     tick_audio(delta)
-    if opening.greeting and not dialogue:
+    if opening.greeting and not dialogue and not shopping:
+        # Keep a blocked approach from locking movement indefinitely.
+        opening.approach_time+=delta
+        if opening.approach_time>24.:
+            begin_warning()
+            return
         var eyes:Camera3D=$"../Player/Eyes"
-        var towards:Vector3=people[0].position+Vector3.UP*1.43-eyes.global_position
+        var towards:Vector3=staff.actors[opening.host_id()].position+Vector3.UP*1.43-eyes.global_position
         var target:=Basis.looking_at(towards).get_euler()
         player.rotation.y=lerp_angle(player.rotation.y,target.y,1.-exp(-delta*3.))
         eyes.rotation.x=lerp_angle(eyes.rotation.x,target.x,1.-exp(-delta*3.))
@@ -758,12 +772,11 @@ func paint() -> void:
             opening.line("What was that?",486,29)
         draw_lyric()
         return
-    if opening.greeting and not dialogue:
+    if opening.greeting and not dialogue and not shopping:
         draw_lyric()
         return
     if dialogue and opening.greeting:
-        if warning_elapsed>=.42:
-            opening.line("We are very busy. You need to go back to work.",402,27)
+        opening.draw_visit()
         draw_lyric()
         return
     if moving or removing:
@@ -890,7 +903,7 @@ func turn_to_june(delta: float) -> void:
         opening.carina(14)
     warning_elapsed+=delta
     var eyes := player.get_node("Eyes") as Camera3D
-    var offset := people[0].global_position+Vector3.UP*1.43-eyes.global_position
+    var offset:Vector3 = staff.actors[opening.host_id()].global_position+Vector3.UP*1.43-eyes.global_position
     var target := Basis.looking_at(offset).get_euler()
     var weight := 1.-exp(-delta*9.)
     player.rotation.y=lerp_angle(player.rotation.y,target.y,weight)

@@ -86,7 +86,7 @@ func _ready() -> void:
     body.add_child(collider)
     add_child(talk_audio)
     talk_audio.unit_size=1.6
-    talk_audio.max_distance=6.5
+    talk_audio.max_distance=1.0
     talk_audio.volume_db=-3.
     talk_audio.max_db=0.
     pitch=VO.PITCH.get(home,1.)
@@ -94,7 +94,7 @@ func _ready() -> void:
     speech.font_size = 34
     speech.outline_size = 10
     speech.pixel_size = .00135
-    speech.visibility_range_end = 5.5
+    speech.visibility_range_end = 1.15
     speech.hide()
     quest.add_child.call_deferred(speech)
     chair.scale.y = .87
@@ -264,17 +264,17 @@ func simulate(delta: float) -> void:
             expression.last=-1
         if not looking: animation.seek(fmod(Time.get_ticks_msec()*.001,2.),true)
         return
-    var paused: bool=not quest.started or quest.finished or quest.shopping
+    var paused: bool=not quest.started or quest.finished or quest.shopping or quest.opening.first
     var chat=guest if guest and guest.state==State.TALK else self
     var in_chat:bool=chat.state==State.TALK
     var speaking:bool=in_chat and chat.elapsed<chat.line_end and chat.host_speaks==(chat!=self)
     var listening:bool=in_chat and not speaking
-    if home==34 and quest.opening.voice.playing and quest.opening.voice.stream!=quest.opening.RAVI:
+    if home==quest.opening.speaker and quest.opening.voice.playing:
         speaking=true
         listening=false
     var interacting:bool=not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum")
     if state==State.TALK:
-        var hold_chat:bool=paused or interacting or quest.opening.voice.playing or quest.dialogue
+        var hold_chat:bool=paused or interacting or quest.opening.greeting or quest.opening.voice.playing or quest.dialogue
         talk_audio.stream_paused=hold_chat
         if hold_chat:
             expression.update(delta,false,false,on_call)
@@ -291,7 +291,7 @@ func simulate(delta: float) -> void:
     advance(delta)
 
 func advance(delta: float) -> void:
-    if home==34 and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
+    if home==quest.opening.host_id() and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
         # The player is blocking the chair. Address them here and resume the transition afterwards.
         quest.begin_warning()
         chair_warning=true
@@ -301,7 +301,7 @@ func advance(delta: float) -> void:
             face(quest.player.position,delta)
             return
         chair_warning=false
-    if home==34 and quest.warning_pending and (not on_call or state==State.RETURN):
+    if home==quest.opening.host_id() and quest.warning_pending and (not on_call or state==State.RETURN):
         dispatch()
     elapsed += delta
     match state:
@@ -309,7 +309,8 @@ func advance(delta: float) -> void:
             seek(delta)
         State.WARN:
             face(quest.player.position,delta)
-            animation.seek(6+fmod(elapsed,2.) if elapsed<2.8 else 3.5,true)
+            animation.seek(6+fmod(elapsed,2.) if quest.opening.voice.playing else 3.5,true)
+            if home==34 and quest.opening.pointing>0:point_at_desk(quest.opening.pointing)
             if not quest.dialogue: head_home()
         State.WORK:
             if guest and guest.state==State.TALK:
@@ -388,10 +389,10 @@ func dispatch() -> void:
     replan=0.
     waypoints.clear()
 
-func visible_player() -> bool:
+func visible_player(limit:=1.55) -> bool:
     var origin := global_position+Vector3.UP*1.43
     var target: Vector3 = quest.player.global_position+Vector3.UP*1.55
-    if origin.distance_to(target)>1.55: return false
+    if origin.distance_to(target)>limit: return false
     var ray := PhysicsRayQueryParameters3D.create(origin,target)
     ray.exclude=[collider.get_parent().get_rid(),quest.player.get_rid()]
     return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
@@ -405,7 +406,12 @@ func seek(delta: float) -> void:
     if not quest.warning_pending:
         head_home()
         return
-    if not quest.moving and quest.opening.mode=="" and visible_player():
+    # A player beside a chair may be outside the aisle grid. Once at
+    # the closest reachable point, allow a little extra speaking distance.
+    var arrived:=visible_player()
+    if not arrived and elapsed>4. and waypoints.is_empty() and position.distance_to(quest.player.position)<2.1:
+        arrived=visible_player(2.2)
+    if not quest.moving and quest.opening.mode=="" and arrived:
         change(State.WARN)
         quest.begin_warning()
         return
@@ -418,3 +424,22 @@ func seek(delta: float) -> void:
     else:
         face(quest.player.position,delta)
         animation.seek(3.5,true)
+
+func point_at_desk(weight:float):
+    var to_desk:Vector3=base.origin-position
+    to_desk.y=0.
+    if to_desk.length_squared()<.001:return
+    # Turn in profile so the pointing arm clears the torso.
+    var toward_player:Vector3=quest.player.position-position
+    toward_player.y=0.
+    var toward_desk:=to_desk.normalized()
+    var halfway:=toward_player.normalized().lerp(toward_desk,.48)
+    if halfway.length()<.15:halfway=toward_desk.cross(Vector3.UP)
+    var facing:=atan2(-toward_player.x,-toward_player.z)
+    rotation.y=lerp_angle(facing,atan2(-halfway.x,-halfway.z),weight)
+    var local:=global_basis.inverse()*toward_desk
+    var suffix:=".R" if local.x>0 else ".L"
+    var direction:Vector3=local+Vector3.DOWN*.12
+    aim_limb("UpperArm"+suffix,"Forearm"+suffix,direction+Vector3.DOWN*.25,weight)
+    aim_limb("Forearm"+suffix,"Palm"+suffix,direction,weight)
+    aim_limb("Palm"+suffix,"Fingers"+suffix,direction,weight)
