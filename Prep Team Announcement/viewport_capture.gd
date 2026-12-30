@@ -1,7 +1,6 @@
 extends SceneTree
 func _initialize():
     shoot.call_deferred()
-
 func shoot():
     var scene=load("res://main.tscn").instantiate()
     root.add_child(scene)
@@ -11,15 +10,33 @@ func shoot():
     scene.add_child(camera)
     camera.current=true
     q.ui.hide()
-    for id in [6,1,44,19]:
-        var worker=q.staff.actors[id]
-        worker.hide()
-        var base=worker.base
-        camera.position=base*Vector3(.34,1.67,1.54)
-        camera.look_at(base*Vector3(0,.92,0))
-        camera.fov=52.
-        for i in 3:await RenderingServer.frame_post_draw
-        var image=root.get_texture().get_image()
-        image.save_jpg("res://desk%d.jpg"%id,.94)
-        worker.show()
+    camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+    camera.size=36.5
+    camera.position=Vector3(7.5,12,3.39)
+    camera.rotation.x=-PI/2
+    camera.near=9.51
+    scene.get_node("World").environment.ambient_light_energy=.62
+    scene.get_node("Daylight").shadow_enabled=false
+    for node in scene.get_node("IndustrialCeiling").get_children():
+        if node is MultiMeshInstance3D:node.hide()
+    await RenderingServer.frame_post_draw
+    for desk in scene.get_node("Office").get_children():
+        if not str(desk.name).begins_with("desk"):continue
+        var id=str(desk.name).to_int()
+        var label=Label.new()
+        label.text="%02d"%id
+        label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        label.add_theme_font_size_override("font_size",26)
+        var style=StyleBoxFlat.new()
+        style.set_corner_radius_all(20)
+        style.set_border_width_all(2)
+        style.border_color=Color.WHITE
+        style.bg_color=Color("bd511d") if id==20 else Color("102335")
+        label.add_theme_stylebox_override("normal",style)
+        root.add_child(label)
+        label.size=Vector2(52,42)
+        label.position=camera.unproject_position(desk.global_position)-label.size*.5
+    for i in 4:await RenderingServer.frame_post_draw
+    root.get_texture().get_image().save_jpg("res://desk77.jpg",.94)
     quit()
