@@ -13,6 +13,7 @@ const GRAPHICS := [
 	{"label": "Ultra", "scale": 1.0, "msaa": Viewport.MSAA_4X},
 ]
 var graphics_index := 2
+var experimental_handling := false
 var screen := Control.new()
 var music := AudioStreamPlayer.new()
 var page := ""
@@ -212,13 +213,13 @@ func layout():
 		if page == "menu":
 			heading.position.y = -116 if tall else 150
 		else:
-			heading.position.y = (-48 if tall else 104)-heading.size.y/2
+			heading.position.y = (-115 if tall else 104)-heading.size.y/2
 		for i in buttons.size():
 			var btn := buttons[i]
 			if page=="menu":
 				btn.position = Vector2(480,20+283*i) if tall else Vector2(111+369*i,312)
 			else:
-				btn.position = Vector2(455,70+i*145) if tall else option_position(i)
+				btn.position = Vector2(455,-5+i*145) if tall else option_position(i)
 		if page == "menu": notice.position.y = 890 if tall else 645
 
 func fullscreen() -> bool:
@@ -246,7 +247,6 @@ func toggle_fullscreen():
 	update_display()
 
 func option_position(i: int) -> Vector2:
-	if i == 4: return Vector2(455,491)
 	return Vector2(240+430*(i%2),185+153*floori(i/2.0))
 
 func apply_graphics():
@@ -257,9 +257,9 @@ func apply_graphics():
 
 func options():
 	heading = text(screen,"Options",Vector2(640,104),92,Color.WHITE,19)
-	var names := ["Sound","Shake","Fullscreen","Graphics","Back"]
+	var names := ["Sound","Shake","Fullscreen","Graphics","Handling","Back"]
 	for i in names.size():
-		var btn := Button.new()
+		var btn: Button = CheckBox.new() if names[i]=="Handling" else Button.new()
 		screen.add_child(btn)
 		buttons.append(btn)
 		btn.size = Vector2(370,120)
@@ -273,13 +273,22 @@ func options():
 		style.border_color = Color.WHITE
 		style.shadow_color = Color("bb751c80")
 		style.shadow_offset = Vector2(0,7)
-		for state in ["normal","hover","pressed","focus"]: btn.add_theme_stylebox_override(state,style)
+		for state in ["normal","hover","pressed","hover_pressed","focus"]: btn.add_theme_stylebox_override(state,style)
 		btn.focus_entered.connect(spring.bind(btn,1.05))
 		btn.focus_exited.connect(spring.bind(btn,1.0))
 		btn.mouse_entered.connect(btn.grab_focus)
 		btn.button_down.connect(spring.bind(btn,0.94))
 		btn.button_up.connect(spring.bind(btn,1.05))
 		if i==0: btn.grab_focus()
+		if names[i]=="Handling":
+			btn.add_theme_icon_override("checked",preload("res://handling_on.svg"))
+			btn.add_theme_icon_override("unchecked",preload("res://handling_off.svg"))
+			style.content_margin_left = 22
+			text(btn,"Experimental",Vector2(202,39),40,Color.WHITE,7)
+			text(btn,"handling",Vector2(202,86),32,INK)
+			btn.button_pressed = experimental_handling
+			btn.toggled.connect(func(enabled: bool): experimental_handling = enabled)
+			continue
 		if names[i]=="Back":
 			text(btn,"Back",Vector2(185,60),46,Color.WHITE)
 			btn.pressed.connect(menu)
@@ -502,6 +511,8 @@ func launch(trial: bool):
 	game.ui.phone = phone
 	game.ui.sound = sound
 	game.ui.camera_shake = shake
+	game.ui.experimental.set_pressed_no_signal(experimental_handling)
+	game.ui.experimental.toggled.connect(func(enabled: bool): experimental_handling = enabled)
 	game.return_requested.connect(return_home)
 	game.state = "loading"
 	add_child(game)

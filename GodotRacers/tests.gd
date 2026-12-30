@@ -12,7 +12,9 @@ func run():
 	front.screen.get_child(2).pressed.emit()
 	assert(not front.sound)
 	var canvas_size := root.get_visible_rect().size
-	assert(front.buttons.size() == 5)
+	assert(front.buttons.size() == 6)
+	assert(front.buttons[4] is CheckBox and not front.buttons[4].button_pressed)
+	front.buttons[4].button_pressed = true
 	var quality: Label = front.buttons[3].get_child(1)
 	assert(quality.text == "High" and root.scaling_3d_scale == 1.0 and root.msaa_3d == Viewport.MSAA_2X)
 	for preset in [["Ultra", 1.0, Viewport.MSAA_4X], ["Low", 0.5, Viewport.MSAA_DISABLED]]:
@@ -45,7 +47,13 @@ func run():
 		assert(root.scaling_3d_scale == (0.5 if solo else 1.0))
 		assert(root.get_visible_rect().size == canvas_size)
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
-		if solo: check_touch(front.game)
+		assert(front.game.ui.experimental.button_pressed == solo)
+		for racer in front.game.racers: assert((racer.original != null) == solo)
+		if solo:
+			check_touch(front.game)
+			front.game.ui.set_paused(true)
+			front.game.ui.experimental.button_pressed = false
+			front.game.ui.set_paused(false)
 		front.game.menu()
 		await process_frame
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
@@ -57,7 +65,8 @@ func run():
 			assert(quality.text == "Medium" and root.scaling_3d_scale == 0.75 and root.msaa_3d == Viewport.MSAA_2X)
 			front.buttons[3].pressed.emit()
 			assert(quality.text == "High" and root.msaa_3d == Viewport.MSAA_2X)
-			front.buttons[4].pressed.emit()
+			assert(not front.buttons[4].button_pressed)
+			front.buttons[5].pressed.emit()
 			assert(front.page == "menu" and root.scaling_3d_scale == 1.0)
 	front.queue_free()
 	await process_frame
