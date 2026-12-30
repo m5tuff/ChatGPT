@@ -20,8 +20,22 @@ def crag(x,y,z,r,h,m):
     f.append(tuple(range(4*n-1,3*n-1,-1)))
     shape(v,f,m)
 def shrub(x,y,z,r):
+    # Interlocking domes with folded leaf tips. Reserve faceted crags for stone.
     for j in range(4):
-        crag(x+rand(-.56,.56)*r,y-.35*r,z+rand(-.53,.53)*r,r*.71,rand(.91,1.6)*r,rng.choice(['moss','pine','fern','lime']))
+        u,v,w=x+.52*r*cos(j*2.4),y-.16*r,z+.52*r*sin(j*2.4)
+        top=rand(.64,1.28)*r
+        ring=[(u+r*.68*cos(a),v+top*.47,w+r*.68*sin(a)) for a in np.arange(6)*pi/3]
+        shape(ring+[(u,v+top,w),(u,v-.46*r,w)],
+              [(k,6,(k+1)%6) for k in range(6)]+[(k,(k+1)%6,7) for k in range(6)],
+              rng.choice(['pine','fern','moss','lime']))
+        for k in range(4):
+            a=k*2.4+j
+            d=np.array([cos(a),0,sin(a)])*r
+            side=np.array([-d[2],0,d[0]])*.18
+            base=np.array([u,v+top*.67,w])
+            mid=base+.44*d+[0,r*.35,0]
+            shape([base,mid+side,base+d*.88+[0,r*.25,0],mid-side,mid+[0,.14*r,0]],
+                  [(0,1,4),(1,2,4),(2,3,4),(3,0,4)],rng.choice(['lime','moss','fern']))
 
 frame((160,-3,215),-2.22)
 for j in range(40):
@@ -68,7 +82,21 @@ for x,z,h,r in [(233,119,38,38),(254,133,26,34),(289,142,17,34),(328,149,10,26),
 save('Capri headlands')
 for x,y,z in [(223,39,127),(199,29,132),(246,27,147),(218,16,159),(283,18,144)]:
     frame((x,y,z),-.8)
-    box(0,-5,0,15,11,9,'cream')
+    # Terraced plinth follows the rock instead of exposing a flat party wall.
+    box(0,-6,0,14.4,11.9,8,'stone')
+    for floor in (-8,-4):
+        box(0,floor,0,16,.47,10,'ivory')
+        box(0,floor+1.86,0,14.65,3.54,8.35,'glass')
+        for j in range(-7,8,2):
+            box(j,floor+2,4.24,.24,3.8,.26,'cream')
+        for side in (-1,1):
+            for z in range(-4,5,2):
+                box(side*7.36,floor+2,z,.24,3.8,.28,'cream')
+        for j in range(10):
+            shrub(j*1.52-6.84,floor+.19,4.91,.73)
+    for x1 in (-6,0,6):
+        crag(x1,-25,4,5,rand(14,19),'granite')
+        shrub(x1,-8,5,1.9)
     for k in [0,1]:
         box(0,4*k,0,18,.65,11,'white')
         box(0,4*k+2,0,15,3.6,8,'glass')
@@ -196,3 +224,66 @@ for j,(x,z) in enumerate([(136,252),(171,267)]):
     drum(1.05,1.12,.52,color,.22,12)
     drum(2.17,.32,.24,'sun')
     save('Channel marker '+str(j))
+
+# Jagged, planted ledges overlooking the stretch between the road and sea.
+frame((0,0,0))
+for i in range(3):
+    for j in range(13):
+        x,z=124+j*2.7+rand(-1,1),182-i*3.1+rand(-1.4,1.4)
+        h=rand(1.7,4.5)+i*.55
+        crag(x,-3.6,z,rand(1.85,3.26),h+3.6,rng.choice(['granite','slate','stone']))
+        shrub(x,h-.41,z,rand(1.01,2.1))
+for j in range(19):
+    a=rand(.24,2.72)
+    x,z=160+rand(17,21)*cos(a),215-rand(15.7,22)*sin(a)
+    crag(x,-4.8,z,rand(1.53,3.21),rand(2.4,5.3),'chalk' if j%4 else 'granite')
+save('Beacon tide pools')
+
+# Fill the inside verge with banks of deep green leaves and hibiscus.
+frame((0,0,0))
+for j in range(40):
+    x,z=rand(94,114),rand(138,146)
+    y=.2+.09*(x-94)
+    crag(x,-2,z,rand(.82,1.85),2+y,'stone' if j%6==0 else 'pine')
+    shrub(x,y-.27,z,rand(.76,1.51))
+    for k in range(3):
+        a,b=x+rand(-.73,.73),z+rand(-.7,.7)
+        beam((a,y+.58,b),(a,y+1.27,b),.096,'moss')
+        crag(a,y+1.15,b,.22,.33,['rose','sun','scarlet','cream'][j%4])
+save('Beacon hibiscus')
+frame((103,.3,146),1.16)
+banner(1,0)
+vertices[:]=[((x-11.1)*1.92,y*1.84+(3.45 if y>1 else 0),z) for x,y,z in vertices]
+save('Beacon standard')
+
+# Pale, split outcrops break the island's circular silhouette on the seaward side.
+frame((160,-3,215),-2.22)
+for j in range(12):
+    a=.52+j*.204
+    r=rand(16,19)
+    x,z=r*cos(a),r*sin(a)
+    h=rand(4.5,8.2)
+    crag(x,-2,z,rand(1.9,3.8),h,'ivory' if j%3==0 else 'chalk')
+    crag(x*1.17,-2,z*1.17,rand(1.6,2.4),h*.61,'granite')
+    if j%3==1: shrub(x,h-2.42,z,1.08)
+save('Beacon stacks')
+
+# Layer large hibiscus blooms on the raised bank beside the near banner.
+frame((0,0,0))
+for j in range(19):
+    x,z=rand(117,126),rand(134,143)
+    y=rand(2.6,4.2)
+    crag(x,-1,z,2.1,y+1,'granite' if j%3 else 'pine')
+    shrub(x,y-.22,z,1.38)
+    for k in range(6):
+        base=np.array([x+rand(-.72,.72),y+rand(.72,1.35),z+rand(-.84,.84)])
+        beam(base-[0,1.13,0],base,.065,'fern')
+        color=['red','rose','cream','sun'][j%4]
+        for a in np.arange(5)*2*pi/5+k:
+            ray=np.array([.6*cos(a),.8*cos(a),sin(a)])
+            side=np.array([-.6*sin(a),-.8*sin(a),cos(a)])
+            mid=base+.23*ray+[-.05,.05,0]
+            shape([base,mid+side*.155,base+.345*ray+[-.12,.11,0],mid-side*.155],
+                  [(0,1,2),(0,2,3)],color)
+        beam(base,base+[-.18,.16,0],.115,'sun',sides=5)
+save('Beacon flower bank')

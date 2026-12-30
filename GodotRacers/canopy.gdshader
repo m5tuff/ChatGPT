@@ -18,7 +18,7 @@ void fragment() {
     float sky = clamp((INV_VIEW_MATRIX * vec4(n, 0.0)).y * 0.5 + 0.5, 0.0, 1.0);
     // Both sides of a spray belong to the same rounded volume.
     NORMAL = n;
-    ALBEDO = leaf.rgb * mix(vec3(1.0), mix(vec3(0.68,0.77,0.73),vec3(1.07,1.0,0.82),sky),foliage);
+    ALBEDO = leaf.rgb * mix(vec3(1.0), mix(vec3(0.56,0.68,0.71),vec3(1.01,0.93,0.74),sky),foliage);
     ROUGHNESS = 0.94;
     ALPHA = leaf.a;
     ALPHA_SCISSOR_THRESHOLD = 0.39;
@@ -26,7 +26,7 @@ void fragment() {
 
 void light() {
     float cosine = dot(NORMAL, LIGHT);
-    float wrap = (!has_bark || UV.y < 0.75) ? 0.38 : 0.0;
+    float wrap = (!has_bark || UV.y < 0.75) ? 0.28 : 0.0;
     float diffuse = max(0.0, (cosine + wrap) / (1.0 + wrap));
     // Warm translucency on backlit leaves, while bark stays opaque.
     float transmitted = wrap * pow(max(dot(-LIGHT, VIEW), 0.0), 4.0);

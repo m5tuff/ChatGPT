@@ -19,12 +19,29 @@ void fragment() {
 	// Broken bands of surf wash over the outer rocks.
 	float swell = sin(edge*2.35+TIME*1.8+b*5.0);
 	foam += (1.-smoothstep(1.0,6.7,abs(edge-2.0)))*smoothstep(.15,.88,swell)*.82;
-	float glitter = smoothstep(.41,.64,wave)*(1.-smoothstep(80.,225.,length(VERTEX)));
-	float haze = smoothstep(90.,530.,length(VERTEX));
-	vec3 sea = mix(vec3(.055,.36,.61),vec3(.015,.81,.82),shallows);
-	sea += wave*vec3(.08,.14,.12);
-	sea = mix(sea, vec3(.91,.99,1.), clamp(foam+glitter,0.,1.));
-	sea = mix(sea,vec3(.47,.68,.86),haze);
+	// Broken sun glints gather along a broad path across the bay.
+	float shimmer = texture(ripples,p*vec2(.085,.35)+vec2(.03,-.05)*TIME).r;
+	vec2 look = (p-CAMERA_POSITION_WORLD.xz)/max(.01,length(p-CAMERA_POSITION_WORLD.xz));
+	float sun_path = pow(max(dot(look,vec2(.56,.828)),0.),12.);
+	float crest = wave*.42 + shimmer*.76;
+	float glitter = smoothstep(.525,.758,crest)*(.18+sun_path*.97);
+	float flecks = smoothstep(.677,.74,crest)*(.85+sun_path*1.6);
+	glitter *= 1.-smoothstep(100.,310.,length(VERTEX));
+	float haze = smoothstep(110.,610.,length(VERTEX));
+	vec3 sea = mix(vec3(.092,.405,.68),vec3(.03,.76,.80),shallows);
+	sea += wave*vec3(.043,.085,.077)*(1.-smoothstep(80.,290.,length(VERTEX)));
+	// Project the tower onto the choppy surface without a second camera.
+	float along = -dot(delta,look);
+	float side = abs(dot(delta,vec2(look.y,-look.x))+wave*8.0);
+	float height = along*max(0.,CAMERA_POSITION_WORLD.y+3.)/max(.05,length(p-CAMERA_POSITION_WORLD.xz));
+	float tower = (1.-smoothstep(3.,6.,side+height*.056))*smoothstep(2.,6.,height)*(1.-smoothstep(32.,40.,height));
+	vec3 stripe = mix(vec3(.81,.8,.77),vec3(.76,.19,.18),smoothstep(.0,.45,sin((height-9.+wave*9.)*.7854)));
+	sea = mix(sea,stripe,tower*.38);
+	// A broad band of aerated teal water breaks up the shoreline.
+	sea = mix(sea,vec3(.28,.84,.89),.37*(1.-smoothstep(.5,11.,abs(edge+wave*8.))));
+	sea = mix(sea, vec3(.91,.99,1.), clamp(foam*1.48+glitter,0.,1.));
+	sea += vec3(1.,.98,.83)*flecks*(1.-smoothstep(78.,200.,length(VERTEX)));
+	sea = mix(sea,vec3(.42,.64,.82),haze);
 	if (!OUTPUT_IS_SRGB) { sea = pow(max(sea,vec3(0.)),vec3(2.2)); }
 	ALBEDO = sea*.52;
 	EMISSION = sea*.66;

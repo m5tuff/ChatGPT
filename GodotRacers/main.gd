@@ -58,16 +58,21 @@ func _ready():
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.045
+	env.adjustment_saturation = 1.028
 	env.glow_enabled = true
 	env.glow_bloom = 0.025
 	env.glow_intensity = 0.68
 	env.glow_hdr_threshold = 1.18
 	env.fog_enabled = true
-	env.fog_light_color = Color("b6d2fb")
+	# Preserve the near architecture and let the distant ridges recede.
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 8.0
+	env.fog_depth_end = 550.0
+	env.fog_depth_curve = 1.07
+	env.fog_light_color = Color("a6c8f2")
 	env.fog_sun_scatter = 0.14
-	env.fog_sky_affect = 0.12
+	env.fog_sky_affect = 0.035
 	var renderer := RenderingServer.get_current_rendering_method()
 	env.ssao_enabled = renderer in ["forward_plus","gl_compatibility"]
 	env.ssao_radius = 1.18
@@ -88,16 +93,16 @@ func _ready():
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.00055
 		env.volumetric_fog_length = 84.0
-		env.fog_density = 0.00178
+		env.fog_density = 0.78
 	else:
 		# Compatibility processes lighting in a narrower range than Forward+.
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_sky_contribution = 0.42
-		env.ambient_light_color = Color("bccfed")
-		env.ambient_light_energy = 0.28
+		env.ambient_light_color = Color("e4dbed")
+		env.ambient_light_energy = 0.34
 		env.tonemap_exposure = 0.82
-		env.glow_intensity = 0.19
-		env.fog_density = 0.00192
+		env.glow_intensity = 0.26
+		env.fog_density = 0.84
 	world.environment = env
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
@@ -116,8 +121,8 @@ func _ready():
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_blur = 1.35
 	sun.light_angular_distance = 0.7 if renderer == "forward_plus" else 0.0
-	sun.light_color = Color("ffdfb0")
-	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.66
+	sun.light_color = Color("ffdaa6")
+	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.71
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -126, 0)
@@ -161,7 +166,7 @@ func _ready():
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name in ["signal", "diode"]:
 			grid_lights.append(mesh)
-		elif mesh.name == "Grid bloom":
+		elif mesh.name in ["Grid bloom","Gallery bloom","Beacon bloom"]:
 			var halo := ShaderMaterial.new()
 			halo.shader = preload("res://road/grid_glow.gdshader")
 			mesh.material_override = halo
@@ -182,12 +187,12 @@ func _ready():
 			mesh.material_override = skyline
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name in ["Beacon reef","Capri headlands","East breakers","Falls ledge","Beacon Island","Fox garden","Mill banks","Mill shallows"]:
+		elif mesh.name in ["Beacon reef","Beacon tide pools","Capri headlands","East breakers","Falls ledge","Beacon Island","Fox garden","Mill banks","Mill shallows"]:
 			# Retain the painted architecture and foliage on mixed coastal meshes.
 			for surface in mesh.mesh.get_surface_count():
 				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
 					mesh.set_surface_override_material(surface,cliff)
-		elif mesh.name in ["Midway lamps","Pier bulbs","Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
+		elif mesh.name.begins_with("Mill arrows ") or mesh.name in ["Midway lamps","Pier bulbs","Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
 			var lens := StandardMaterial3D.new()
 			lens.albedo_color = Color("ffac2d")
 			lens.emission_enabled = true

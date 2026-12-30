@@ -10,6 +10,6 @@ void fragment() {
     ALBEDO = surface;
     ROUGHNESS = mix(.78, .23, glass);
     SPECULAR = mix(.32, .62, glass);
-    EMISSION = surface * (vec3(.11,.15,.22)*glass + vec3(1.05,.64,.31)*lobby)
+    EMISSION = surface * (vec3(.11,.15,.22)*glass + vec3(1.38,.83,.44)*lobby)
              + vec3(.12,.2,.29)*rim*glass;
 }

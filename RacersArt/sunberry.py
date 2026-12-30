@@ -46,7 +46,7 @@ def build(face, box, paint, origin, forward, right, posts):
 
     for m,c in dict(alloy='444764',midnight='15152e',indigo='102f89',ice='bad6ff',
                     pearl='fff5de',saffron='ffa521',wood='975430',deck='d8a164',
-                    leaf='468514',lime='9ccf21',coral='ff4827',petal='ffce18').items():
+                    leaf='477908',lime='c2e123',coral='ff4827',petal='ffce18').items():
         paint(m,c,.38)
     for m,c,g in [('neon','ff520b',1.12),('bulb','ffba49',1.25),('signal','ff0011',.58),
                   ('diode','ff6341',.85),('azure','148bff',1.8)]:
@@ -80,8 +80,16 @@ def build(face, box, paint, origin, forward, right, posts):
     paint('brass','de8117',.3,glow=.16)
     paint('rim','8594b4',.33)
     paint('spark','fff1a4',glow=1.6)
-    paint('strip','ff380c',glow=1.95)
+    paint('strip','ff1003',glow=.85)
+    paint('gilt','ff9b0a',.26,glow=.45)
+    paint('flame','ff4820',glow=1.5)
+    paint('crown','d4e531',.43,glow=.13)
+    paint('newleaf','94b811',.56,glow=.1)
     paint('Grid bloom','ffffff')
+    paint('sunlit','ffda83',glow=.62)
+    paint('hibiscus','f31332',.47,glow=.12)
+    paint('tangerine','ff811a',.52,glow=.22)
+    paint('underside','204117',.63)
     def glow(x,y,z,w,h,angle=0):
         for f in (-1,1):
             face('Grid bloom',[pt(x+u*w*cos(angle)-v*h*sin(angle),
@@ -93,14 +101,14 @@ def build(face, box, paint, origin, forward, right, posts):
     draw=ImageDraw.Draw(title)
     for y in range(368):
         t=y/368
-        draw.line((0,y,2220,y),(10,32+int(35*(1-t)),110+int(74*(1-t))))
+        draw.line((0,y,2220,y),(9,39+int(35*(1-t)),122+int(54*(1-t))))
     for s in (-1,1):
         for dx,c in [(0,'#0064bd'),(68,'#0784e4')]:
-            draw.polygon([(1110+s*(x-dx),y) for x,y in [(1090,0),(1033,0),(874,246),(943,207)]],c)
+            draw.polygon([(1110+s*(x-dx),y) for x,y in [(1090,0),(1037,0),(923,154),(984,125)]],c)
     font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',153)
-    for y,c in [(207,'#03143a'),(197,'#061546'),(190,'#9bafd9'),(183,'#fffdf7')]:
-        draw.text((1261,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
-    stamp(title,409,182,247)
+    for y,c in [(204,'#041336'),(197,'#071953'),(189,'#bbbcdc'),(183,'#ffffff')]:
+        draw.text((1277,y),'GODOT KART GP',font=font,fill=c,anchor='mm')
+    stamp(title,396,182,253)
     paint('Title','ffffff',image=title)
     crest=Image.new('RGB',(256,480),'#103699')
     stamp(crest,128,156,187)
@@ -127,6 +135,11 @@ def build(face, box, paint, origin, forward, right, posts):
         def shell(m,points,d,r=.055,edge='alloy'):
             casting(m,[(s*a,b) for a,b in points],d,r,edge)
         shell('alloy',[(8.46,0),(10.9,0),(10.68,1.34),(10.52,1.49),(8.85,1.49),(8.67,1.3)],1.26,.105,'rim')
+        # Brushed aluminium corner covers, with enamel inlays and brass studs.
+        shell('rim',[(8.52,.05),(8.88,.05),(9.05,1.43),(8.89,1.43),(8.71,1.28)],1.285,.035,'ice')
+        for f in (-1,1):
+            for y in (.22,1.18):
+                tube('midnight',(s*8.81,y,1.285*f),(s*8.81,y,1.30*f),.052,n=6)
         casing('midnight',x,2.88,1.86,3.54,.96,.13)
         casing('indigo',x,2.93,1.4,2.99,1.03,.089,'blue')
         shell('midnight',[(10.28,1.33),(11.24,1.33),(10.67,4.56),(10.24,4.56)],.76)
@@ -150,19 +163,27 @@ def build(face, box, paint, origin, forward, right, posts):
                     corners=[pt(s*(a+u*.545),b+v*.53,.795*f) for u,v in [(0,0),(1,0),(1,1),(0,1)]]
                     center=pt(s*(a+.225),b+.305,.87*f)
                     for k in range(4):
-                        m=(('ice','pearl','rim','pearl') if (i+j)%2 else ('enamel','alloy','ice','alloy'))[k]
+                        m=(('ice','pearl','rim','pearl') if (i+j)%2 else ('enamel','alloy','midnight','alloy'))[k]
                         sheet(m,[corners[k-1],corners[k],center])
             for a,b in [((8.86,6.83),(7.33,6.83)),((7.33,6.83),(6.14,7.61)),((6.14,7.61),(4.5,7.61))]:
-                for mat,width,z in [('midnight',.42,1.015),('strip',.177,1.075),('spark',.056,1.108)]:
+                for mat,width,z in [('midnight',.42,1.015),('strip',.269,1.075),('flame',.137,1.097),('spark',.038,1.122)]:
                     beam(mat,(s*a[0],a[1]),(s*b[0],b[1]),width,z*f,.024)
+            # Let the light piping roll around the outside of each shoulder.
+            beam('brass',(s*9.02,6.51),(s*10.34,4.87),.086,f*1.092,.024)
+            for dx in (-.68,.68):
+                for h in (1.69,4.17):
+                    tube('brass',(x+dx,h,1.032*f),(x+dx,h,1.063*f),.047,n=6)
             # Suspended aimable spots under the truss.
             u=s*7.19
             tube('alloy',(u,5.64,0),(u,5.24,0),.083)
             tube('midnight',(u,5.31,0),(u-s*.12,5.13,f*.36),.24,.317,12)
             tube('brass',(u-s*.12,5.13,f*.36),(u-s*.134,5.11,f*.39),.175,.15,12)
-        glow(s*10.66,2.81,.94,.52,3.45,s*.134)
-        glow(s*8.01,6.83,1.13,2.23,.56)
-        glow(s*6.71,7.23,1.13,1.98,.59,-s*.58)
+        glow(s*10.66,2.81,.94,.75,3.82,s*.134)
+        glow(s*7.07,5.08,.46,.54,.5)
+        glow(s*8.85,3.03,1.1,.2,2.92)
+        glow(s*8.01,6.83,1.16,2.86,1.12)
+        glow(s*5.89,7.61,1.17,1.82,.81)
+        glow(s*6.71,7.23,1.17,2.44,1.09,-s*.58)
         # Trussed lamps and stitched cloth with a rolled free edge.
         casing('alloy',s*8.65,7.21,2.27,.14,.42,.045)
         for off in (-.58,.58):
@@ -194,23 +215,49 @@ def build(face, box, paint, origin, forward, right, posts):
             facet('rim',[(0,8.91),(1.96,7.96),(.48,8.42)],.893)
             facet('ice',[(0,8.91),(1.28,8.26),(.49,8.49),(.74,8.17)],.917)
             facet('ice',[(1.53,8.36),(2.63,7.87),(1.52,8.19)],.938)
+            # Faceted snow on the frontal ridge catches the skylight.
+            facet('ice',[(0,8.87),(.03,8.52),(.47,8.44)],.955)
+            facet('pearl',[(0,8.87),(.47,8.44),(1.24,8.21)],.958)
+            facet('rim',[(.47,8.44),(.65,8.14),(1.24,8.21)],.959)
         for a,b in [((0,8.96),(1.35,8.33)),((1.35,8.33),(1.54,8.42)),((1.54,8.42),(3.13,7.64))]:
             for m,width,d in [('brass',.21,.96),('champagne',.12,.99),('spark',.032,1.01)]:
                 beam(m,(s*a[0],a[1]),(s*b[0],b[1]),width,d,2*d)
     for m,w,b,t,z,r,e in [('midnight',5.93,5.49,7.89,1.14,.073,'alloy'),
-                          ('brass',5.84,5.59,7.83,1.23,.068,'champagne'),
+                          ('gilt',5.87,5.55,7.85,1.23,.049,'champagne'),
                           ('indigo',5.57,5.81,7.65,1.26,.034,'enamel')]:
         casting(m,[(-w,t),(w,t),(w-1.29,b),(1.29-w,b)],z,r,e)
     for f in (-1,1):
         coords=[(-4.25,5.84),(4.25,5.84),(5.49,7.61),(-5.49,7.61)]
         face('Title',[pt(f*x,y,f*1.274) for x,y in coords],[(.5+x/11,(y-5.84)/1.77) for x,y in coords])
+        # Beaded gold profile in front of the navy casting. The central line
+        # and amber corners pick up light even underneath the arch's cap.
+        for s in (-1,1):
+            beam('gilt',(s*5.747,7.789),(s*4.38,5.655),.238,1.287*f,.013)
+            beam('champagne',(s*5.813,7.821),(s*4.433,5.627),.05,1.309*f,.013)
+            beam('brass',(s*5.634,7.762),(s*4.309,5.668),.046,1.31*f,.013)
+            beam('sunlit',(s*5.742,7.785),(s*5.43,7.292),.082,1.32*f,.012)
+        beam('champagne',(-5.788,7.804),(5.788,7.804),.067,1.326*f,.013)
+        beam('gilt',(-4.39,5.651),(4.39,5.651),.157,1.305*f,.02)
+        beam('spark',(-4.27,5.683),(4.27,5.683),.036,1.333*f,.02)
+    for s in (-1,1):
+        glow(s*5.645,7.71,1.38,1.48,.65)
+        glow(s*4.437,5.74,1.38,1.41,.63)
+        glow(s*1.94,5.684,1.39,3.54,.59)
+        glow(s*1.12,8.42,1.051,2.99,.53,-s*.435)
     block('neon',0,5.694,0,8.45,.077,2.47)
     block('spark',0,5.696,0,8.34,.031,2.48)
-    glow(0,5.69,1.3,10,.48)
+    glow(0,5.69,1.38,10,.69)
     casing('midnight',0,4.87,4.74,1.02,.424,.118,'rim')
     for s in (-1,1):
         for a,b in [((2.3,5),(2.58,5.15)),((2.58,5.15),(2.63,5.62))]:
             beam('midnight',(s*a[0],a[1]),(s*b[0],b[1]),.058,.09,.15)
+    # Small cable tethers, a gold perimeter and visor separations above the lamps.
+    for f in (-1,1):
+        for i in range(-2,3):
+            block('alloy',i*.89,5.3,f*.535,.82,.057,.168)
+        for x in [-2.235,2.235]:
+            for y in [4.52,5.21]:
+                tube('brass',(x,y,.42*f),(x,y,.46*f),.047,n=6)
     for i in range(-2,3):
         x=i*.89
         block('midnight',x,5.43,0,.12,.38,.35)
@@ -263,30 +310,49 @@ def build(face, box, paint, origin, forward, right, posts):
     rng=np.random.default_rng(108)
     def bed(x,z,length):
         block('alloy',x,.39,z,1.64,.76,length)
+        block('underside',x,.835,z,1.55,.09,length-.1)
+        if z>0:
+            # Illuminated vertical badges along the promenade approach.
+            for f in (-1,1):
+                b=z+f*length/2
+                block('rim',x,.46,b,1.78,.86,.23)
+                block('midnight',x,.46,b+f*.115,.33,.79,.05)
+                block('brass',x,.46,b+f*.15,.21,.76,.045)
+                block('spark',x,.47,b+f*.184,.083,.58,.035)
+                face('Grid bloom',[pt(x+u,.47+v,b+f*.21) for u,v in
+                                   [(-.61,-.77),(.61,-.77),(.61,.77),(-.61,.77)]])
         block('ice',x,.76,z,1.71,.12,length+.04)
         block('saffron',x,.36,z,1.66,.102,length+.01)
         for i in range(int(length*4)):
             a,b=x+rng.uniform(-.44,.44),z+rng.uniform(-length*.45,length*.45)
-            y=rng.uniform(1,1.5)
-            root=pt(a,.8,b)
+            y=rng.uniform(1.14,1.54)
+            root=pt(a,.87,b)
             for k in range(7):
                 angle=i+k*2*pi/7
                 d=pt(cos(angle),0,sin(angle))-origin
                 side=pt(-sin(angle),0,cos(angle))-origin
-                peak=pt(a,y-.15,b)+d*.31
-                tip=pt(a,.88,b)+d*.62
-                for s in (-1,1):
-                    face('leaf' if s<0 else 'lime',[root,peak+side*s*.16,tip,peak])
-            c=pt(a,y,b)
+                peak=pt(a,y-.11,b)+d*.31
+                tip=pt(a,.945,b)+d*.69
+                for sign in (-1,1):
+                    edge=peak+(side*sign*.18)-[0,.12,0]
+                    m='underside' if k%3==1 else ('leaf' if sign<0 else 'lime')
+                    face(m,[root,edge,tip,peak])
+            # Cup each blossom around a golden central disk. Two-tone lobes
+            # retain a rounded silhouette even when backlit from the seafront.
+            c=pt(a,y+.085,b)
+            hue,highlight=(('hibiscus','coral'),('tangerine','petal'),('petal','sunlit'))[i%3]
             for k in range(5):
                 angle=k*2*pi/5+i
-                p=c+.25*pt_offset(angle)
-                side=pt_offset(angle+pi/2)*.12
-                face(('coral','petal','red')[i%3],[c,p-side,p+pt_offset(angle)*.12,p+side])
-            tube('petal',(a,y,b),(a,y+.19,b+.07),.1,.07,6)
+                p=c+.276*pt_offset(angle)
+                side=pt_offset(angle+pi/2)*.14
+                nose=.077*pt_offset(angle)
+                face(hue,[c,p-side,p+nose-side*.56,p])
+                face(highlight,[c,p,p+nose+side*.56,p+side])
+                sheet(highlight,[p,p+nose-side*.56,p+nose+side*.56])
+            tube('petal',(a,y+.07,b),(a,y+.145,b+.085),.094,.071,7)
 
     def pt_offset(angle):
-        return pt(cos(angle),.48+.85*sin(angle),-.4*sin(angle))-origin
+        return pt(cos(angle),.43+.75*sin(angle),-.66*sin(angle)+.35)-origin
 
     for s in (-1,1):
         bed(9.68*s,2.55,2.89)
@@ -304,11 +370,17 @@ def build(face, box, paint, origin, forward, right, posts):
                 tube('midnight',(x+.29*cos(a),5.24,z+.29*sin(a)),(x+.43*cos(a),5.75,z+.43*sin(a)),.03,n=5)
             block('wood',x+s*.74,4.97,z,1.68,.084,.085)
             block('indigo',x+s*.85,3.8,z,1.1,2.21,.04)
+            tube('brass',(x+s*1.45,4.97,z),(x+s*1.66,4.97,z),.107,.046)
+            for side in (-1,1):
+                u=x+s*.85
+                sheet('brass',[pt(u-.55*side,2.71,z),pt(u+.55*side,2.71,z),pt(u+.55*side,2.29,z)])
+                sheet('champagne',[pt(u-.55*side,2.71,z+.02),pt(u+.55*side,2.43,z+.02),pt(u+.55*side,2.29,z+.02)])
             for f in (-1,1):
                 decal('Laurels',x+s*.85,3.8,z+f*.03,1.1,2.2,f)
         for z in (-9,-21,-34):
             bed(s*9.76,z,3.9)
 
+    bed(9.68,6.73,3.52)
     # Glass storefronts on the land side with deep canvas awnings.
     paint('lagoon','2363a1',.19)
     for i in range(5):
@@ -347,11 +419,33 @@ def build(face, box, paint, origin, forward, right, posts):
                 t=j*.09
                 w=.135*radius*sin((t+.12)*pi)**.66
                 for s in (-1,1):
-                    face('lime' if (k+s)%4==0 else 'leaf',
+                    face(('leaf','lime','underside','leaf','lime')[(k+s)%5],
                          [frond(t),frond(t+.09),frond(t+.196,s*w*.86,.31),
                           frond(t+.052,s*w,.225)])
-    palm(-11.86,8.2,9.85,4.84)
-    palm(12.1,2.4,8.43,3.98)
+        if z>0:
+            # Mature fronds droop below the young, stiff upper crown.
+            # Fold each leaflet around a midrib to give it a lit edge.
+            for k in range(7):
+                angle=(0 if x<0 else pi)+(k-3)*.318
+                reach=radius*(.86+.13*cos(k*4))
+                fall=1.8+.77*sin(1.7*k)
+                for j in range(13):
+                    t=.069*j
+                    def leaf(u,w,h):
+                        return pt(x+reach*u*cos(angle)-w*sin(angle),
+                                  height+1.79*u*(1-u)-fall*u*u-h,
+                                  z+reach*u*sin(angle)+w*cos(angle))
+                    for s in (-1,1):
+                        span=radius*.113*sin(pi*(t+.089))**.81
+                        tip=leaf(t+.171,s*span*.87,.39)
+                        shoulder=leaf(t+.065,s*span,.27)
+                        rib=leaf(t+.089,s*span*.56,.093)
+                        m=('leaf','newleaf','crown','lime')[(k+s+1)%4]
+                        face(m,[leaf(t,0,0),leaf(t+.07,0,0),tip,rib])
+                        face('newleaf' if s==1 else 'leaf',[leaf(t,0,0),rib,tip,shoulder])
+
+    palm(-11.86,8.2,9.85,5.42)
+    palm(12.1,2.4,8.43,4.13)
     for i in range(4):
         palm(11.45,-11.2-i*10,7.36+.7*sin(i*4),3.24)
 
@@ -368,4 +462,12 @@ def build(face, box, paint, origin, forward, right, posts):
                  [mast(j/7),sail(j/7),sail((j+1)/7),mast((j+1)/7)])
     plate('red',[(x-3.08,-2.4),(x+3.08,-2.4),(x+2.1,-3.22),(x-2,-3.22)],z+.61,1.22)
     block('pearl',x,-2.36,z,6.2,.12,1.28)
+    block('wood',x,-2.25,z,5.4,.085,.65)
+    block('pearl',x+.6,-2.13,z,.92,.28,.66)
+    block('lagoon',x+.6,-2.08,z+.34,.77,.1,.036)
+    for u in (-2.4,-1.7,-1.,1.,1.7,2.4):
+        tube('wood',(x+u,-2.32,z+.57),(x+u,-1.955,z+.57),.028,n=5)
+    tube('pearl',(x-2.45,-1.955,z+.57),(x+2.45,-1.955,z+.57),.033,n=5)
+    for side in (-1,1):
+        tube('midnight',(x+2.69*side,-2.3,z),(x+.08*side,5.28,z),.019,n=5)
     sheet('red',[pt(x,5.63,z),pt(x+.86,5.45,z),pt(x,5.22,z)])

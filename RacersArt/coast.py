@@ -122,6 +122,16 @@ from banner_mark import stamp
 regions['mark']=(785,895,84,84)
 draw.rectangle((768,889,1023,984),'#163ba4')
 stamp(sheet,827,937,68)
+# Six glossy enamel finishes fit in the unused margin alongside the hub.
+for idx,shade in enumerate(['coral','blue','mint','plum','ocean','lemon']):
+    tint=bytes.fromhex(palette[shade])
+    x=878+idx*24
+    regions['cab_'+shade]=(x+3,893,18,85)
+    for v in range(94):
+        for u in range(24):
+            lift=.64+.42*v/94+.11*cos((u-7)*.21)
+            glint=.37*np.exp(-((u-5)/2)**2-((v-12)/32)**2)+.18*np.exp(-((v-6)/5)**2)
+            draw.point((x+u,889+v),tuple(min(255,int(c*lift+255*glint)) for c in tint))
 # Narrow strip of mottled rock and turf below the pier sign.
 flecks=random.Random(714)
 for j,(name,rgb) in enumerate([('basalt',(87,93,115)),('shale',(133,133,145)),('granite',(185,175,161)),
@@ -170,7 +180,18 @@ def save(name):
     if not verts: return
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
-    mesh.materials.append(mat)
+    if name=='Pier enamel':
+        # Reuse the atlas as a modest emissive fill for the backlit gondolas.
+        enamel=mat.copy()
+        enamel.name='Pier enamel'
+        tree=enamel.node_tree
+        finish=tree.nodes.get('Principled BSDF')
+        tree.links.new(tree.nodes.get(tex.name).outputs['Color'],finish.inputs['Emission Color'])
+        finish.inputs['Emission Strength'].default_value=.68
+        finish.inputs['Roughness'].default_value=.29
+        mesh.materials.append(enamel)
+    else:
+        mesh.materials.append(mat)
     mesh.uv_layers.new().data.foreach_set('uv',np.asarray(uv,dtype='f').ravel())
     bpy.context.collection.objects.link(bpy.data.objects.new(name,mesh))
     verts.clear()
@@ -261,6 +282,7 @@ def hotel(name,w,floors,style):
             box('wood' if style%2 else 'white',w*(k-2)*.225,h*.5+2.7,.29,.33,h-5,.7)
         box(color,0,h+.41,-d*.5,w*.93,.37,d-.5)
     box('white',0,h,-d/2,w+.42,.45,d+.6)
+    if 1520<=i<=1660 and name=='PALMS': hotel_garden(w,h)
     if 1520<=i<=1660 and not tower: garden(0,h+.24,-.6,w-.5,1.5)
     if tower:
         box(color,0,h-1.3,1.21,sign_width+.4,2.2,.46)

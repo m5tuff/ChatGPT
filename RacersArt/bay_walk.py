@@ -102,8 +102,8 @@ for s in (-1,1):
     for i in [750,756,762,768,774,780,785]:
         transform(i)
         first=len(vertices)
-        if i in (750,780):
-            banner(s,4)
+        if i==780:
+            banner(s,0)
         elif i in (762,774):
             cafe(s)
         else:
@@ -177,3 +177,80 @@ for i,s in [(774,-1),(773,1)]:
         box(s*18.6,2.76,j,.11,.29,.99,c)
     box(s*18.65,2.58,-.5,.1,.09,10,'sand')
     save('Bay canopy '+str(i))
+
+# Signage and flower carts on the plaza side of the purple kerbs.
+for i,s in [(755,1),(760,-1)]:
+    local(i)
+    x=s*13.85
+    for y,h,d,c in [(.33,.51,.44,'iron'),(.89,.64,.26,'iron'),(4.2,6.1,.16,'iron'),
+                     (7.23,.32,.27,'sun')]:
+        beam((x,y-h*.5,0),(x,y+h*.5,0),d,c,sides=8)
+    box(x+s*1.27,6.96,0,2.96,.14,.15,'iron')
+    standard(x+s*1.36,2.54,-.05,2.22,4.32)
+    for k in (-1,1):
+        oval(x+s*1.36+k*1.39,6.96,0,.15,.15,.15,'sun',6)
+    save('Campus standard '+str(i))
+
+# Timber-framed market stands beneath the red café parasols.
+for i,s in [(761,1),(775,-1)]:
+    local(i)
+    x=s*15.76
+    box(x,.66,0,2.64,1,.97,'wood')
+    for j in range(12):
+        box(x+j*.215-1.18,.69,-.503,.184,.93,.068,'sand')
+    for h in (.28,1.17):
+        box(x,h,0,2.78,.125,1.09,'beam')
+    for j in range(5):
+        spray_bed(x+(j-2)*.49,1.19,0,.57,['sun','cream','scarlet'])
+    for dx in (-1.25,1.25):
+        box(x+dx,.71,0,.16,1.22,1.04,'wood')
+    save('Campus market '+str(i))
+
+# Borders in front of the glazing, with a second layer of hanging plants.
+for i,(side,w,levels,storey,decks) in TERRACES.items():
+    local(i)
+    s=-side
+    for level in decks:
+        y=level*storey
+        for j in range(6):
+            x=s*(21.6+j*2.53)
+            z=-w/2-2.56
+            for k in range(2):
+                spray_bed(x+.43*k*s,y+.9,z,.61,['sun','cream','rose'])
+            if j%2==0:
+                for k in range(4):
+                    fern(x+s*.35,y+.68-.28*k,z-.14,.54-.042*k)
+    save('Campus florist '+str(i))
+
+# Glass bridge footlights. Keep their soft halos on one additive surface.
+local(790)
+for j in range(-13,14,2):
+    lens_halo(j,9.04,-2.81,.89)
+save('Gallery bloom')
+
+# Foreground café shades on the promenade with brass finials, scalloped hems,
+# a small menu board and tables. All furniture stays behind the painted barrier.
+for i,s in [(758,1),(755,-1)]:
+    local(i)
+    x=s*16.36
+    beam((x,.08,0),(x,4.34,0),.113,'wood',sides=8)
+    oval(x,4.49,0,.136,.19,.136,'sun',8)
+    beam((x,1.02,0),(x,1.17,0),2.18,'sand',sides=16)
+    for k in range(12):
+        def canopy(j,y,r):
+            return (x+cos(j*pi/6)*r,y,sin(j*pi/6)*r)
+        paint='cream' if k%2 else 'red'
+        a,b,c,d=canopy(k,3.48,2.68),canopy(k+1,3.48,2.68),canopy(k+1,3.24,2.68),canopy(k,3.24,2.68)
+        shape([(x,4.46,0),a,b,c,d,canopy(k+.5,3.15,2.59)],
+              [(0,2,1),(1,2,3,4),(4,3,5)],paint)
+        beam((x,4.43,0),a,.047,'cream')
+    for t in (0,pi*.5,pi,pi*1.5):
+        cx,cz=x+cos(t)*1.48,sin(t)*1.48
+        box(cx,.63,cz,.67,.11,.67,'wood')
+        box(cx,.32,cz,.14,.63,.14,'iron')
+        box(cx+cos(t)*.32,1,cz+sin(t)*.32,.68 if abs(sin(t))>.5 else .12,.68,.68 if abs(cos(t))>.5 else .12,'sand')
+    box(x,.9,-2.25,1.21,1.65,.18,'wood')
+    box(x,.92,-2.37,1.02,1.41,.054,'iron')
+    for j in range(5):
+        box(x,1.43-j*.22,-2.41,.47+.22*sin(j*4),.055,.03,'cream')
+    save('Bay parasol '+str(i))

@@ -26,8 +26,14 @@ noise=sum(texture(128<<i)*.59**i for i in range(6))
 banks=[(4.641,.192,.119),(4.795,.183,.048),(4.971,.202,.11)]
 # Sunberry faces west. Add the high clouds here without reseeding other horizons.
 banks.extend([(2.593,.177,.125),(2.77,.16,.086),(2.99,.224,.098),(3.25,.182,.128)])
+# High banks bracket the open channel and the campus construction skyline.
+banks.extend([(.094,.043,.194),(.264,.028,.075),(.862,.039,.127),
+              (3.53,.14,.123),(3.86,.19,.185),(4.36,.108,.14),
+              (3.17,.302,.13),(3.51,.345,.098),(3.87,.246,.13),(.008,.181,.17)])
 west=sat((.87-abs(angle-2.88))*5)[None,:]*sat(y*5)
-sky[:]=mix(sky,sky*[.44,.78,1.14],west)
+sky[:]=mix(sky,sky*[.56,.86,1.075],west)
+# A little more blue overhead and a sunlit eastern horizon.
+sky[:]=mix(sky,sky*[.73,.956,1.055],(1-west)*sat(y*5.2))
 for count,base,size,local in [(42,.028,.058,False),(19,.071,.105,False),
                              (10,.144,.158,False),(len(banks),.19,.107,True)]:
     distance=np.full(noise.shape,-1.,dtype='f')
@@ -58,15 +64,25 @@ for count,base,size,local in [(42,.028,.058,False),(19,.071,.105,False),
             blend=sat(.5+(d-distance[idx])/(size*.11))
             shade[idx]+=blend*(tone-shade[idx])
             distance[idx]=np.maximum(distance[idx],d)
-    d=distance+noise*size*.033
+    # Fluff up the rim, breaking up the flat cloud bases.
+    d=distance+noise*size*.051
     rim=sat(1-d/.006)*sat(shade*2)
-    color=mix([145,182,237],[255,253,248],sat(shade+.09+rim*.45+noise*.073))
+    # Blue occlusion between lobes, warm sunlit edges and blown vapour.
+    under=sat((base-y+.03)*6)*.035
+    color=mix([123,165,227],[255,252,242],sat(shade+.055+rim*.52+noise*.109-under))
+    color+=sat(.4+noise*.43)[:,:,None]*[6,6,9]
     sky[:]=mix(sky,color,sat(d*490+.5)*sat((y-.002)*52))
 
+# High streaks, with room for clear blue negative space.
+# Stretch a coarse noise field horizontally into wind-swept ribbons.
+cirrus=texture(128)
+for span in (12,24,48,96):
+    cirrus=.5*(cirrus+np.roll(cirrus,(3,span),axis=(0,1)))
+sky[:]=mix(sky,[240,250,255],sat((cirrus-.28)*.21)*sat((y-.09)*5))
 clouds.bit_generator.state=ridge_state
 # Asymmetric ridges with overlapping flanks and broken sunlit rock strata.
 for center,span,height,base in [
-    (1.026,.146,.057,[94,158,209]),(.948,.142,.025,[55,122,158]),
+    (.975,.145,.081,[82,142,201]),(.941,.155,.037,[54,110,158]),
     (.119,.21,.061,[100,166,218]),(-.008,.284,.112,[67,132,174]),
     (.088,.228,.029,[53,119,150]),
     (2.12,.24,.086,[111,167,210])]:

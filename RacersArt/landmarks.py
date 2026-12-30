@@ -40,6 +40,11 @@ def save(name):
         f.material_index = mesh.materials.find(m)
         if name == "Pinecrest guardian" and m in ("chalk", "ivory"):
             f.use_smooth = True
+    if name.endswith(' bloom'):
+        uv=mesh.uv_layers.new()
+        for f in mesh.polygons:
+            for idx,pt in zip(f.loop_indices,[(0,0),(1,0),(1,1),(0,1)]):
+                uv.data[idx].uv=pt
     if 'cloth' in slots or 'goldflag' in slots:
         uv=mesh.uv_layers.new()
         for f,m in zip(mesh.polygons,slots):
@@ -53,6 +58,10 @@ def save(name):
     obj = bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(obj)
     print(name,len(vertices),len(faces))
+
+def lens_halo(x,y,z,r):
+    shape([(x+dx*r,y+dy*r,z) for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]],
+          [(0,1,2,3)],'sun')
 
 def shape(v,polys,color):
     n = len(vertices)
@@ -132,7 +141,28 @@ box(0,6.52,5.02,1.82,3.04,.23,'wood')
 box(0,8.05,5.08,2.35,.2,.77,'cream')
 for i in range(3):
     box(0,4.24+i*.3,6.29-i*.48,2.3,.32,1.1,'stone')
+# Lantern cage, balcony brackets, lintels and painted stone footings.
+for j in range(24):
+    a=j*pi/12
+    b=a+pi/12
+    for h in (30.82,31.25):
+        beam((4.25*cos(a),h,4.25*sin(a)),(4.25*cos(b),h,4.25*sin(b)),.086,'iron')
+    if j%2==0:
+        beam((2.72*cos(a),35.45,2.72*sin(a)),(.54*cos(a),38.64,.54*sin(a)),.105,'scarlet')
+    beam((5.68*cos(a),4.05,5.68*sin(a)),(5.43*cos(a),5.18,5.43*sin(a)),.14,'stone')
+for j in (1,3,5):
+    radius=5-j*.36
+    for a in (-1.13,1.08):
+        v=np.array([radius*sin(a),7+j*4,radius*cos(a)])
+        beam(v-[0,.77,0],v+[0,.77,0],.67,'scarlet',sides=10)
+        beam(v-[0,.61,0],v+[0,.61,0],.78,'iron',sides=10)
+drum(35.81,.16,3.8,'sun')
+drum(30.06,.14,4.66,'sun')
+drum(38.85,.64,.48,'scarlet',.19)
 save('Beacon Island')
+frame((160,-3,215),-2.22)
+lens_halo(0,33.36,2.85,4.35)
+save('Beacon bloom')
 frame((160,-3,215))
 # Ribbed Fresnel lens, isolated so only the lens emits light.
 for i in range(7):
@@ -200,12 +230,23 @@ for x in [-16,16]:
         box(x,5,z,2,13,.15,'iron')
 box(0,8.35,0,36,.7,5,'iron')
 box(0,8.82,0,36,.24,5.1,'sun')
+# Glazed skywalk with alternating sky reflections, bronze floor and light coves.
 box(0,10.5,0,30,3.2,4.7,'glass')
+for sign in (-1,1):
+    for j in range(-14,14,2):
+        z=sign*2.365
+        for a,b,y,h,c in [(.15,.83,9.04,11.98,'shine'),(.92,1.11,9.04,11.98,'azure')]:
+            shape([(j+a,y,z),(j+b,y,z),(j+b+.78,h,z),(j+a+.78,h,z)],
+                  [(0,1,2,3) if sign>0 else (3,2,1,0)],c)
+        box(j+.94,9.31,z*1.013,1.96,.5,.035,'sand')
+        box(j+.94,11.81,z*1.013,1.96,.28,.035,'iron')
+    box(0,8.05,sign*2.4,29,.12,.19,'sand')
+    box(0,12.41,sign*2.7,30,.14,.08,'sand')
 box(0,12.2,0,36,.52,5.4,'white')
 for z in (-2.45,2.45):
     for x in range(-14,14,2):
-        box(x,10.5,z,.15,3,.15,'white')
-        beam((x+.15,9.1,z),(x+1.72,11.9,z),.21,'shine')
+        box(x,10.5,z,.105,3,.15,'iron')
+        box(x+.91,11.49,z,.64,.09,.08,'cream')
     for x in range(-14,14,4):
         beam((x,9,z*1.04),(x+2,12,z*1.04),.26,'cream')
         beam((x+2,12,z*1.04),(x+4,9,z*1.04),.26,'cream')
@@ -310,6 +351,10 @@ cloth.use_backface_culling=False
 tex=cloth.node_tree.nodes.new('ShaderNodeTexImage')
 tex.image=bpy.data.images.load(str(file))
 cloth.node_tree.links.new(tex.outputs['Color'],cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+# Thin fabric transmits the sky even on the shaded side of the street.
+cloth_bsdf=cloth.node_tree.nodes['Principled BSDF']
+cloth.node_tree.links.new(tex.outputs['Color'],cloth_bsdf.inputs['Emission Color'])
+cloth_bsdf.inputs['Emission Strength'].default_value=.21
 materials['cloth']=cloth
 
 def banner(s,extra=0):
