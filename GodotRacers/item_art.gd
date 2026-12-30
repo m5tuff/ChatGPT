@@ -76,6 +76,8 @@ class Batch:
 		paint.roughness = 0.46
 		paint.metallic_specular = 0.24
 		if unlit: paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		# Match the double-sided vertex colors on the impact stars.
+		if OS.has_feature("web") and unlit: paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh.surface_set_material(0, paint)
 		return mesh
 

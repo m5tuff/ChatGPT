@@ -198,6 +198,7 @@ func setup(report := Callable()):
 	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
 	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
 	var lawns := {}
+	var paint = preload("res://scenery_finish.gd").new() if OS.has_feature("web") else null
 	for mesh in track.find_children("*","MeshInstance3D",true,false):
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		if mesh.name in ["signal", "diode"]:
@@ -245,6 +246,8 @@ func setup(report := Callable()):
 			var lens := StandardMaterial3D.new()
 			lens.albedo_color = Color("ffac2d")
 			lens.emission_enabled = true
+			# Share the double-sided glow shader already used by the scenery.
+			if OS.has_feature("web"): lens.cull_mode = BaseMaterial3D.CULL_DISABLED
 			lens.emission = Color("ffae32")
 			lens.emission_energy_multiplier = 2.8
 			if mesh.name == "Guardian light":
@@ -276,6 +279,7 @@ func setup(report := Callable()):
 			spruce.set_shader_parameter("boughs", preload("res://mountain_Spruce.png"))
 			spruce.set_shader_parameter("has_bark", false)
 			mesh.material_override = spruce
+		if paint: paint.apply(mesh)
 	if report.is_valid(): await report.call("Setting view distances", 52)
 	scenery.configure(track)
 	add_child(engine)
@@ -309,10 +313,52 @@ func setup(report := Callable()):
 		if ui.sound and OS.has_feature("web"):
 			await report.call("Preparing race music", 59)
 			await score.prepare(report)
-		await report.call("Building shaders", 64)
-	add_child(cam)
+		await shade_track(report)
+	else:
+		add_child(cam)
 	set_process(true)
 
+
+# Only expose one batch to the first camera draw at a time. Even objects
+# outside the camera frustum can otherwise compile programs for shadow passes.
+func shade_track(report: Callable):
+	var groups := {"Shading landscape": [], "Shading trees": [], "Shading buildings": [], "Shading the road": []}
+	for mesh: MeshInstance3D in track.find_children("*","MeshInstance3D",true,false):
+		if not mesh.visible: continue
+		var group := "Shading buildings"
+		var mat := mesh.material_override as ShaderMaterial
+		var shader := mat.shader if mat else null
+		if shader == preload("res://canopy.gdshader") or mesh.name.begins_with("Verge_"):
+			group = "Shading trees"
+		elif shader in [preload("res://ocean.gdshader"), preload("res://grass.gdshader"),
+				preload("res://outcrop.gdshader"), preload("res://alpine.gdshader"),
+				preload("res://waterfall.gdshader"), preload("res://mill_mist.gdshader")] or mesh.name == "Sunberry":
+			group = "Shading landscape"
+		elif shader in [preload("res://road/asphalt.gdshader"), preload("res://road/grid_glow.gdshader")] or mesh.name == "Start brackets":
+			group = "Shading the road"
+		groups[group].append(mesh)
+		mesh.hide()
+	for car in cars: car.hide()
+	leaves.hide()
+	# Present each caption before submitting its geometry. A first WebGL draw
+	# can block the main thread until the browser has linked the programs.
+	var shots := [0,1,2,4]
+	var index := 0
+	for label in groups:
+		await report.call(label,63 + index*3)
+		if index == 0: add_child(cam)
+		tour.time = shots[index] * tour.SECONDS
+		tour.shot(cam,track,ui)
+		for mesh in groups[label]: mesh.show()
+		await get_tree().process_frame
+		for mesh in groups[label]: mesh.hide()
+		index += 1
+	await report.call("Shading karts",75)
+	for group in groups.values():
+		for mesh in group: mesh.show()
+	for car in cars: car.show()
+	leaves.show()
+	tour.time = 0.0
 
 func _add_mill_effects():
 	var mist := ShaderMaterial.new()
@@ -404,24 +450,36 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	start(is_trial, true)
 	state = "loading"
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	cam.fov = 62
+	cam.fov = experimental_fov() if player.original else 62.0
 	chase(1.0)
+	# Draw the rigged racers before the pickup and particle programs. Hiding
+	# their parents preserves trial-specific visibility on boxes and racers.
+	track.hide()
+	items.hide()
+	leaves.hide()
+	await get_tree().process_frame
+	stage.text = "Shading effects"
+	progress.value = 78
+	await get_tree().process_frame
+	track.show()
+	items.show()
+	leaves.show()
 	if DisplayServer.get_name() != "headless":
 		await warm_effects()
-		progress.value = 68
+		progress.value = 81
 		if OS.has_feature("web"):
-			stage.text = "Building tunnel shaders"
+			stage.text = "Shading the tunnel"
 			var samples := [407,442,480,506]
 			for i in samples.size():
 				var sample: int = samples[i]
 				cam.position = track.sample(float(sample)/track.sample_count)+Vector3.UP*3.25
 				cam.look_at(track.sample(float(sample+17)/track.sample_count)+Vector3.UP)
 				await RenderingServer.frame_post_draw
-				progress.value = 68 + 7.0*(i+1)/samples.size()
+				progress.value = 81 + 3.0*(i+1)/samples.size()
 		stage.text = "Preparing the starting grid"
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
-	progress.value = 76
+	progress.value = 85
 	leaves.hide()
 	set_flythrough(true)
 	ui.tour_bar.show()
@@ -434,7 +492,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 			tour.shot(cam,track,ui)
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
-			progress.value += 23.0/(count*2)
+			progress.value += 14.0/(count*2)
 
 func begin_tour(is_trial: bool):
 	if state != "loading": start(is_trial, true)
@@ -449,11 +507,22 @@ func begin_tour(is_trial: bool):
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	tour.shot(cam,track,ui)
 
+func experimental_fov() -> float:
+	var area := get_viewport().get_visible_rect().size
+	return chase_rig.PORTRAIT_FOV if ui.phone and area.y > area.x else chase_rig.FOV
+
 func driver_view(t: float):
 	var blend := smoothstep(0.0,1.0,t)
 	var dir := slope_heading(player)
 	var pos := cars[0].position
 	var angle := lerpf(-PI*0.77,0.0,blend)
+	if player.original:
+		# Orbit in the road frame at the gameplay radius and elevation.
+		var up := dir.cross(Vector3.UP).cross(dir).normalized()
+		cam.fov = experimental_fov()
+		cam.position = pos - dir.rotated(up,angle)*chase_rig.DISTANCE + up*chase_rig.HEIGHT
+		cam.look_at(pos + up*chase_rig.AIM,up)
+		return
 	cam.fov = lerpf(43,62,blend)
 	cam.position = pos-dir.rotated(Vector3.UP,angle)*lerpf(4.35,6.5,blend)+Vector3.UP*(lerpf(1.7,3.25,blend)+sin(blend*PI)*0.85)
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3*blend*blend)
@@ -473,6 +542,7 @@ func countdown():
 	ui.message_label.text = countdown_message()
 	cam.fov = 62
 	if ui.phone: ui.layout_phone()
+	if player.original: cam.fov = experimental_fov()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	chase(1.0)
 	cam.reset_physics_interpolation()
@@ -504,7 +574,9 @@ func paint_grid():
 			surface.add_vertex(centre + right * (0.5 - corner.x) * 3.2 + along * (corner.y - 0.5) * 1.48)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = preload("res://road/grid_marks.svg")
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# On WebGL use the same mipmapped sampler as the other cutouts.
+	if not OS.has_feature("web"):
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	paint.roughness = 0.9
@@ -550,7 +622,7 @@ func _input(event):
 
 func _process(delta):
 	_update_view(delta)
-	if scenery.web: scenery.cull(cam.get_global_transform_interpolated().origin)
+	if scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
 func _update_view(delta):
 	if state == "loading": return
@@ -581,7 +653,7 @@ func _update_view(delta):
 	if state == "race" and player.lost == 0:
 		var portrait: bool = ui.phone and ui.hud.size.y > ui.hud.size.x
 		if player.original:
-			var base := 85.0 if portrait else 65.0
+			var base := experimental_fov()
 			cam.fov = move_toward(cam.fov,base*(1.1 if player.boost > 0 else 1.0),delta*16)
 		else:
 			cam.fov = lerpf(cam.fov,(85 if portrait else 62)+player.speed*0.38,1-exp(-delta*5))
@@ -740,4 +812,4 @@ func grid(dt: float, _steer: float):
 					marks.burnout(r.car._wheels,track,r.heading)
 					r.rubber_down = true
 		r.car.animate(wheel_speed,r.steer,sparks,r.boost>0,dt)
-	marks.trace(cars[0]._wheels, track, player.drift and player.air <= 0 and player.spin == 0)
+	marks.trace(cars[0]._wheels, track, player.drift and player.air <= 0 and player.spin == 0, -cars[0].basis.z)

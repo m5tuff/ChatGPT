@@ -13,7 +13,9 @@ func run():
 	assert(not front.sound)
 	var canvas_size := root.get_visible_rect().size
 	assert(front.buttons.size() == 5)
-	assert(front.buttons[3] is CheckBox and not front.buttons[3].button_pressed)
+	assert(front.buttons[3] is CheckBox and front.buttons[3].button_pressed)
+	front.buttons[3].button_pressed = false
+	assert(not front.experimental_handling)
 	front.buttons[3].button_pressed = true
 	var quality: Label = front.buttons[2].get_child(1)
 	assert(quality.text == "High" and root.scaling_3d_scale == 1.0 and root.msaa_3d == Viewport.MSAA_2X)
@@ -40,7 +42,8 @@ func run():
 			await process_frame
 		for stage in ["Mapping the road", "Mapping the beach", "Mapping the boardwalk",
 				"Planting trees", "Building city streets", "Applying surface materials",
-				"Preparing kart 4 of 4", "Placing item boxes", "Building shaders", "Ready to race!"]:
+				"Preparing kart 4 of 4", "Placing item boxes", "Shading landscape", "Shading trees",
+				"Shading buildings", "Shading the road", "Shading karts", "Shading effects", "Ready to race!"]:
 			assert(stages.has(stage))
 		for stage in ["Loading trees and coastline","Loading city buildings","Loading the harbor"]:
 			assert(stages.has(stage) == solo) # Only the first launch imports the models.
@@ -50,7 +53,20 @@ func run():
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
 		assert(front.game.ui.experimental.button_pressed == solo)
 		for racer in front.game.racers: assert((racer.original != null) == solo)
+		for node in ["Tarmac","Granite","Spruce","Bay water","Beacon lens"]:
+			assert(front.game.track.find_child(node,true,false).visible)
+		assert(front.game.cars[1].visible == (not solo))
 		if solo:
+			front.game._process(15.0)
+			assert(front.game.state == "driver" and front.game.cam.fov == 65.0)
+			var pos: Vector3 = front.game.cars[0].position
+			var heading: Vector3 = front.game.slope_heading(front.game.player)
+			assert((front.game.cam.position - pos).dot(heading) > 0.0)
+			front.game._process(2.0)
+			var orbit_end: Transform3D = front.game.cam.transform
+			assert(is_equal_approx((pos - orbit_end.origin).dot(heading), front.game.chase_rig.DISTANCE))
+			front.game.chase(1.0)
+			assert(front.game.cam.transform.is_equal_approx(orbit_end))
 			check_touch(front.game)
 			front.game.ui.set_paused(true)
 			front.game.ui.experimental.button_pressed = false
@@ -76,7 +92,11 @@ func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.ui.sound = false
+	assert(game.ui.experimental.button_pressed)
+	# Exercise the classic handling regression suite after checking the new default.
+	game.ui.experimental.button_pressed = false
 	check_grass(game.track)
+	check_scenery_paint(game.track)
 	var tunnel = game.tunnel_audio
 	assert(game.engine.motor.bus == game.tour.beds[0].bus)
 	assert(game.score.decks[0].bus != game.engine.motor.bus)
@@ -213,7 +233,7 @@ func run():
 		if slot > 0:
 			assert(absf(game.cars[slot].position.distance_to(game.cars[slot-1].position) - grid_gap) < 0.04)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
-	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==20)
+	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==15)
 	for shot in 5:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
@@ -237,10 +257,11 @@ func run():
 				var view:Vector3 = -game.cam.global_basis.z
 				assert(view.dot(game.forward(1574.0/1800))>0.9)
 			game._process(game.tour.SECONDS/16)
-	assert(game.state == "driver")
+	assert(game.state == "driver" and game.cam.fov == 43.0)
 	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	assert(root.mesh_lod_threshold == threshold and game.sun.directional_shadow_max_distance == distance)
 	game._process(2)
+	assert(game.cam.fov == 62.0)
 	var settled: Vector3 = game.cam.position
 	game._process(1.99)
 	assert(game.state == "driver" and game.cam.position.is_equal_approx(settled))
@@ -385,6 +406,29 @@ func run():
 	print("Race checks passed")
 	quit()
 
+func check_scenery_paint(track: Node3D):
+	var palette := preload("res://scenery_finish.gd").new()
+	var lens := track.find_child("Beacon lens", true, false) as MeshInstance3D
+	var src := lens.material_override.duplicate() as StandardMaterial3D
+	src.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var lamp := palette.shared(src) as ShaderMaterial
+	assert(lamp and lamp == palette.shared(src))
+	assert(lamp.get_shader_parameter("glow") == src.emission)
+	assert(is_equal_approx(lamp.get_shader_parameter("intensity"), src.emission_energy_multiplier))
+	var sign := src.duplicate() as StandardMaterial3D
+	sign.albedo_texture = preload("res://landmarks_bay_flags.png")
+	sign.emission_texture = sign.albedo_texture
+	sign.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	var banner := palette.shared(sign) as ShaderMaterial
+	assert(banner.shader == lamp.shader and banner.get_shader_parameter("glow_from_atlas"))
+	assert(banner.get_shader_parameter("multiply_glow"))
+	var separate := sign.duplicate() as StandardMaterial3D
+	separate.emission_texture = preload("res://landmarks_bay_gold.png")
+	assert(palette.shared(separate) == separate)
+	var cutout := sign.duplicate() as StandardMaterial3D
+	cutout.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	assert(palette.shared(cutout) == cutout)
+
 func check_grass(track: Node3D):
 	var shader := preload("res://grass.gdshader")
 	var shoulder := track.find_child("Shoulder",true,false) as MeshInstance3D
@@ -412,7 +456,34 @@ func check_grass(track: Node3D):
 func bone_in_kart(kart: Node3D, rig: Skeleton3D, bone: String) -> Transform3D:
 	return kart.global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(rig.find_bone(bone))
 
+# Check the packing assumptions of the shared browser shader even in native CI.
+func check_web_finishes(game):
+	for kart in game.cars:
+		var checked := 0
+		for part in kart.model.find_children("*", "MeshInstance3D", true, false):
+			for i in part.mesh.get_surface_count():
+				var src := part.mesh.surface_get_material(i) as StandardMaterial3D
+				if not src: continue
+				assert(src.roughness_texture == src.metallic_texture)
+				if src.metallic_texture:
+					assert(src.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN)
+					assert(src.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE)
+				if src.ao_enabled:
+					assert(src.ao_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_RED)
+				if src.emission_texture:
+					assert(src.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY)
+				var lacquer := src.resource_name in ["Tangerine", "Bonnet"]
+				var paint: ShaderMaterial = kart.web_finish(src, lacquer)
+				assert(paint.shader == preload("res://karts/finish.gdshader"))
+				assert(paint.get_shader_parameter("baked") == src.ao_enabled)
+				assert(paint.get_shader_parameter("secondary_uv") == src.ao_on_uv2)
+				assert(paint.get_shader_parameter("relief") == src.normal_texture)
+				assert(is_equal_approx(paint.get_shader_parameter("coat"), 0.35 if lacquer else 0.0))
+				checked += 1
+		assert(checked > 0)
+
 func check_driver(game):
+	check_web_finishes(game)
 	var kart: Node3D = game.cars[0]
 	var rig: Skeleton3D = kart.find_child("Skeleton3D", true, false)
 	var wheel: Node3D = kart.find_child("Steering", true, false)
@@ -490,7 +561,16 @@ func check_moves(game):
 	assert(game.player.air > 0 and not game.player.drift)
 	game.step(dt, 1, true, false, true)
 	assert(game.player.drift and game.player.slip > 0 and game.player.slip < 0.1)
+	assert(game.marks.multimesh.visible_instance_count == 4)
 	for i in 10: game.step(dt, 1, true, false, true)
+	for i in 4:
+		var wheel: Vector3 = game.cars[0]._wheels[i].global_position
+		var point: Vector3 = game.marks.previous[i]
+		assert(Vector2(point.x,point.z).distance_to(Vector2(wheel.x,wheel.z)) < 0.001)
+		if DisplayServer.get_name() != "headless":
+			var mark: Transform3D = game.marks.multimesh.get_instance_transform(game.marks.cursor-4+i)
+			var lead := (mark.origin - mark.basis.z*0.5 - point).dot(-mark.basis.z.normalized())
+			assert(is_equal_approx(lead,0.14) or absf(lead-0.14)<0.001)
 	var wide: float = game.player.slip
 	for i in 12: game.step(dt, -1, true, false, true)
 	assert(game.player.drift and game.player.slip > 0 and game.player.slip < wide)
@@ -900,7 +980,7 @@ func check_gravity(front):
 	while front.page == "loading":
 		stages.append(front.loading_stage.text)
 		await process_frame
-	assert(front.page == "playing" and stages.has("Planting the forest") and stages.has("Building shaders"))
+	assert(front.page == "playing" and stages.has("Planting the forest") and stages.has("Shading landscape") and stages.has("Shading trees") and stages.has("Shading the kart"))
 	var lab = front.game
 	lab.set_physics_process(false)
 	var garden := preload("res://gravity/garden.gd").new()

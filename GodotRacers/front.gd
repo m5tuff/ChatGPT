@@ -12,7 +12,7 @@ const GRAPHICS := [
 	{"label": "Ultra", "scale": 1.0, "msaa": Viewport.MSAA_4X},
 ]
 var graphics_index := 2
-var experimental_handling := false
+var experimental_handling := true
 var screen := Control.new()
 var music := AudioStreamPlayer.new()
 var page := ""
@@ -415,7 +415,6 @@ func launch_lab():
 	game.return_requested.connect(return_home)
 	add_child(game)
 	await game.setup(loading_step)
-	await loading_step("Building shaders",90)
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 	await loading_step("Ready to drive!",100)

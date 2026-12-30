@@ -38,6 +38,9 @@ var bold := FontVariation.new()
 var italic := FontVariation.new()
 var tweens := {}
 
+func _init() -> void:
+	experimental.set_pressed_no_signal(true)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	bold.base_font = ThemeDB.fallback_font

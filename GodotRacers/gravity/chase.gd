@@ -1,6 +1,10 @@
 extends RefCounted
 ## GodotKart chase rig. Follow the travel frame independently of chassis yaw.
 const DISTANCE := 4.95
+const HEIGHT := DISTANCE * 0.5
+const AIM := DISTANCE * 0.4 / 1.1
+const FOV := 65.0
+const PORTRAIT_FOV := 85.0
 var origin := Vector3.ZERO
 var forward := Vector3.ZERO
 var previous_up := Vector3.UP
@@ -26,9 +30,9 @@ func follow(cam: Camera3D, dt: float, pos: Vector3, heading: Vector3, up: Vector
 	if finished: spin += 0.5*dt
 	var dir := forward.rotated(up,orbit.x+spin)
 	if Input.is_action_pressed("camera_back"): dir = -dir
-	var base := 85.0 if cam.fov>=80 else 65.0
+	var base := PORTRAIT_FOV if cam.fov>=80 else FOV
 	var distance := DISTANCE/clampf(cam.fov/base,1.0,1.1)
 	# Scale the old 1.1 back, 0.55 high, 0.4 aim point to the new model.
-	var offset := (up*(DISTANCE*0.5)-dir*distance).rotated(dir.cross(up),-orbit.y)
+	var offset := (up*HEIGHT-dir*distance).rotated(dir.cross(up),-orbit.y)
 	cam.position = origin+offset
-	cam.look_at(origin+up*(DISTANCE*0.4/1.1),up)
+	cam.look_at(origin+up*AIM,up)

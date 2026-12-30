@@ -29,6 +29,10 @@ func setup(report := Callable()):
 	course.obstacles = garden.obstacles
 	if report.is_valid(): await report.call("Preparing the kart",75)
 	add_child(car)
+	if report.is_valid():
+		garden.hide()
+		car.hide()
+		await report.call("Shading landscape",80)
 	add_child(cam)
 	add_child(engine)
 	engine.active(sound and not staged)
@@ -48,6 +52,13 @@ func setup(report := Callable()):
 		layer.add_child(touch)
 		touch.pause_requested.connect(leave)
 	reset()
+	if report.is_valid():
+		await get_tree().process_frame
+		await report.call("Shading trees",87)
+		garden.show()
+		await get_tree().process_frame
+		await report.call("Shading the kart",94)
+		car.show()
 
 func leave():
 	engine.active(false)

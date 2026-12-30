@@ -41,9 +41,11 @@ func _ready() -> void:
 	model = MODELS[driver].instantiate()
 	add_child(_suspension)
 	_suspension.add_child(model)
-	if driver == 0:
+	if OS.has_feature("web") or driver == 0:
+		var finishes := {}
 		for part in model.find_children("*", "MeshInstance3D", true, false):
-			finish_paint(part)
+			finish_paint(part, finishes)
+	if driver == 0:
 		_rig = model.get_node("Pilot/Skeleton3D")
 		_neck = _rig.find_bone("Head")
 		_drive = model.get_node("AnimationPlayer")
@@ -232,6 +234,8 @@ func _finish(unshaded := false) -> MeshInstance3D:
 	material.roughness = 0.46
 	if unshaded:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		# Match the double-sided vertex colors on the impact stars.
+		if OS.has_feature("web"): material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh.surface_set_material(0, material)
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
@@ -252,15 +256,43 @@ func motion(rev: float, time: float, hop: float, spin: float, peak := 0.36):
 		-TAU * smoothstep(0, 1, spin), shake * 0.015)
 	if driver != 0: _jets.position.y = 0.395 + height
 
-func finish_paint(body: MeshInstance3D):
+func finish_paint(body: MeshInstance3D, finishes: Dictionary):
 	for i in body.mesh.get_surface_count():
 		var finish := body.get_active_material(i) as StandardMaterial3D
+		if not finish: continue
+		var lacquer := finish.resource_name in ["Bonnet", "Tangerine"]
+		if OS.has_feature("web"):
+			if not finishes.has(finish):
+				finishes[finish] = web_finish(finish, lacquer)
+			body.set_surface_override_material(i, finishes[finish])
+			continue
 		if finish.ao_enabled:
 			finish.ao_light_affect = 0.43
-		if finish.resource_name not in ["Bonnet", "Tangerine"]: continue
+		if not lacquer: continue
 		var paint := finish.duplicate() as StandardMaterial3D
 		paint.clearcoat_enabled = true
 		paint.clearcoat = 0.35
 		paint.clearcoat_roughness = 0.24
 		paint.metallic_specular = 0.52
 		body.set_surface_override_material(i, paint)
+
+func web_finish(src: StandardMaterial3D, lacquer: bool) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://karts/finish.gdshader")
+	paint.set_shader_parameter("tint", src.albedo_color)
+	paint.set_shader_parameter("base_map", src.albedo_texture)
+	paint.set_shader_parameter("metal", src.metallic)
+	paint.set_shader_parameter("roughness_level", src.roughness)
+	paint.set_shader_parameter("packed_surface", src.metallic_texture != null)
+	paint.set_shader_parameter("surface_map", src.metallic_texture)
+	paint.set_shader_parameter("specular_level", 0.52 if lacquer else src.metallic_specular)
+	paint.set_shader_parameter("coat", 0.35 if lacquer else 0.0)
+	paint.set_shader_parameter("relief", src.normal_texture)
+	paint.set_shader_parameter("relief_strength", src.normal_scale if src.normal_enabled else 0.0)
+	paint.set_shader_parameter("occlusion", src.ao_texture)
+	paint.set_shader_parameter("secondary_uv", src.ao_on_uv2)
+	paint.set_shader_parameter("baked", src.ao_enabled)
+	paint.set_shader_parameter("glow", src.emission)
+	paint.set_shader_parameter("intensity", src.emission_energy_multiplier if src.emission_enabled else 0.0)
+	paint.set_shader_parameter("lights", src.emission_texture)
+	return paint
