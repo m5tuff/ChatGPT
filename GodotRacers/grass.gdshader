@@ -1,8 +1,9 @@
 shader_type spatial;
 
-// World-space strand slopes and cavity shading share a single texture.
+// Both maps store world-space slopes in RG and cavity shading in B.
 uniform sampler2D ground_texture : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D strands : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cells : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float roughness = 0.9;
 uniform float height_m = 0.34;
@@ -22,17 +23,20 @@ void fragment() {
     float grass = smoothstep(0.035,0.15,base.g - max(base.r,base.b));
     if (shoulder) grass = smoothstep(0.17,0.33,UV.x);
     grass *= smoothstep(0.65,0.9,n.y) * (1.0-smoothstep(fade_end*0.48,fade_end,dist));
-    // Smaller strands on mown lawns. Derivatives stay outside the grass mask
-    // so hardware mip selection also works along the edges of a patch.
-    vec2 p = world.xz * (0.10 / height_m);
-    vec2 dx = dFdx(p);
-    vec2 dy = dFdy(p);
+    // Scale each layer from its original world-space repeat. Mown lawns
+    // retain half the repeat distance of the forest shoulders.
+    float strand_scale = 0.17 / (3.0 * height_m);
+    float cell_scale = 0.10 / (2.0 * height_m);
+    vec2 dx = dFdx(world.xz);
+    vec2 dy = dFdy(world.xz);
     if (grass > 0.002) {
-        vec3 bump = textureGrad(strands, p, dx, dy).rgb;
-        vec3 slope = vec3(bump.r-0.5, 0.0, bump.g-0.5);
+        vec3 fine = textureGrad(strands, world.xz*strand_scale, dx*strand_scale, dy*strand_scale).rgb;
+        vec3 broad = textureGrad(cells, world.xz*cell_scale, dx*cell_scale, dy*cell_scale).rgb;
+        vec2 relief = (broad.rg-0.5) + (fine.rg-0.5)*0.66;
+        vec3 slope = vec3(relief.x, 0.0, relief.y);
         slope -= n * dot(n, slope);
         NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX)*slope) * (1.65*grass));
-        base *= 1.0 - 0.32 * grass * (1.0-bump.b);
+        base *= 1.0 - 0.32 * grass * (1.0 - mix(broad.b, fine.b, 0.35));
     }
     ALBEDO = base;
     ROUGHNESS = roughness;

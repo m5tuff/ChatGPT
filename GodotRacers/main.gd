@@ -44,6 +44,7 @@ func _grass(source: StandardMaterial3D, mown: bool) -> ShaderMaterial:
 	var turf := ShaderMaterial.new()
 	turf.shader = preload("res://grass.gdshader")
 	turf.set_shader_parameter("strands", preload("res://strand_bump.png"))
+	turf.set_shader_parameter("cells", preload("res://grass_cells.png"))
 	turf.set_shader_parameter("ground_texture", source.albedo_texture)
 	turf.set_shader_parameter("tint", source.albedo_color)
 	turf.set_shader_parameter("roughness", source.roughness)
