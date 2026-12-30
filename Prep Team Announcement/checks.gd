@@ -312,6 +312,15 @@ func check_visits(q) -> bool:
     var player_screen=q.laptop.get_parent().get_node("Screenprojectdesk")
     if player_screen.mesh!=desks_node.parts.Screenprojectdesk:return false
     print("21:9 panel dimensions checked for player and all desk variants")
+    var station=q.laptop.get_parent()
+    var right=station.get_node("SideScreenmailbox")
+    if right.position.x<=0 or right.mesh!=desks_node.parts.SideScreenmailbox:return false
+    if absf(player_screen.global_position.x-q.SCREEN.x)>.001:return false
+    for key in ["SideScreenmailbox","SideScreenprojectdesk","SideOffScreenmailbox"]:
+        var bounds:Vector3=desks_node.parts[key].get_aabb().size
+        if absf(bounds.x/bounds.y-16./9.)>.001:return false
+    var left_count:=0
+    var right_count:=1 # Desk 06
     var by_size:={}
     for pool in desks_node.candidates.values():
         for item in pool:
@@ -332,10 +341,22 @@ func check_visits(q) -> bool:
         var powered: bool = q.staff.actors.has(id)
         var off := props.count("OffScreenmailbox")+props.count("OffCanvas0")
         if off!=(0 if powered else props.count("Display")+props.count("PenMount")): return false
+        var side_screens=props.filter(func(n):return n.begins_with("SideScreen") or n=="SideOffScreenmailbox")
+        if side_screens.size()!=props.count("SideDisplay"):return false
+        if "SideDisplay" in props:
+            if "PenMount" in props or id==0 or side_screens.size()!=1:return false
+            if ("SideOffScreenmailbox" in props)==powered:return false
+            var stand:Transform3D=layout[props.find("SideDisplay")][1]
+            if stand!=layout[props.find(side_screens[0])][1]:return false
+            if stand.basis.z.x*stand.origin.x>=0:return false
+            if stand.origin.x<0:left_count+=1
+            else:right_count+=1
         if id==44 and props.filter(func(n):return n.begins_with("Buzz")).size()<60:return false
         if "PenMount" in props:
             if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas") or n=="OffCanvas0"): return false
             tablets += 1
+    print("Side panels left ",left_count," right ",right_count," tablets ",tablets)
+    if left_count!=17 or right_count!=18 or tablets!=8:return false
     var counts := {}
     var mobile := 0
     for worker in q.people:

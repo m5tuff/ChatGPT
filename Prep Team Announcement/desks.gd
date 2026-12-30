@@ -1,4 +1,5 @@
 extends Node3D
+const PANELS := preload("res://widescreen.gd")
 const KIT := preload("res://DeskKit.glb")
 const TABLETS := [3,13,18,24,30,37,43,47]
 const CAFFEINE := 44
@@ -137,6 +138,14 @@ func decorate(id:int) -> void:
     # Preserve the seeded accessory layout after centring the panel.
     if id!=REMINDERS:jitter(.008)
     var display_x := -.286*hand if pen else 0.
+    var dual:=not pen and id not in PANELS.SINGLE
+    if dual:
+        var side:=-1 if id in PANELS.LEFT else 1
+        display_x=-PANELS.SHIFT*side
+        var mount:=PANELS.secondary(side,Z)
+        layout.append(["SideDisplay",mount])
+        var art:="SideScreenprojectdesk" if id%3 else "SideScreenmailbox"
+        layout.append([art if powered else "SideOffScreenmailbox",mount])
     put("Display",display_x)
     put(("Screenmailbox" if id%3 else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
     if pen:
@@ -165,7 +174,7 @@ func decorate(id:int) -> void:
     if id%4 == 1 or id==OVERFLOW:
         put("Satchel",-.667,.195,jitter(.38),0)
     if id in QUIET:
-        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.16+jitter(.15),jitter(.22))
+        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.004+jitter(.033),jitter(.22))
         return
     if not occupied:
         arrange(id,pen)
@@ -221,6 +230,7 @@ func decorate(id:int) -> void:
 func register_prop(id:int,item:Array):
     var key:String=item[0]
     if key in ["Tray","Shell","Display","Input","Basket","Satchel","PenMount","Palm","Books","Coin"]:return
+    if key.begins_with("Side"):return
     if key.begins_with("Screen") or key.begins_with("Canvas") or key.begins_with("Off"):return
     if key=="Contact" or key.begins_with("Memo") or key.begins_with("Sketch"):return
     # Avoid buried cans. Keep the two outside faces, loose cans, and exposed tops.
@@ -256,10 +266,10 @@ func arrange(id:int,tablet:bool):
     var side:=1 if (id+floori(id/6.))%2 else -1
     var style:=id%6
     var ink:=rng.randi_range(0,5)
-    put("Palm" if style!=4 else "Books",side*.87,-.37,0,Z,0,.565 if style!=4 else 1.)
-    put(["Fan","Lamp","Clock","Printer","Lamp","Radio"][style],-side*.862,-.368,.08*side,Z,0,.79)
-    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.842,-.095,-side*.035)
-    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,-.073,side*.04,Z,0,.76)
+    put("Palm" if style!=4 else "Books",side*.87,-.405,0,Z,0,.43 if style!=4 else 1.)
+    put(["Fan","Clock","Clock","Printer","Books","Radio"][style],-side*.862,-.429,.04*side,Z,0,.63)
+    put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.858,.005,-side*.035)
+    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,.005,side*.04,Z,0,.76)
     # A matched writing set, book pile and drink in reach of the left hand.
     var swap:=id%5 in [0,2]
     var book_x:=.874 if swap else -.865
@@ -314,6 +324,9 @@ func add_contacts():
         var p:=b.get_center()
         var size:=Vector3(b.size.x*1.38,1,b.size.z*1.4)
         if key=="Palm":size=Vector3(.26,1,.26)
+        if key=="SideDisplay":
+            size=Vector3(.215,1,.20)
+            p=item[1]*Vector3(0,0,-.218)
         if key=="Display":size=Vector3(.43,1,.26)
         if key=="Input":size=Vector3(.63,1,.29);p.x=0.
         p.y=Z+.00035

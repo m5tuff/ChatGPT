@@ -12,7 +12,7 @@ func shoot():
     camera.current=true
     q.ui.hide()
     q.arms.hide()
-    for id in [0]:
+    for id in [6,1]:
         var desk=scene.get_node("Office/desk" if id==0 else "Office/desk_%03d"%id)
         var base=desk.transform.rotated_local(Vector3.UP,PI)
         var worker=q.staff.actors.get(id)

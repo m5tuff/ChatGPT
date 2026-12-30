@@ -1,4 +1,5 @@
 extends Node3D
+const PANELS := preload("res://widescreen.gd")
 
 const CAPTIONS := preload("res://song_captions.gd")
 const SONG = preload("res://anthem.mp3")
@@ -100,7 +101,7 @@ func _ready() -> void:
     ui.draw.connect(paint)
     var station_origin:Vector3=$"../Office/desk_006".global_position
     HOME = station_origin + Vector3(0,1,-.936)
-    SCREEN = station_origin + Vector3(0,1.07,.174)
+    SCREEN = station_origin + Vector3(PANELS.SHIFT,1.07,.174)
     EYE = station_origin + Vector3(0,1.22,-.936)
     REST = station_origin + Vector3(-.858,.709,-.344)
     add_child(seat)
@@ -159,9 +160,10 @@ func _ready() -> void:
             if keep.is_empty():continue
             arrays[Mesh.ARRAY_INDEX]=keep
         var shift:=Vector3.ZERO
+        if mat.resource_name=="MI_Plant3":shift=Vector3(-.085,0,-.045)
         if bounds.position.y>.65 and bounds.position.z>.19:
             if bounds.end.x<-.75:shift=Vector3(1.48,0,.034)
-            elif bounds.position.x>.70:shift=Vector3(.0,0,-.385)
+            elif bounds.position.x>.70:shift=Vector3(.0,0,-.226)
         for j in v.size():v[j]+=shift
         arrays[Mesh.ARRAY_VERTEX]=v
         for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1):arrays[channel]=null
@@ -169,12 +171,13 @@ func _ready() -> void:
         revised.surface_set_material(revised.get_surface_count()-1,mat)
     surface.mesh=revised
     var parts:Dictionary=$"../IndustrialCeiling/Workstations".parts
-    for key in ["Display","Screenprojectdesk"]:
+    for key in ["Display","Screenprojectdesk","SideDisplay","SideScreenmailbox"]:
         var prop:=MeshInstance3D.new()
         prop.mesh=parts[key]
         prop.name=key
         station.add_child(prop)
-        prop.position=Vector3.UP*.661
+        if key.begins_with("Side"):prop.transform=PANELS.secondary(1,.661)
+        else:prop.position=Vector3(-PANELS.SHIFT,.661,0)
     var furniture := StaticBody3D.new()
     station.add_child(furniture)
     for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
