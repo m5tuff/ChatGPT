@@ -2,6 +2,8 @@ extends SceneTree
 func _initialize():
     shoot.call_deferred()
 func shoot():
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+    root.content_scale_size=Vector2i.ZERO
     var scene=load("res://main.tscn").instantiate()
     root.add_child(scene)
     var q=scene.get_node("Quest")
@@ -15,6 +17,7 @@ func shoot():
     camera.position=Vector3(7.5,12,3.39)
     camera.rotation.x=-PI/2
     camera.near=9.51
+    print(root.size,root.get_visible_rect())
     scene.get_node("World").environment.ambient_light_energy=.62
     scene.get_node("Daylight").shadow_enabled=false
     for node in scene.get_node("IndustrialCeiling").get_children():
