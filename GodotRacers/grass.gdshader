@@ -35,7 +35,7 @@ void fragment() {
         vec2 relief = (broad.rg-0.5) + (fine.rg-0.5)*0.66;
         vec3 slope = vec3(relief.x, 0.0, relief.y);
         slope -= n * dot(n, slope);
-        NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX)*slope) * (1.65*grass));
+        NORMAL = normalize(NORMAL + (mat3(VIEW_MATRIX)*slope) * (3.30*grass));
         base *= 1.0 - 0.32 * grass * (1.0 - mix(broad.b, fine.b, 0.35));
     }
     ALBEDO = base;
