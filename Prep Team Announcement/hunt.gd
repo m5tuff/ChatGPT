@@ -10,7 +10,7 @@ var q
 var scan:=0.
 var cooldown:=0.
 var heat:=ShaderMaterial.new()
-var thermal:=ColorRect.new()
+var thermal:=MeshInstance3D.new()
 var armed:=false
 var recharge:=0.
 var clock:=0.
@@ -22,13 +22,15 @@ func setup(game,desks):
     q=game
     pool=desks.candidates
     heat.shader=RADAR
-    thermal.material=heat
-    thermal.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    heat.render_priority=127
+    thermal.mesh=QuadMesh.new()
+    thermal.mesh.size=Vector2(2,2)
+    thermal.material_override=heat
+    thermal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    thermal.extra_cull_margin=256.
+    thermal.ignore_occlusion_culling=true
     thermal.hide()
-    var layer=q.ui.get_parent()
-    layer.add_child(thermal)
-    layer.move_child(thermal,q.ui.get_index())
-    thermal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    q.add_child(thermal)
     hover.shader=preload("res://outline.gdshader")
     print("Workstation layout entries ",desks.total)
 
@@ -56,12 +58,9 @@ func start_wave():
         q.add_child(marker)
         marker.global_transform=item.pose
         item.marker=marker
-        item.need=-1
-        if wave>=5 and (active.size()==1 or item.label in ["radio","phone","calculator","clock","speaker"]):item.need=1
         active.append(item)
         if active.size()==count:break
     assert(active.size()==count)
-    ensure_affordable()
     q.stop_song()
     q.source.position=active[0].box.get_center()
     q.audio.emitters=positions()
@@ -77,19 +76,6 @@ func start_wave():
     else:
         q.audio.update(q.get_viewport().get_camera_3d(),q.source.position)
     q.note("Round %d   ·   %d playing"%[wave,count])
-
-# Leave enough hand-mutable devices to earn the screwdriver even if
-# the player spends their balance on a different upgrade mid-round.
-func ensure_affordable():
-    if wave<5 or q.owned[1]:return
-    var funds:int=q.points
-    for item in active:
-        if item.need<0:funds+=3
-    for item in active:
-        if funds>=q.COSTS[1][0]:break
-        if item.need>=0:
-            item.need=-1
-            funds+=3
 
 func positions()->Array[Vector3]:
     var out:Array[Vector3]=[]
@@ -133,7 +119,7 @@ func aim()->bool:
     return not selected.is_empty()
 
 func equipped()->bool:
-    return not selected.is_empty() and (selected.need<0 or q.owned[selected.need])
+    return not selected.is_empty()
 
 func mute():
     if not equipped() or q.finished or not q.near(selected.box.get_center()):return
@@ -166,12 +152,12 @@ func remove_source(item:Dictionary):
         scan=0.
         if wave==WAVES.size():q.end_shift("Silence achieved. All 15 rounds cleared.")
         else:
-            q.remaining=q.quiet_gap()
+            q.require_work()
             q.note("+3 SP   ·   Round %d cleared"%wave)
     else:q.note("+3 SP   ·   %d still playing"%active.size())
 
 func ping():
-    if not available() or not q.owned[3] or active.is_empty() or cooldown>0:return
+    if not available() or not q.owned[2] or active.is_empty() or cooldown>0:return
     scan=4.
     cooldown=12.
     q.note("Radar   ·   %d signals"%active.size())
@@ -191,22 +177,20 @@ func available()->bool:
     return q.stage==3 and not (q.finished or q.seated or q.moving or q.dialogue or q.shopping or q.opening.greeting or q.opening.mode!="")
 
 func can_fire()->bool:
-    return armed and q.owned[5] and available()
+    return armed and q.owned[4] and available()
 
 func fire_hint()->String:
     if recharge>0:return "Recharge %.1fs   ·   Scroll for hand"%recharge
-    if not selected.is_empty() and not equipped():return "Needs screwdriver   ·   Scroll for hand"
     return "Click to pulse   ·   Scroll for hand"
 
 func fire():
     if not can_fire() or recharge>0:return
     var cam:Camera3D=q.get_viewport().get_camera_3d()
-    var level:int=q.levels[5]
+    var level:int=q.levels[4]
     var cutoff:=cos(deg_to_rad(q.CONE[level]))
     var hits:=0
     recharge=4.
     for item in active.duplicate():
-        if item.need>=0 and not q.owned[item.need]:continue
         var offset:Vector3=item.box.get_center()-cam.global_position
         if offset.length()<=q.REACH[level] and -cam.global_basis.z.dot(offset.normalized())>=cutoff:
             remove_source(item)
@@ -223,26 +207,18 @@ func update(dt:float):
     var cam:Camera3D=q.get_viewport().get_camera_3d()
     mix_voices(cam)
     thermal.visible=scan>0 and available()
-    var spots:=PackedVector4Array()
-    if thermal.visible:spots.resize(30)
-    var n:=0
     for item in active:
         var marker:MeshInstance3D=item.marker
         marker.visible=item==selected and q.focused=="device" and not thermal.visible
         if marker.visible:marker.material_override=hover
-        if thermal.visible:
-            var p:Vector3=item.box.get_center()
-            if cam.is_position_behind(p):continue
-            var uv:Vector2=cam.unproject_position(p)/q.ui.size
-            var radius:=.066+.42/(1.+cam.global_position.distance_to(p))
-            spots[n]=Vector4(uv.x,uv.y,radius,0.)
-            n+=1
     if thermal.visible:
+        var spots:=PackedVector3Array(positions())
+        spots.resize(30)
         heat.set_shader_parameter("sources",spots)
-        heat.set_shader_parameter("count",n)
+        heat.set_shader_parameter("count",active.size())
 
 func waves(cam:Camera3D,p:Vector3):
-    if cam.is_position_behind(p) or cam.global_position.distance_to(p)>q.RANGES[q.levels[4]]:return
+    if cam.is_position_behind(p) or cam.global_position.distance_to(p)>q.RANGES[q.levels[3]]:return
     var pos:=cam.unproject_position(p)
     for i in 3:
         var t:=fmod(clock*1.1+i/3.,1.)
@@ -261,7 +237,7 @@ func draw_gun():
     for i in 5:
         var at:=tip.lerp(end,i*.073)
         ui.draw_circle(at,54.+i*2.,q.INK,true,-1,true)
-        ui.draw_circle(at,50.+i*2.,glow if i<q.levels[5] else Color("506174"),true,-1,true)
+        ui.draw_circle(at,50.+i*2.,glow if i<q.levels[4] else Color("506174"),true,-1,true)
     ui.draw_line(tip.lerp(end,.32),end,q.INK,125,true)
     ui.draw_line(tip.lerp(end,.32),end,Color("405261"),108,true)
     ui.draw_line(tip.lerp(end,.39),tip.lerp(end,.8),q.INK,41,true)
@@ -277,8 +253,9 @@ func draw():
     if q.stage!=3:return
     q.write("Round %d/15   ·   %d left"%[wave,active.size()],Vector2(839,49),16,q.CREAM)
     if not available():return
-    for item in active:waves(cam,item.box.get_center())
+    if not thermal.visible:
+        for item in active:waves(cam,item.box.get_center())
     if can_fire():draw_gun()
-    if q.owned[3]:
+    if q.owned[2]:
         q.card(Rect2(881,73,250,33),q.INK)
         q.write("Radar   ·   Right-click" if cooldown<=0 else ("Scanning…" if scan>0 else "Radar ready in %ds"%ceili(cooldown)),Vector2(898,96),16,q.MINT)

@@ -50,7 +50,10 @@ func run() -> void:
     for i in 36:
         scene.walk(Vector3.FORWARD,1./60)
         colleague._physics_process(1./60)
-        pushed=pushed or colleague.give.length()>.05
+        if colleague.give.length()>.081:
+            fail("Excessive nudge")
+            return
+        pushed=pushed or colleague.give.length()>.015
     if not pushed or p.position.z>-.7 or colleague.give.length()>.01:
         fail("NPC passage or recovery %s %s %s"%[pushed,p.position,colleague.give])
         return
@@ -164,6 +167,12 @@ func run() -> void:
     if q.remaining<5 or q.remaining>10 or q.source.playing:
         fail("Laptop mute did not give a quiet gap")
         return
+    q.tick_audio(30.)
+    if not q.awaiting_work or q.stage!=2:
+        fail("Laptop work gate")
+        return
+    q.seat.look_at(q.button.position)
+    q.press_primary(q.focus())
     q.tick_audio(10.1)
     if q.stage!=3 or not q.source.playing:
         fail("Office hunt did not start")
@@ -185,7 +194,7 @@ func run() -> void:
         fail("Interrupted Scrum request")
         return
     q.update_hold("scrum",4.9)
-    if q.seconds != 70 or q.hunt.active.size()!=1:
+    if q.seconds != 75 or q.hunt.active.size()!=1:
         fail("Time request or source count")
         return
     q.press_primary("boss")
@@ -204,7 +213,7 @@ func run() -> void:
         return
     var hunt=q.hunt
     var total:=0
-    var spent:=27
+    var spent:=15
     var seen:={}
     var eyes:Camera3D=p.get_node("Eyes")
     for wave in range(1,16):
@@ -212,6 +221,21 @@ func run() -> void:
             if q.remaining<5 or q.remaining>10 or q.source.playing:
                 fail("Round gap")
                 return
+            q.tick_audio(60.)
+            if not q.awaiting_work or hunt.wave!=wave-1:
+                fail("Round advanced without work")
+                return
+            q.seated=true
+            q.tick_audio(60.)
+            if not q.awaiting_work or hunt.wave!=wave-1:
+                fail("Sitting alone started a wave")
+                return
+            q.seat.look_at(q.button.position)
+            q.press_primary(q.focus())
+            if q.awaiting_work:
+                fail("Task click failed to resume")
+                return
+            q.seated=false
             q.tick_audio(q.remaining-.1)
             if q.source.playing:
                 fail("Next wave early")
@@ -221,10 +245,10 @@ func run() -> void:
         if hunt.active.size()!=count or hunt.wave!=wave or hunt.voices.size()!=count:
             fail("Wave size %d"%wave)
             return
-        if wave in [4,5,9]:
-            var index:int={4:3,5:1,9:0}[wave]
+        if wave in [4,9]:
+            var index:int={4:2,9:0}[wave]
             q.press_primary("boss")
-            q.pointer=Vector2(350,130+index*69)
+            q.pointer=Vector2(350,130+index*82)
             q.press_primary(q.shop_focus())
             var balance:int=q.points
             q.press_primary(q.shop_focus())
@@ -236,7 +260,7 @@ func run() -> void:
         hunt.update(.1)
         var desks:={}
         for obj in hunt.active:
-            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible or hunt.thermal.visible!=q.owned[3]:
+            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible or hunt.thermal.visible!=q.owned[2]:
                 fail("Repeated location or radar visibility")
                 return
             if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.35)>.005):
@@ -259,13 +283,13 @@ func run() -> void:
         if wave in [10,11,12,15]:
             var before:int=q.points
             q.press_primary("boss")
-            for idx in ([2,4,5] if wave<15 else [4]):
-                q.pointer=Vector2(350,130+idx*69)
+            for idx in ([1,3,4] if wave<15 else [3]):
+                q.pointer=Vector2(350,130+idx*82)
                 q.press_primary(q.shop_focus())
             q.press_primary("close")
             spent+=before-q.points
             hunt.armed=false
-            if q.levels[4]!=mini(wave-9,4) or q.levels[2]!=mini(wave-9,3) or q.levels[5]!=mini(wave-9,3):
+            if q.levels[3]!=mini(wave-9,4) or q.levels[1]!=mini(wave-9,3) or q.levels[4]!=mini(wave-9,3):
                 fail("Upgrade levels")
                 return
         if wave==15:
@@ -295,7 +319,7 @@ func run() -> void:
                 fail("Aim on "+item.label)
                 return
             q.press_primary("device")
-            var hold_time:float=[5.,3.,1.,0.][q.levels[2]]
+            var hold_time:float=[5.,3.,1.,0.][q.levels[1]]
             if hold_time>0:
                 q.update_hold("device",hold_time-.1)
                 if q.opening.mode!="":
@@ -315,7 +339,7 @@ func run() -> void:
                 if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
                     fail("Wrong emitter removed")
                     return
-    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=237 or q.points!=total*3-spent:
+    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=225 or q.points!=total*3-spent:
         fail("Silence route")
         return
     print("15 waves, ",total," distinct sources, independent mutes, radar, cooldown, economy and both wins checked")

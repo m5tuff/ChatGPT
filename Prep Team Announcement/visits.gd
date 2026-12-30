@@ -113,6 +113,8 @@ func pose_at_chair(time: float) -> void:
     collider.position.y = capsule.height / 2
     role.position.y = capsule.height+.15
     animation.seek(2 + clampf(time - 1.2, 0, 1.35), true)
+    if time>.2 and time<1.6:
+        rest_arms(smoothstep(.2,.62,time)*(1.-smoothstep(1.16,1.6,time)))
 
 func change(next: State) -> void:
     elapsed = 0
@@ -156,6 +158,27 @@ func travel(delta: float) -> void:
         if waypoints.is_empty() and state!=State.SEEK:
             change(State.TALK if state == State.WALK else State.SIT)
 
+# Swing bones in character space, retaining each rig's own twist and lengths.
+func aim_limb(joint:String,child:String,direction:Vector3,weight:float):
+    var rig:Skeleton3D=expression.rig
+    var i:=rig.find_bone(joint)
+    var j:=rig.find_bone(child)
+    if i<0 or j<0:return
+    var parent:=rig.get_bone_parent(i)
+    var old_axis:=rig.get_bone_global_pose(j).origin-rig.get_bone_global_pose(i).origin
+    var desired:=rig.global_basis.inverse()*global_basis*direction
+    var parent_space:=rig.get_bone_global_pose(parent).basis.inverse()
+    var swing:=Quaternion((parent_space*old_axis).normalized(),(parent_space*desired).normalized())
+    rig.set_bone_pose_rotation(i,Quaternion.IDENTITY.slerp(swing,weight)*rig.get_bone_pose_rotation(i))
+
+func rest_arms(weight:float,startle:=0.,gesture:=0.):
+    for suffix in [".L",".R"]:
+        var sign_x:float=-1. if suffix==".L" else 1.
+        var lift:float=gesture if suffix==".R" else 0.
+        aim_limb("UpperArm"+suffix,"Forearm"+suffix,Vector3(sign_x*(.22+.24*startle),-1.,-.08-.16*lift),weight)
+        aim_limb("Forearm"+suffix,"Palm"+suffix,Vector3(-sign_x*.46,-.47+.35*startle+.89*lift,-1.),weight)
+        aim_limb("Palm"+suffix,"Fingers"+suffix,Vector3(-sign_x*.36,-.22+.38*lift,-1.),weight)
+
 func conversation(delta: float) -> void:
     face(partner.position, delta)
     var answering := elapsed >= 3.45
@@ -190,12 +213,14 @@ func yield_space(delta:float) -> void:
     away.y = 0
     var sitting := state == State.WORK
     var target := Vector3.ZERO
-    if not quest.seated and away.length() < .64:
-        var lateral:Vector3 = base.basis.x if sitting else quest.player.basis.x
-        var side_dir:Vector3 = lateral if away.dot(lateral)>=0 else -lateral
-        var dir:Vector3 = side_dir if sitting else (away.normalized()+side_dir*.85).normalized()
-        target = dir*minf(.64-away.length(),.20 if sitting else .51)
-    give = give.move_toward(target,delta*(2.9 if target!=Vector3.ZERO else 1.3))
+    if not quest.seated and away.length()<.53:
+        var dir:=away.normalized()
+        if sitting:
+            var lateral:=base.basis.x
+            dir=dir*.65+lateral*dir.dot(lateral)*.35
+        target=dir*(.045 if sitting else .075)*(1.-smoothstep(.22,.53,away.length()))
+    give=give.lerp(target,1.-exp(-delta*15.))
+    if give.length()<.0001:give=Vector3.ZERO
     if not give.is_zero_approx():
         var body := collider.get_parent() as CharacterBody3D
         var hit := KinematicCollision3D.new()
@@ -210,7 +235,8 @@ func simulate(delta: float) -> void:
         var scene_time:float=quest.opening.time
         var looking:bool=home==7 and quest.opening.mode=="look"
         expression.update(delta,looking and scene_time>1.45 and scene_time<2.09,looking,false)
-        if looking and scene_time>=5. and scene_time<5.55:
+        if looking and ((scene_time>.56 and scene_time<1.43) or (scene_time>=5. and scene_time<5.72)):
+            expression.shader.set_shader_parameter("shut",false)
             expression.shader.set_shader_parameter("expression",2)
             expression.last=-1
         if not looking: animation.seek(fmod(Time.get_ticks_msec()*.001,2.),true)
@@ -257,6 +283,12 @@ func advance(delta: float) -> void:
             animation.seek(6+fmod(elapsed,2.) if elapsed<2.8 else 3.5,true)
             if not quest.dialogue: head_home()
         State.WORK:
+            if guest and guest.state==State.TALK:
+                var t:float=guest.elapsed
+                animation.seek(fmod(elapsed,2.),true)
+                rest_arms(smoothstep(0.,.42,t)*(1.-smoothstep(6.08,6.6,t)))
+                next_sample=elapsed
+                return
             if elapsed >= next_sample:
                 var dist := position.distance_squared_to(quest.seat.position if quest.seated else quest.player.position)
                 next_sample = elapsed + (.05 if dist<25 else (.16 if dist<100 else .6))

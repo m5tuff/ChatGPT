@@ -122,9 +122,18 @@ func cut(delta:float):
             # Pitch just the head toward the sound, keeping his hips on the chair.
             var sk:Skeleton3D=ravi.expression.rig
             var head:int=ravi.expression.joint
-            sk.set_bone_pose_rotation(head,rest_head*Quaternion(Vector3.RIGHT,.29*react))
+            # Re-sample the sitting pose so the recoil never accumulates.
+            ravi.animation.seek(0.,true)
+            var jump:=smoothstep(.49,.74,time)*(1.-smoothstep(.79,1.43,time))
+            jump+=smoothstep(5.,5.18,time)*(1.-smoothstep(5.23,5.87,time))
+            var ask:=smoothstep(1.24,1.64,time)*(1.-smoothstep(2.07,2.77,time))
+            var chest:=sk.find_bone("Chest")
+            sk.set_bone_pose_rotation(chest,sk.get_bone_pose_rotation(chest)*Quaternion(Vector3.RIGHT,-.16*jump+.045*ask))
+            ravi.rest_arms(smoothstep(.12,.62,time),jump,ask)
+            var nod:=.29*react-.13*jump+.06*ask*sin(10.*time)
+            sk.set_bone_pose_rotation(head,rest_head*Quaternion(Vector3.RIGHT,nod)*Quaternion(Vector3.BACK,.145*ask-.075*jump))
             q.seat.basis=start_view.slerp(view,smoothstep(0.,1.02,time)).slerp(Basis.looking_at(aim-q.EYE),smoothstep(5.42,6.32,time))
-            q.seat.fov=75.-32.*smoothstep(.15,1.22,time)+32.*smoothstep(5.33,6.32,time)
+            q.seat.fov=75.-39.*smoothstep(.15,1.22,time)+39.*smoothstep(5.33,6.32,time)
             if before<1.38 and time>=1.38:
                 voice.stream=RAVI
                 voice.play()
@@ -133,8 +142,13 @@ func cut(delta:float):
                 q.transfer(true,aim)
             if time>=6.35:
                 mode=""
-                sk.set_bone_pose_rotation(head,rest_head)
+                var final_head:=sk.get_bone_pose_rotation(head)
+                var recover:=func(progress:float):
+                    ravi.animation.seek(0.,true)
+                    ravi.rest_arms(1.-smoothstep(.38,1.,progress))
+                    sk.set_bone_pose_rotation(head,final_head.slerp(rest_head,progress))
                 var t:Tween=q.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+                t.tween_method(recover,0.,1.,.86)
                 t.tween_property(ravi,"rotation:y",lerp_angle(ravi.rotation.y,ravi.heading,1.),.86)
                 t.tween_property(ravi.chair,"rotation:y",lerp_angle(ravi.chair.rotation.y,ravi.heading+PI,1.),.86)
         "close":
@@ -214,10 +228,10 @@ func line(words:String,y:float,size:int,heavy:=false,gold:=false):
 
 func titles():
     var t:float=q.playhead()
-    if t>=2.28 and t<3.78: line("Ladies and gentlemen,",324,54,true)
+    if t>=2.28 and t<3.78: line("LADIES AND GENTLEMEN,",324,54,true)
     elif t>=3.78 and t<6.4:
-        line("I have an important",294,49,true)
-        line("corporate update.",354,49,true)
+        line("I HAVE AN IMPORTANT",294,49,true)
+        line("CORPORATE UPDATE.",354,49,true)
     elif t>=10.08 and t<19.65:
         var zoom:=lerpf(.85,1.30,(t-10.08)/9.57)
         q.ui.draw_set_transform(Vector2(576,324)*(1.-zoom),0.,Vector2.ONE*zoom)

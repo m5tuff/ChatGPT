@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prep Team Announcement</title>
+$GODOT_HEAD_INCLUDE
+<style>
+*{box-sizing:border-box}
+body,canvas{margin:0;display:block;background:#0d2028;color:#fff4db;overflow:hidden;font-family:system-ui,sans-serif}
+canvas{outline:none}
+main{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#21434a,#0d2028 75%);text-align:center}
+section{width:min(90vw,540px)}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;margin:0 0 42px;line-height:1.04}
+button{color:#0d2028;background:#80f2d3;border:0;border-radius:12px;width:190px;height:56px;font-size:21px;font-weight:700;cursor:pointer}
+button:hover,button:focus{background:#ffcf74}
+svg{display:block;width:40px;height:40px;margin:auto;animation:rotate 2.4s linear infinite}
+@keyframes rotate{to{transform:rotate(360deg)}}
+progress{width:80%;height:10px;accent-color:#80f2d3;margin:24px 0 10px}
+output{display:block;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="cover"><section><h1>Prep Team<br>Announcement</h1>
+<button id="start">Start</button>
+<div id="loading" hidden>
+<svg viewBox="-20 -20 40 40" fill="none" stroke="#ffcf74" stroke-width="6" aria-hidden="true">
+<circle r="11"/><path d="M0 -18v6M0 18v-6M-18 0h6M18 0h-6"/><path transform="rotate(45)" d="M0 -18v6M0 18v-6M-18 0h6M18 0h-6"/>
+</svg>
+<progress id="bar" max="100"></progress><output id="label">Preparing download…</output>
+</div></section></main>
+<script src="$GODOT_URL"></script>
+<script>
+const config=$GODOT_CONFIG;
+const button=document.querySelector('#start'), loading=document.querySelector('#loading');
+const bar=document.querySelector('#bar'), label=document.querySelector('#label');
+window.officeProgress=(p,text)=>{
+  bar.value=p;
+  label.textContent=text+' · '+Math.floor(p)+'%';
+};
+window.officeReady=()=>{
+  document.querySelector('#cover').hidden=true;
+  document.querySelector('#cover').style.display='none';
+  document.querySelector('canvas').focus();
+};
+button.onclick=async()=>{
+  button.hidden=true; loading.hidden=false;
+  try {
+    const engine=new Engine(config);
+    await engine.startGame({canvas:document.querySelector('canvas'),onProgress(current,total){
+      if(total>0) window.officeProgress(65*Math.min(1,current/total),'Downloading game');
+    }});
+  }catch(error){
+    label.textContent='Loading failed. Refresh to retry.';
+    bar.hidden=true; loading.querySelector('svg').style.animationPlayState='paused';
+    console.error(error);
+  }
+};
+</script>
+</body></html>

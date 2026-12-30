@@ -9,14 +9,14 @@ var audio := preload("res://soundtrack.gd").new()
 var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
-const ITEMS := ["Signal meter","Precision screwdriver","Mute speed","Thermal radar","Wave visibility","Pulse gun"]
-const COSTS := [[6],[12],[5,15,32],[9],[4,9,16,24],[18,33,54]]
+const ITEMS := ["Signal meter","Mute speed","Thermal radar","Wave visibility","Pulse gun"]
+const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54]]
 const SECONDS := [5.,3.,1.,0.]
 const RANGES := [1.5,3.,5.,8.,12.]
 const REACH := [0.,4.,7.,11.]
 const CONE := [0.,19.,30.,43.]
-var levels:=[0,0,0,0,0,0]
-var owned:=[false,false,false,false,false,false]
+var levels:=[0,0,0,0,0]
+var owned:=[false,false,false,false,false]
 var shopping := false
 var pointer := Vector2(576,324)
 var people: Array[Node3D] = []
@@ -255,9 +255,15 @@ func advance() -> void:
             hunt.start_wave()
             note("A / S / D   Stand up to investigate")
 
+var awaiting_work:=false
+
+func require_work():
+    awaiting_work=true
+    remaining=quiet_gap()
+
 func mute_laptop() -> void:
     stop_song()
-    remaining = quiet_gap()
+    require_work()
     points += 1
     note("Laptop muted   +1 SP")
 
@@ -274,6 +280,9 @@ func complete_task() -> void:
         remaining = 2.4
     click_time = .18
     work += 1
+    if seated and awaiting_work:
+        awaiting_work=false
+        note("Task filed   ·   Back to work")
     refresh_screen()
     pressure = maxf(0,pressure-9)
     if pressure<50: warned=false
@@ -295,8 +304,7 @@ func buy(index:int):
     points-=price
     levels[index]+=1
     owned[index]=true
-    if index==5:hunt.armed=true
-    hunt.ensure_affordable()
+    if index==4:hunt.armed=true
     note(ITEMS[index]+" equipped")
 
 func request_time() -> void:
@@ -546,7 +554,7 @@ func update_hold(what: String, delta: float) -> void:
         return
     var duration := .5 if what=="chair" else 2.0
     if what=="scrum":duration=5.
-    if what in ["device","laptop"]:duration=SECONDS[levels[2]]
+    if what in ["device","laptop"]:duration=SECONDS[levels[1]]
     held = 1. if duration==0 else minf(1,held+delta/duration)
     if held < .99999:
         return
@@ -575,7 +583,7 @@ func press_primary(what: String) -> void:
         pointer = Vector2(576,167)
     elif hunt.can_fire() and what in ["","device"]:
         hunt.fire()
-    elif what=="device" and levels[2]==3 and equipped():
+    elif what=="device" and levels[1]==3 and equipped():
         silence()
     elif seated and not removing and not moving and aims_at(button.position,PIN):
         complete_task()
@@ -586,7 +594,10 @@ func _input(event: InputEvent) -> void:
     if audio.mixer and event is InputEventMouseButton and event.pressed: audio.mixer.unlock()
     if finished:
         if event is InputEventKey and event.pressed and event.keycode == KEY_R:
-            get_tree().reload_current_scene()
+            if OS.has_feature("web"):
+                JavaScriptBridge.eval("window.location.reload()")
+            else:
+                get_tree().change_scene_to_file("res://launch.tscn")
         return
     if event.is_action_pressed("ui_cancel"):
         shopping = false
@@ -596,7 +607,7 @@ func _input(event: InputEvent) -> void:
         return
     if opening.mode!="" or opening.greeting: return
     if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-        if owned[5] and hunt.available():
+        if owned[4] and hunt.available():
             hunt.armed=not hunt.armed
             held=0.
             left_down=false
@@ -643,7 +654,7 @@ func quiet_gap() -> float:
     return randf_range(5.,10.)
 
 func tick_audio(delta: float) -> void:
-    if finished: return
+    if finished or awaiting_work: return
     if opening.mode!="" or opening.greeting: return
     if stage==3 and remaining>0:
         remaining = maxf(0.,remaining-delta)
@@ -710,9 +721,9 @@ func instruction() -> String:
         "scrum": return "Hold 5s to request time" if message_time<=0 else message
         "device":
             if hunt.can_fire():return hunt.fire_hint()
-            if not equipped():
-                return "Need "+str(ITEMS[hunt.selected.need])+" from the boss"
-            return ("Click to silence " if levels[2]==3 else "Hold %ds to silence "%int(SECONDS[levels[2]]))+str(hunt.selected.label)
+            return ("Click to silence " if levels[1]==3 else "Hold %ds to silence "%int(SECONDS[levels[1]]))+str(hunt.selected.label)
+    if awaiting_work:
+        return "Click the green task to resume work" if seated else "Return to desk 06 and file a task"
     if seated and aims_at(button.position,PIN):
         return "Click to file"
     if message_time > 0:
@@ -856,17 +867,16 @@ func write(text: String,pos: Vector2,size: int,color: Color) -> void:
 
 func shop_focus()->String:
     for i in ITEMS.size():
-        if Rect2(205,109+i*69,742,65).has_point(pointer):return "buy"+str(i)
+        if Rect2(205,109+i*82,742,73).has_point(pointer):return "buy"+str(i)
     return "close" if Rect2(205,566,742,46).has_point(pointer) else ""
 
 func details(i:int)->String:
     var n:int=levels[i]
     match i:
         0:return "Direction and distance to the closest sound"
-        1:return "Unlock secured sources for manual or pulse muting"
-        2:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
-        3:return "Right-click for 4s of heat vision   ·   12s recharge"
-        4:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
+        1:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
+        2:return "Right-click for 4s of heat vision   ·   12s recharge"
+        3:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
         _:return "Scroll to switch   ·   Click to fire   ·   %d m reach"%int(REACH[mini(n+1,3)])
 
 func draw_shop():
@@ -876,15 +886,15 @@ func draw_shop():
     write("%d SP"%points,Vector2(824,78),24,MINT)
     var selected:=shop_focus()
     for i in ITEMS.size():
-        var y:=109+i*69
+        var y:=109+i*82
         var hot:=selected=="buy"+str(i)
         var rank:int=levels[i]
         var cap:int=COSTS[i].size()
         var done:=rank==cap
-        card(Rect2(205,y,742,65),MINT if hot else Color("20404a"))
+        card(Rect2(205,y,742,73),MINT if hot else Color("20404a"))
         write(ITEMS[i],Vector2(225,y+26),19,INK if hot else CREAM)
         write(details(i),Vector2(225,y+50),15,INK if hot else Color("c2d6d7"))
-        var base:=1 if i==2 else 0
+        var base:=1 if i==1 else 0
         for j in cap+base:
             ui.draw_rect(Rect2(662+j*33,y+28,28,9),(INK if hot else MINT) if j<rank+base else Color("477078"))
         var tag:=("Owned" if cap==1 else "MAX") if done else "%d SP"%COSTS[i][rank]
