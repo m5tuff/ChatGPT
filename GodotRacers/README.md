@@ -6,7 +6,7 @@ Press Enter or click to open the 2D menu. Race and Time Trial load the track in 
 
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart in place for half a second at GO. Rivals use the same controls and launch rules, with independent throttle timing. Press Space to skip the opening track tour. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release at drift stage I, II or III for 0.9, 1.3 or 1.7 seconds of acceleration. Wall hits retain 92% of speed and turn slightly inward. Kart contact leaves speed and heading unchanged. A wrong-way warning appears if you turn around. Reversing over the line keeps your displayed lap and crossing it again earns no extra credit. Esc pauses the race. Choose Resume or Exit Race.
 
-Drive the blue Godot kart against a bird, fox and turtle. The 2.016 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel, university, freight district and Sunset Drive beachfront. The paved road widens from 14 m to 20 m through the countryside. The campus boulevard spans 22 m with a flowering central reservation. Three openings in the median let you switch sides while racing. The downhill freight spur is scenery only. Best times use a separate record key for the new route. Options controls sound and camera shake. Lobby Lagoon continues through loading while the game renders the grid, driver and both ends of all five camera pans. The 20-second tour has five four-second shots. Race Carts Ready plays once at its original speed, leaving ambient sound for the remaining time. Start Race plays at its original speed during the two-second orbit, followed by a two-second hold before the countdown. Chromatic Crescendo starts at GO and crossfades over half a second on each lap change. Space skips the tour or orbit.
+Drive the orange Godot kart against a bird, fox and turtle. The 2.016 km circuit passes the lighthouse, alpine windmills, forest bridge, mountain tunnel, university, freight district and Sunset Drive beachfront. The paved road widens from 14 m to 20 m through the countryside. The campus boulevard spans 22 m with a flowering central reservation. Three openings in the median let you switch sides while racing. The downhill freight spur is scenery only. Best times use a separate record key for the new route. Options controls sound and camera shake. Lobby Lagoon continues through loading while the game renders the grid, driver and both ends of all five camera pans. The 20-second tour has five four-second shots. Race Carts Ready plays once at its original speed, leaving ambient sound for the remaining time. Start Race plays at its original speed during the two-second orbit, followed by a two-second hold before the countdown. Chromatic Crescendo starts at GO and crossfades over half a second on each lap change. Space skips the tour or orbit.
 
 The white minimap follows the road width and circuit with a gold rim around your driver. Overlapping heads stay on course, with your kart above the leading rival. Time Trial shows only your kart.
 
@@ -47,12 +47,14 @@ python RacersArt/boulevard.py
 python RacersArt/coast.py
 python RacersArt/road_light.py
 python RacersArt/karts.py
-python RacersArt/godot_driver.py
+python RacersArt/godot_driver.py /tmp/Ion.blend
+python RacersArt/bake_ion.py /tmp/Ion.blend /tmp/gear.glb
+cp /tmp/gear.glb GodotRacers/karts/gear.glb
 python RacersArt/kart_sfx.py
 python RacersArt/score.py /path/to/original-mp3s
 ```
 
-The Godot driver has a separate Blender source in `RacersArt/Godot.blend`. The driver script exports only `gear.glb`, with a one-second steering clip sampled by steering input. The other three GLBs are built by `karts.py`.
+The Godot driver has a separate Blender source in `RacersArt/Godot.blend`. The bake exports `gear.glb` with ambient occlusion on the driver and frame and independent wheel materials, with a one-second steering clip sampled by steering input. The other three GLBs are built by `karts.py`.
 
 The road generator writes the shared path before the island and landmark passes. Reimport changed GLBs and commit their corresponding imported textures and sidecars. Keep the 4.8 Web templates installed alongside any older templates used by other games.
 

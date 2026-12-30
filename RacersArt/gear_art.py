@@ -59,7 +59,8 @@ def mat(name, color, rough=.42, metal=0, tex=None, normal=None, glow=0):
 
 
 def livery():
-    col=Image.new('RGB',(2048,1024),'#d3daef')
+    shell_color='d3daef'
+    col=Image.new('RGB',(2048,1024),'#'+shell_color)
     light=Image.new('RGB',col.size)
     relief=Image.new('L',col.size,158)
     for side in (-1,1):
@@ -82,6 +83,7 @@ def livery():
     mat('Cobalt','113d9e',.27,.28)
     mat('Socket','202436',.44,.42)
     mat('Ceramic','f8f6ff',.31,.16,normal=emboss('Enamel',Image.new('L',(128,128)),0,.012))
+    mat('Chin',shell_color,.33,.12)
     mat('Mouth','081b4c',.68)
     mat('Fin','083170',.28,.19)
     mat('Joint','4c628e',.32,.38)
@@ -177,7 +179,7 @@ def sculpt(rig):
                     fs.append((a,b,b+n,a+n))
         fs.extend([tuple(reversed(range(n))),tuple(range(len(vs)-n,len(vs)))])
         if lower:
-            mandible.add([Vector(v)-hinge for v in vs],fs,'Ceramic')
+            mandible.add([Vector(v)-hinge for v in vs],fs,'Chin')
             # The inside surface of the moving lip is also lined.
             for j in range((len(rings)-2)*n,(len(rings)-1)*n):
                 mandible.ids[j]='Mouth'

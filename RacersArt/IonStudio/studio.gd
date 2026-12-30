@@ -34,7 +34,7 @@ func _ready():
 	for mesh in driver.find_children("*","MeshInstance3D",true,false):
 		for i in mesh.mesh.get_surface_count():
 			var m = mesh.get_active_material(i)
-			if m in surfaces: continue
+			if m in surfaces or not m.ao_texture: continue
 			print(m.resource_name," AO ",m.ao_enabled," UV2 ",m.ao_on_uv2, " texture ",m.ao_texture)
 			m.ao_light_affect = .43
 			surfaces.append(m)

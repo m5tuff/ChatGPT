@@ -14,7 +14,18 @@ sc.cycles.samples=2
 sc.cycles.use_denoising=False
 sc.render.bake.margin=6
 sc.render.bake.margin_type='EXTEND'
-meshes=[o for o in sc.objects if o.type=='MESH' and o.name!='Plane']
+# The rolling wheels cast local occlusion onto the frame but receive no bake.
+# Split shared metals before export so stationary hubs keep their AO.
+wheel_materials={}
+for i in range(4):
+    tire=sc.objects[f'Tire{i}']
+    for slot in tire.material_slots:
+        mat=slot.material
+        if mat not in wheel_materials:
+            wheel_materials[mat]=mat.copy()
+            wheel_materials[mat].name=mat.name+' wheel'
+        slot.material=wheel_materials[mat]
+meshes=[sc.objects[name] for name in ('Chassis','Steering','Jaw','Suit')]
 bpy.data.objects['Plane'].hide_render=True
 bpy.ops.object.select_all(action='DESELECT')
 for ob in meshes:
@@ -71,14 +82,17 @@ bpy.ops.export_scene.gltf(filepath=str(dst), use_selection=True,export_animation
 raw=dst.read_bytes()
 n=struct.unpack_from('<I',raw,12)[0]
 g=json.loads(raw[20:20+n])
-assert all('TEXCOORD_1' in p['attributes'] for m in g['meshes'] for p in m['primitives'])
+
 data=raw[28+n:]
 img=png.read_bytes()
 g['bufferViews'].append(dict(buffer=0,byteOffset=len(data),byteLength=len(img)))
 g['images'].append(dict(bufferView=len(g['bufferViews'])-1,mimeType='image/png',name='Occlusion'))
 g['textures'].append(dict(source=len(g['images'])-1))
-for mat in g['materials']:
-    mat['occlusionTexture']=dict(index=len(g['textures'])-1,texCoord=1)
+for mesh in g['meshes']:
+    for primitive in mesh['primitives']:
+        if 'TEXCOORD_1' in primitive['attributes']:
+            mat=g['materials'][primitive['material']]
+            mat['occlusionTexture']=dict(index=len(g['textures'])-1,texCoord=1)
 data+=img+b'\0'*(-len(img)%4)
 g['buffers'][0]['byteLength']=len(data)
 j=json.dumps(g,separators=(',',':')).encode()

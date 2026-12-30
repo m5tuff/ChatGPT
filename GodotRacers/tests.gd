@@ -416,6 +416,14 @@ func check_driver(game):
 	var kart: Node3D = game.cars[0]
 	var rig: Skeleton3D = kart.find_child("Skeleton3D", true, false)
 	var wheel: Node3D = kart.find_child("Steering", true, false)
+	for part in kart.model.find_children("*", "MeshInstance3D", true, false):
+		if not part.name.begins_with("Tire") and part.name not in ["Suit", "Jaw", "Chassis", "Steering"]:
+			continue
+		for i in part.mesh.get_surface_count():
+			var material := part.get_active_material(i) as BaseMaterial3D
+			var receives_ao: bool = not part.name.begins_with("Tire")
+			assert(material.ao_enabled == receives_ao)
+			assert((material.ao_texture != null) == receives_ao)
 	assert(rig.get_bone_count() == 26)
 	assert(bone_in_kart(kart, rig, "Foot.L").origin.z < -0.15)
 	var grips := {}
