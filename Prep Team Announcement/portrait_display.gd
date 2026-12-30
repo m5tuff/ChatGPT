@@ -35,28 +35,6 @@ func setup(parts:Dictionary):
     glass.position=-CENTER
     glass.mesh=parts.SideScreenmailbox
     upright=glass.mesh.surface_get_material(0).duplicate()
-    upright.albedo_texture=portrait_inbox(upright.albedo_texture,parts.SideScreenprojectdesk.surface_get_material(0).albedo_texture)
     pivot.rotation.z=PI/2
     glass.material_override=upright
-
-# Stack the existing inbox and weekly report, dropping the navigation rail.
-func portrait_inbox(mail:Texture2D,report:Texture2D)->Texture2D:
-    var page:=Image.create(675,1200,false,Image.FORMAT_RGBA8)
-    page.fill(Color("e6edfa"))
-    for source in [mail,report]:
-        var img:Image=source.get_image()
-        if img.is_compressed():img.decompress()
-        img.convert(Image.FORMAT_RGBA8)
-        if source==mail:
-            page.blit_rect(img,Rect2i(0,0,500,82),Vector2i.ZERO)
-            page.blit_rect(img,Rect2i(1025,0,175,82),Vector2i(500,0))
-            var rows:=img.get_region(Rect2i(319,83,867,592))
-            rows.resize(675,550,Image.INTERPOLATE_LANCZOS)
-            page.blit_rect(rows,Rect2i(0,0,675,550),Vector2i(0,82))
-        else:
-            img.resize(675,560,Image.INTERPOLATE_LANCZOS)
-            page.blit_rect(img,Rect2i(0,0,675,560),Vector2i(0,640))
-    page.rotate_90(CLOCKWISE)
-    page.generate_mipmaps()
-    return ImageTexture.create_from_image(page)
 

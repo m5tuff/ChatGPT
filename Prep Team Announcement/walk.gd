@@ -9,7 +9,14 @@ var climbing := 0.0
 const STEP := Vector3(0, 0.235, 0)
 const START := Vector3(2.2, 0.025, 11)
 
+var staged:=false
+
 func _ready() -> void:
+    if not staged:initialize()
+
+func initialize(loader=null) -> void:
+    if loader:await loader.step(78.,"Connecting floor and furniture blockers")
+    solids=$Graybox.get_child_count()
     for item in $Office.find_children("*", "MeshInstance3D", true, false):
         var part := item as MeshInstance3D
         if part.name == &"Glass_door":
@@ -18,26 +25,12 @@ func _ready() -> void:
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         if str(part.name).begins_with("Window_"):
             part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        if str(part.name).begins_with("White_vertical") or part.name == &"office_12":
-            continue
-        var shape := part.mesh.create_trimesh_shape()
-        shape.backface_collision = true
-        var body := StaticBody3D.new()
-        var collider := CollisionShape3D.new()
-        collider.shape = shape
-        part.add_child(body)
-        body.add_child(collider)
-        solids += 1
-    # Close the two floor-level exits beyond the modeled interior.
-    for z in [-7.89, 14.725]:
-        var body := StaticBody3D.new()
-        var collider := CollisionShape3D.new()
-        var box := BoxShape3D.new()
-        box.size = Vector3(0.12, 4, 1.76)
-        collider.shape = box
-        add_child(body)
-        body.position = Vector3(19.76, 2, z)
-        body.add_child(collider)
+    if loader:await loader.step(81.,"Attaching chair blockers")
+    for body in $Graybox.get_children():
+        if str(body.name).begins_with("Task_chair"):
+            var chair:Node3D=$Office.get_node(str(body.name))
+            body.reparent(chair,false)
+            body.position=Vector3.UP*.53
     if door:
         # Swing the leaf inward around its original hinge for walkthrough access.
         door.rotation.y += deg_to_rad(90)
@@ -60,7 +53,7 @@ func walk(axis: Vector3, delta: float) -> void:
         var hit := KinematicCollision3D.new()
         if player.test_move(player.global_transform, motion, hit):
             var obstacle := hit.get_collider() as StaticBody3D
-            if obstacle and obstacle.get_parent().name in [&"office_1", &"office_20", &"office_7", &"office_17", &"office_14", &"office_18"]:
+            if obstacle and obstacle.name in [&"StepOne",&"StepTwo"]:
                 var raised := player.global_transform.translated(STEP)
                 if not player.test_move(player.global_transform, STEP) and not player.test_move(raised, motion):
                     player.position += STEP

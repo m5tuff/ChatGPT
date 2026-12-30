@@ -10,7 +10,7 @@ func run() -> void:
     scene.set_physics_process(false)
     await physics_frame
     var p: CharacterBody3D = scene.player
-    if scene.solids < 220 or not scene.door:
+    if scene.solids < 200 or not scene.door:
         fail("Missing office meshes")
         return
     for i in 30:
@@ -39,6 +39,9 @@ func run() -> void:
             fail("Step down %s" % p.position)
             return
     var q = scene.get_node("Quest")
+    if not check_chairs(scene):
+        fail("Chair blocking")
+        return
     var colleague=q.staff.actors[1]
     var saved:Vector3=colleague.position
     var saved_chair:Vector3=colleague.chair.position
@@ -76,7 +79,7 @@ func run() -> void:
         fail("Worker visit cycle")
         return
     print("Player yielding and roaming managers checked")
-    if not q.aims_at(q.button.position,q.PIN):
+    if q.focus()!="pick4":
         fail("Initial task aim")
         return
     q.stage = 1
@@ -100,13 +103,24 @@ func run() -> void:
         fail("Interrupted hold")
         return
     q.left_down = false
+    if not check_prototypes(q):
+        fail("Studio task or timer")
+        return
+    for i in 24:q.complete_task()
+    if q.finished:
+        fail("Fast clicks bypassed work timer")
+        return
     for i in 24:
-        q.complete_task()
+        q.studio.activity=5.
+        q.studio.tick(5.,true)
+    q.complete_task()
     if not q.finished or q.cleared!=0 or not q.seated or not q.result.begins_with("Work complete"):
         fail("Work-only route")
         return
     q.finished = false
     q.work = 3
+    q.studio.active_time=0.
+    q.studio.reset()
     if not check_warning(q):
         fail("Overtime failure")
         return
@@ -171,8 +185,7 @@ func run() -> void:
     if not q.awaiting_work or q.stage!=2:
         fail("Laptop work gate")
         return
-    q.seat.look_at(q.button.position)
-    q.press_primary(q.focus())
+    file_task(q)
     q.tick_audio(10.1)
     if q.stage!=3 or not q.source.playing:
         fail("Office hunt did not start")
@@ -230,8 +243,7 @@ func run() -> void:
             if not q.awaiting_work or hunt.wave!=wave-1:
                 fail("Sitting alone started a wave")
                 return
-            q.seat.look_at(q.button.position)
-            q.press_primary(q.focus())
+            file_task(q)
             if q.awaiting_work:
                 fail("Task click failed to resume")
                 return
@@ -274,12 +286,32 @@ func run() -> void:
         if wave==4 and not desks.has(44):
             fail("Missing can")
             return
-        hunt.update(4.)
-        hunt.ping()
-        if hunt.scan>0:
-            fail("Radar cooldown")
-            return
-        hunt.update(9.)
+        if q.owned[2]:
+            var viewer=hunt.thermal
+            hunt.update(1.9)
+            if viewer.leds.size()!=5 or not viewer.raised or not is_equal_approx(viewer.battery,3.):
+                fail("Five-second thermal battery")
+                return
+            hunt.ping()
+            hunt.update(.3)
+            hunt.update(1.6)
+            if viewer.visible or not is_equal_approx(viewer.battery,4.):
+                fail("Thermal stow and partial charge")
+                return
+            hunt.ping()
+            hunt.update(3.99)
+            if not viewer.raised:
+                fail("Partial charge lost")
+                return
+            hunt.update(.02)
+            if viewer.raised or viewer.screen.visible or viewer.battery>0.:
+                fail("Thermal battery overrun")
+                return
+            hunt.update(.3)
+            hunt.update(8.)
+            if viewer.battery!=5. or viewer.visible:
+                fail("Thermal recharge")
+                return
         if wave in [10,11,12,15]:
             var before:int=q.points
             q.press_primary("boss")
@@ -484,7 +516,7 @@ func check_visits(q) -> bool:
                 sampled[point] = true
                 probe.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*1.)
                 if not world.intersect_shape(probe,1).is_empty():
-                    print("Blocked route ",point,world.intersect_shape(probe,1)[0].collider.get_parent().name)
+                    print("Blocked route ",point,world.intersect_shape(probe,1)[0].collider.name)
                     return false
     for worker in q.people:
         worker.remaining=0
@@ -550,7 +582,7 @@ func check_headset(q) -> bool:
         return false
     var ray := PhysicsRayQueryParameters3D.create(placed.origin,placed.origin+Vector3.DOWN*.1)
     var hit := root.world_3d.direct_space_state.intersect_ray(ray)
-    if hit.is_empty() or hit.collider.get_parent().name != &"desk_006" or absf(hit.position.y+.048-placed.origin.y) > .002:
+    if hit.is_empty() or hit.collider.name != &"desk_006" or absf(hit.position.y+.048-placed.origin.y) > .002:
         return false
     return q.opening.mode=="look"
 
@@ -626,3 +658,60 @@ func check_warning(q) -> bool:
     print("Seat pause, four intercepts, three distinct excuses, refusal and return checked")
     return q.finished and q.result.begins_with("Fired")
 
+
+
+func file_task(q):
+    var st=q.studio
+    for index in st.order:
+        var pixel:Vector2=st.dot_pos(index)
+        q.seat.look_at(st.panels[0].to_global(Vector3(pixel.x-470,201-pixel.y,0)*.001))
+        q.press_primary(q.focus())
+
+func aim_click(q,index:int,at:Vector2):
+    var offset:Vector2=at-q.studio.canvases[index].size*.5
+    q.seat.look_at(q.studio.panels[index].to_global(Vector3(offset.x,-offset.y,0)*.001))
+    q.press_primary(q.focus())
+
+func check_prototypes(q)->bool:
+    var st=q.studio
+    for i in 5:
+        var old:int=q.work
+        aim_click(q,2,Vector2(94+i*188,31))
+        if st.mode!=i or q.work!=old:return false
+        match i:
+            0:file_task(q)
+            1:
+                for j in st.target:aim_click(q,0,Vector2(311,203))
+                aim_click(q,0,Vector2(710,212))
+            2:aim_click(q,0,Vector2(142+218*st.target,180))
+            3:
+                for n in st.flipped.duplicate():aim_click(q,0,st.tile(n).get_center())
+            4:aim_click(q,1,st.lane(st.target).get_center())
+        if q.work!=old+1:return false
+    st.tick(10.,true)
+    if st.active_time!=5.:return false
+    st.tick(10.,false)
+    if st.active_time!=5.:return false
+    aim_click(q,2,Vector2(94,31))
+    q.seat.look_at(q.SCREEN)
+    st.active_time=0.
+    print("Five selectors, both screens, task credits and idle pause checked")
+    return true
+
+func check_chairs(scene)->bool:
+    var count:=0
+    for chair in scene.get_node("Office").get_children():
+        if not str(chair.name).begins_with("Task_chair"):continue
+        count+=1
+        var body=chair.get_node(str(chair.name))
+        var own:bool=chair.name==&"Task_chair_desk_006"
+        if body.collision_layer!=(2 if own else 1):return false
+        if body.get_node("Shape").shape.height<.9:return false
+    if count!=51:return false
+    var player=scene.player
+    var chair_pos:Vector3=scene.get_node("Office/Task_chair_desk_002").global_position
+    player.position=chair_pos+Vector3(0,.01,-1.03)
+    for i in 32:scene.walk(Vector3.BACK,1./60)
+    if player.position.z>chair_pos.z-.54 or player.position.y>.03:return false
+    print("Chair passage blocked, desk 06 query-only")
+    return true

@@ -66,12 +66,16 @@ func draw_gear():
 func _process(dt):
     if loading and not web_shell:gear.rotation+=dt*2.7
 
-func report(percent:int,caption:String):
+func report(percent:float,caption:String):
     if web_shell:
-        JavaScriptBridge.eval("window.officeProgress(%d,%s)"%[percent,JSON.stringify(caption)])
+        JavaScriptBridge.eval("window.officeProgress(%.2f,%s)"%[percent,JSON.stringify(caption)])
     else:
-        progress.value=(percent-65)*100./35.
+        progress.value=(percent-40)*100./60.
         status.text=caption+"   %d%%"%int(progress.value)
+
+func step(percent:float,caption:String):
+    report(percent,caption)
+    await get_tree().process_frame
 
 func begin():
     if loading:return
@@ -84,28 +88,36 @@ func begin():
     # individual imports even on the single-threaded WebGL build.
     var assets:Array[Resource]=[]
     for i in ASSETS.size():
-        report(65+int(25.*i/ASSETS.size()),"Loading office" if i<5 else "Loading team")
+        var label:="Loading office" if i<5 else "Loading team"
+        if i==ASSETS.size()-1:label="Loading scene and collision layout"
+        report(40.+18.*i/ASSETS.size(),label)
         await get_tree().process_frame
         var asset:=load("res://"+ASSETS[i])
         if not asset:
-            report(65,"Could not load "+ASSETS[i]+". Refresh to retry")
+            report(40,"Could not load "+ASSETS[i]+". Refresh to retry")
             loading=false
             return
         assets.append(asset)
-    report(90,"Building office")
-    await get_tree().process_frame
+    await step(58.,"Instantiating the office")
     var packed:PackedScene=assets.back()
     var office:=packed.instantiate()
     office.process_mode=Node.PROCESS_MODE_DISABLED
-    var quest:=office.get_node("Quest")
-    quest.owner=null
-    office.remove_child(quest)
+    office.hide()
+    office.staged=true
+    var ceiling=office.get_node("IndustrialCeiling")
+    var quest=office.get_node("Quest")
+    ceiling.staged=true
+    quest.staged=true
+    await step(59.,"Connecting scene nodes")
     get_tree().root.add_child(office)
-    report(95,"Setting up workstations")
-    await get_tree().process_frame
-    office.add_child(quest)
-    report(99,"Preparing first frame")
-    await get_tree().process_frame
+    await step(60.,"Walls, ventilation and lights")
+    await ceiling.initialize(self)
+    await office.initialize(self)
+    await step(83.,"Setting up the workstation")
+    await quest.initialize(self)
+    await step(98.,"Preparing the office view")
+    office.show()
+    await step(99.,"Rendering the first frame")
     if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
     report(100,"Ready")
     office.process_mode=Node.PROCESS_MODE_INHERIT
