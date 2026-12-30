@@ -230,7 +230,7 @@ func run() -> void:
         return
     var hunt=q.hunt
     var total:=0
-    var spent:=15
+    var spent:=86
     var seen:={}
     var eyes:Camera3D=p.get_node("Eyes")
     for wave in range(1,16):
@@ -261,8 +261,12 @@ func run() -> void:
         if hunt.active.size()!=count or hunt.wave!=wave or hunt.voices.size()!=count:
             fail("Wave size %d"%wave)
             return
-        if wave in [4,9]:
-            var index:int={4:2,9:0}[wave]
+        if wave==6:
+            if not check_reminder(q):
+                fail("Wave 6 reminder")
+                return
+        if wave in [8,9]:
+            var index:int={8:0,9:2}[wave]
             q.press_primary("boss")
             q.pointer=Vector2(350,130+index*82)
             q.press_primary(q.shop_focus())
@@ -276,7 +280,7 @@ func run() -> void:
         hunt.update(.1)
         var desks:={}
         for obj in hunt.active:
-            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible or hunt.thermal.visible!=q.owned[2]:
+            if seen.has(obj.pose.origin) or (wave<=4 and desks.has(obj.desk)) or obj.marker.visible or hunt.thermal.visible!=q.owned[2]:
                 fail("Repeated location or radar visibility")
                 return
             if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.8355)>.005):
@@ -287,6 +291,9 @@ func run() -> void:
                 return
             desks[obj.desk]=true
             seen[obj.pose.origin]=true
+        if wave>=5 and desks.size()<2:
+            fail("Wave concentrated on one desk")
+            return
         if wave==4 and not desks.has(44):
             fail("Missing can")
             return
@@ -316,7 +323,7 @@ func run() -> void:
             if viewer.battery!=5. or viewer.visible:
                 fail("Thermal recharge")
                 return
-        if wave in [10,11,12,15]:
+        if wave in [10,11,13,15]:
             var before:int=q.points
             q.press_primary("boss")
             for idx in ([1,3,4] if wave<15 else [3,4]):
@@ -324,7 +331,7 @@ func run() -> void:
                 q.press_primary(q.shop_focus())
             q.press_primary("close")
             spent+=before-q.points
-            if q.levels[3]!=mini(wave-9,4) or q.levels[1]!=mini(wave-9,3) or q.levels[4]!=mini(wave-9,4):
+            if q.levels[3]!=[10,11,13,15].find(wave)+1 or q.levels[1]!=mini(wave-9,3) or q.levels[4]!=[10,11,13,15].find(wave)+1:
                 fail("Upgrade levels")
                 return
         if wave==2 and hunt.active[0].desk not in hunt.SECOND_LOCATIONS:
@@ -372,7 +379,7 @@ func run() -> void:
             if not check_axel(q):
                 fail("Axel shop visit")
                 return
-    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=297 or q.points!=total*3-spent:
+    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=368 or q.points!=total*3-spent:
         fail("Silence route")
         return
     print("15 waves, ",total," distinct sources, independent mutes, radar, cylindrical muting, economy and both wins checked")
@@ -617,7 +624,8 @@ func check_stand(q) -> bool:
     if q.opening.phase!="choice":return false
     q.pointer=q.excuse_rect(0).get_center()
     q.opening.choose()
-    q.opening.conversation(11.)
+    if not q.first_trip:return false
+    q.opening.conversation(10.)
     june.advance(.04)
     if q.opening.pointing<.95:return false
     q.opening.conversation(3.)
@@ -648,6 +656,7 @@ func check_stand(q) -> bool:
     q.move_seat(true)
     get_processed_tweens().back().custom_step(1)
     q.seat.look_at(q.SCREEN)
+    if q.first_trip:return false
     return q.seated and q.arms.visible and q.headset.visible and q.headset.global_transform.is_equal_approx(placed)
 
 func check_warning(q) -> bool:
@@ -788,9 +797,33 @@ func check_axel(q)->bool:
     if not q.shopping or q.dialogue:return false
     q.press_primary("close")
     if q.opening.phase!="BYE" or not q.dialogue:return false
-    q.opening.conversation(4.5)
+    q.opening.conversation(5.)
     for i in 1200:
         boss.advance(.04)
         if boss.state==boss.State.WORK:break
     print("Axel greeting, automatic shop, farewell and return checked")
     return not q.opening.greeting and not q.shopping and not q.dialogue and boss.state==boss.State.WORK
+
+func check_reminder(q)->bool:
+    q.opening.revisited=true
+    if q.opening.reminder_due():return false
+    q.opening.revisited=false
+    if not q.opening.reminder_due():return false
+    var boss=q.people[1]
+    q.player.position=q.HOME+Vector3(0,-.99,-.96)
+    q.opening.remind()
+    if not q.dialogue or boss.state!=boss.State.WARN or boss.position.distance_to(q.player.position)>2.:return false
+    q.opening.conversation(.5)
+    if q.opening.phase!="RETURN":return false
+    q.opening.conversation(4.6)
+    if not q.shopping:return false
+    q.press_primary("close")
+    q.opening.conversation(3.5)
+    boss.advance(.04)
+    if q.opening.pointing<.98:return false
+    q.opening.conversation(2.)
+    for i in 1200:
+        boss.advance(.04)
+        if boss.state==boss.State.WORK:break
+    print("Wave six cut, re-visit suppression, shop and pointing checked")
+    return not q.opening.reminder_due() and boss.state==boss.State.WORK

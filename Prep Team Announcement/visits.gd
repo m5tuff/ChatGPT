@@ -156,7 +156,9 @@ func face(point: Vector3, delta: float) -> void:
 func travel(delta: float) -> void:
     var goal := waypoints[0]
     var step := position.move_toward(goal, (1.95 if on_call else SPEED) * delta)
-    face(goal, delta)
+    if home in [28,34] and not quest.seated and quest.near(position):
+        face(quest.player.position,delta)
+    else:face(goal, delta)
     if blocked(step):
         animation.seek(3.5, true)
         return
@@ -229,6 +231,18 @@ func _physics_process(delta: float) -> void:
     position -= give
     chair.position -= chair_give
     simulate(delta)
+    if home in [28,34] and not quest.seated and quest.near(position) and not quest.opening.greeting:
+        if state==State.TALK or (state==State.WORK and guest):
+            face(quest.player.position,delta*2.)
+            if state==State.WORK:chair.rotation.y=rotation.y+PI
+        if state in [State.WALK,State.RETURN,State.TALK,State.LEAVE,State.SIT] and settling==0.:
+            var rig:Skeleton3D=expression.rig
+            var head:int=expression.joint
+            var eye:Vector3=quest.player.get_node("Eyes").global_position
+            var local:=global_basis.inverse()*(eye-rig.to_global(rig.get_bone_global_pose(head).origin))
+            var yaw:=clampf(atan2(-local.x,-local.z),-1.12,1.12)
+            var tilt:=clampf(atan2(local.y,Vector2(local.x,local.z).length()),-.25,.35)
+            rig.set_bone_pose_rotation(head,rig.get_bone_pose_rotation(head)*Quaternion(Vector3.UP,yaw)*Quaternion(Vector3.RIGHT,-tilt))
     yield_space(delta)
 
 func yield_space(delta:float) -> void:
@@ -272,6 +286,12 @@ func address_player(delta:float,answering:bool):
     if blend<1.:
         for i in rig.get_bone_count():
             rig.set_bone_pose(i,walk_pose[i].interpolate_with(rig.get_bone_pose(i),blend))
+    look_up(delta,answering,blend)
+
+var swiveling:=false
+
+func look_up(delta:float,answering:bool,blend:=1.):
+    var rig:Skeleton3D=expression.rig
     var head:int=expression.joint
     var eye:Vector3=quest.player.get_node("Eyes").global_position
     var to_eye:=eye-rig.to_global(rig.get_bone_global_pose(head).origin)
@@ -300,8 +320,20 @@ func simulate(delta: float) -> void:
         listening=false
     var interacting:bool=not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum")
     var replying:bool=home==quest.opening.speaker and quest.opening.voice.playing
+    var nearby:bool=home in [28,34] and not quest.seated and not quest.moving and not quest.opening.greeting and not quest.dialogue and not quest.finished and quest.near(position)
+    if state==State.WORK and home in [28,34] and not quest.warning_pending and not quest.opening.greeting:
+        if nearby or swiveling:
+            var offset:Vector3=quest.player.position-position
+            var target:=atan2(-offset.x,-offset.z) if nearby else heading
+            rotation.y=rotate_toward(rotation.y,target,delta*5.)
+            chair.rotation.y=rotation.y+PI
+            swiveling=nearby or absf(angle_difference(rotation.y,heading))>.01
+            animation.seek(fmod(elapsed,2.),true)
+            rest_arms(1.)
+            look_up(delta,replying)
+            if not guest:return
     var engaged:bool=(home==28 and quest.shopping) or (home==34 and (interacting or replying))
-    if state in [State.WALK,State.RETURN,State.SEEK] and engaged and not quest.opening.greeting and not quest.dialogue and not quest.finished:
+    if state in [State.WALK,State.RETURN,State.SEEK] and engaged and not quest.warning_pending and not quest.opening.greeting and not quest.dialogue and not quest.finished:
         address_player(delta,replying)
         return
     if settling>0.:
@@ -352,7 +384,7 @@ func advance(delta: float) -> void:
         State.WARN:
             face(quest.player.position,delta)
             animation.seek(6+fmod(elapsed,2.) if quest.opening.voice.playing else 3.5,true)
-            if home==34 and quest.opening.pointing>0:point_at_desk(quest.opening.pointing)
+            if home==quest.opening.host_id() and quest.opening.pointing>0:point_at_desk(quest.opening.pointing)
             if not quest.dialogue: head_home()
         State.WORK:
             if guest and guest.state==State.TALK:
@@ -485,3 +517,29 @@ func point_at_desk(weight:float):
     aim_limb("UpperArm"+suffix,"Forearm"+suffix,direction+Vector3.DOWN*.25,weight)
     aim_limb("Forearm"+suffix,"Palm"+suffix,direction,weight)
     aim_limb("Palm"+suffix,"Fingers"+suffix,direction,weight)
+
+# Cut directly to an open aisle beside desk 06. Keep the return path intact.
+func meet_at_player():
+    if state==State.WORK:
+        dispatch()
+        pose_at_chair(2.55)
+    var best:=INF
+    var origin:Vector3=quest.player.position
+    var aisle:Vector2i=staff.nearest_cell(origin)
+    for dx in range(-9,10):
+        for dz in range(-9,10):
+            var cell:Vector2i=staff.cell(origin)+Vector2i(dx,dz)
+            if not staff.nav.region.has_point(cell) or staff.nav.is_point_solid(cell):continue
+            var offset:=Vector3(cell.x*.2-origin.x,0,cell.y*.2-origin.z)
+            if offset.length()<.95:continue
+            var score:=absf(offset.length()-1.36)+.18*offset.normalized().dot(quest.player.basis.z)
+            if score>=best:continue
+            var ray:=PhysicsRayQueryParameters3D.create(origin+Vector3.UP*1.43,origin+offset+Vector3.UP*1.43,1,[quest.player.get_rid(),collider.get_parent().get_rid()])
+            if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():continue
+            aisle=cell
+            best=score
+    var index:Vector2i=aisle-staff.ORIGIN
+    position=Vector3(aisle.x*.2,float(staff.GRID[index.y][index.x])*.22,aisle.y*.2)
+    face(origin,1.)
+    animation.seek(3.5,true)
+    change(State.WARN)

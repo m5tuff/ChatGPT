@@ -53,21 +53,26 @@ func start_wave():
     if wave==4:
         desks.erase(44)
         desks.push_front(44)
-    # One physical item per desk in each wave. Use fresh items before repeats.
+    # Give each desk one turn. Later rounds often add nearby companions,
+    # leaving a mix of small clusters and isolated sources.
     for id in desks:
         var options:Array=pool[id].filter(func(p):return not used.has(p.pose.origin))
         if wave<=4:options=options.filter(func(p):return p.size_class!="small" and p.exposed)
         if options.is_empty():continue
-        var item:Dictionary=options.pick_random().duplicate()
-        used[item.pose.origin]=true
-        var marker:=MeshInstance3D.new()
-        marker.mesh=item.mesh
-        marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        marker.hide()
-        q.add_child(marker)
-        marker.global_transform=item.pose
-        item.marker=marker
-        active.append(item)
+        var first:Dictionary=options.pick_random()
+        activate(first)
+        if wave>=5 and id>=0 and active.size()<count and randf()<.72:
+            var neighbors:=options.filter(func(p):
+                var distance:float=p.box.get_center().distance_to(first.box.get_center())
+                return distance>.11 and distance<.95 and p.exposed)
+            neighbors.shuffle()
+            var extra:=2 if randf()<.42 else 1
+            for other in neighbors:
+                if used.has(other.pose.origin):continue
+                if active.any(func(p):return p.box.grow(.015).intersects(other.box)):continue
+                activate(other)
+                extra-=1
+                if extra==0 or active.size()==count:break
         if active.size()==count:break
     assert(active.size()==count)
     q.stop_song()
@@ -259,3 +264,15 @@ func draw():
     if q.owned[2]:
         q.card(Rect2(881,73,250,33),q.INK)
         q.write("RMB   ·   Thermal   %d%%"%floori(thermal.battery*20.),Vector2(898,96),16,q.MINT)
+
+func activate(source:Dictionary):
+    var item:=source.duplicate()
+    used[item.pose.origin]=true
+    var marker:=MeshInstance3D.new()
+    marker.mesh=item.mesh
+    marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    marker.hide()
+    q.add_child(marker)
+    marker.global_transform=item.pose
+    item.marker=marker
+    active.append(item)

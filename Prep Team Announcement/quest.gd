@@ -10,9 +10,9 @@ var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
 const ITEMS := ["Signal meter","Mute speed","Thermal camera","Wave visibility","Muting effect"]
-const COSTS := [[6],[5,15,32],[9],[4,9,16,24],[18,33,54,72]]
+const COSTS := [[6],[5,15,32],[80],[4,9,16,24],[18,33,54,72]]
 const SECONDS := [5.,3.,1.,0.]
-const RANGES := [1.5,3.,5.,8.,12.]
+const RANGES := [1.125,2.25,3.75,6.,9.]
 const RADII := [0.,.65,1.3,2.1,3.]
 var levels:=[0,0,0,0,0]
 var owned:=[false,false,false,false,false]
@@ -56,12 +56,14 @@ var points := 0
 var cleared := 0
 var pressure := 0.0
 var seconds := 0.0
+var first_trip:=false
 var permit_work := -1
 
 var result := ""
 var message := ""
 var message_time := 0.0
 var ui := Control.new()
+var approval:=preload("res://approval.gd").new()
 var seat := Camera3D.new()
 var phones := AudioStreamPlayer.new()
 var normal_db:=0.
@@ -319,6 +321,7 @@ func silence() -> void:
 
 func tick_clock(delta: float) -> void:
     if seated or moving or shopping or dialogue or finished or warning_pending: return
+    if first_trip:return
     if seconds > 0:
         seconds = maxf(0,seconds-delta)
     else:
@@ -380,7 +383,9 @@ func seat_motion(t: float) -> void:
 
 func finish_motion() -> void:
     seated = sitting_down
-    if seated: warning_pending=false
+    if seated:
+        warning_pending=false
+        first_trip=false
     work_pose(1.0 if seated else 0.0)
     if not seated:
         opening.stand()
@@ -547,6 +552,7 @@ func press_primary(what: String) -> void:
         elif what.begins_with("buy"):
             buy(int(what.right(1)))
     elif what=="boss":
+        if not opening.greeting and cleared>=2:opening.revisited=true
         shopping = true
         message_time = 0
         pointer = Vector2(576,167)
@@ -632,6 +638,7 @@ func tick_audio(delta: float) -> void:
 
 func _process(delta: float) -> void:
     audio.duck=.12 if opening.voice.playing else 1.
+    if opening.reminder_due():opening.remind()
     if opening.boss_due and not (moving or dialogue or warning_pending or shopping or finished or opening.mode!=""):
         opening.invite(true)
     if hunt.voices.is_empty() and source.playing:
@@ -716,16 +723,17 @@ func instruction() -> String:
     if stage==2 and playing(true):
         return "Mute the laptop at your desk"
     if stage>=2 and not playing(true):
-        return "Quiet for now   ·   %ds approved" % ceili(seconds)
+        return "Quiet for now" if seconds<=0 else "Quiet for now   ·   %ds approved" % ceili(seconds)
     if stage==3 and near(hunt.closest()):
         return "Aim at the music source"
-    if seconds<=0:
+    if seconds<=0 and not first_trip:
         return "Ask Carina for time   ·   %d%% pressure" % int(pressure)
     if owned[0] and stage==3:
         var offset: Vector3 = hunt.closest()-player.position
         var local := player.basis.inverse()*offset
         var arrow := "ahead" if absf(local.x)<-local.z*.35 else ("behind" if local.z>absf(local.x) else ("left" if local.x<0 else "right"))
         return "Follow signal %s   ·   %.1f m" % [arrow,offset.length()]
+    if first_trip:return "Follow the music"
     return "Follow the music   ·   %ds approved" % ceili(seconds)
 
 func current_lyric() -> String:
@@ -777,6 +785,8 @@ func paint() -> void:
     card(Rect2(824 if stage==3 else 1030,18,307 if stage==3 else 101,50),INK)
     write("%d SP"%points,Vector2(1045,50),18,MINT)
     hunt.draw()
+    if not (seated or shopping or dialogue or finished or hunt.thermal.visible) and not opening.first:
+        approval.draw(self,first_trip or seconds>0.)
     if dialogue:
         draw_warning()
         draw_lyric()
@@ -842,7 +852,7 @@ func details(i:int)->String:
         0:return "Direction and distance to the closest sound"
         1:return ["5 seconds   →   3 seconds","3 seconds   →   1 second","1 second   →   Instant","Instant on click"][n]
         2:return "Right-click to raise or lower   ·   5s power, 8s recharge"
-        3:return "%.1f m   →   %.1f m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 12 m"
+        3:return "%s m   →   %s m"%[RANGES[n],RANGES[n+1]] if n<4 else "Visible within 9 m"
         _:return "Mute everything within %.2f m   ·   Uses mute speed"%RADII[mini(n+1,4)]
 
 func draw_shop():

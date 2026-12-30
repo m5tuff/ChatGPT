@@ -91,6 +91,8 @@ func begin(action:String):
 
 const VISIT=preload("res://visit_audio.gd")
 var approach_time:=0.
+var revisited:=false
+var reminded:=false
 var boss_due:=false
 var boss_visit:=false
 var phase:=""
@@ -100,6 +102,19 @@ var clips:={}
 
 func host_id()->int:
     return 28 if boss_visit else 34
+
+func reminder_due()->bool:
+    if reminded or revisited or q.seated or q.moving or greeting or q.finished or q.dialogue or q.shopping or q.warning_pending:return false
+    return q.stage==3 and not q.awaiting_work and (q.hunt.wave==6 or (q.hunt.wave==5 and q.hunt.active.is_empty()))
+
+func remind():
+    reminded=true
+    boss_visit=true
+    greeting=true
+    phase="arrival"
+    q.player.velocity=Vector3.ZERO
+    q.staff.actors[28].meet_at_player()
+    q.begin_warning()
 
 func stand():
     if not first:return
@@ -131,7 +146,7 @@ func finish_visit():
 func say(key:String):
     if not clips.has(key):
         var stream:=AudioStreamMP3.new()
-        stream.data=Marshalls.base64_to_raw({"SHOP":VISIT.SHOP,"ANSWER":VISIT.ANSWER,"BYE":VISIT.BYE}[key])
+        stream.data=Marshalls.base64_to_raw({"SHOP":VISIT.SHOP,"RETURN":VISIT.RETURN,"ANSWER":VISIT.ANSWER,"BYE":VISIT.BYE}[key])
         clips[key]=stream
     speaker=host_id()
     phase=key
@@ -145,7 +160,7 @@ func conversation(delta:float):
     match phase:
         "arrival":
             if t<.42:return
-            if boss_visit:say("SHOP")
+            if boss_visit:say("RETURN" if reminded else "SHOP")
             else:
                 phase="warning"
                 speaker=34
@@ -156,20 +171,23 @@ func conversation(delta:float):
                 phase="choice"
                 q.pointer=Vector2(576,394)
         "ANSWER":
-            pointing=smoothstep(9.8,10.48,t)*(1.-smoothstep(12.9,13.55,t))
+            pointing=smoothstep(8.7,9.42,t)*(1.-smoothstep(10.98,11.8,t))
             if t>voice.stream.get_length()+.65:finish_visit()
-        "SHOP":
+        "SHOP","RETURN":
             if t>voice.stream.get_length()+.15:
                 phase="store"
                 q.dialogue=false
                 q.press_primary("boss")
         "BYE":
-            if t>voice.stream.get_length()+.15:finish_visit()
+            pointing=smoothstep(2.4,3.12,t)*(1.-smoothstep(4.,4.7,t))
+            if t>voice.stream.get_length()+.78:finish_visit()
 
 func choose():
     for i in 2:
         if q.excuse_rect(i).has_point(q.pointer):
-            if i==0:say("ANSWER")
+            if i==0:
+                q.first_trip=true
+                say("ANSWER")
             else:finish_visit()
             return
 
@@ -187,12 +205,13 @@ func draw_visit():
                 q.write(["What is that sound?","Okay, I will."][i],rect.position+Vector2(14,27),18,q.INK if over else q.CREAM)
             q.ui.draw_circle(q.pointer,5,q.CREAM)
         "ANSWER":
-            var words:="I don't know. It's something from the higher-ups."
-            if t>=9.85:words="You can find me at my desk right over there."
-            elif t>=8.12:words="We are very busy."
-            elif t>=5.89:words="But you need to come tell me first."
-            elif t>=3.55:words="But feel free to go and turn it off."
+            var words:="Sure, go ahead and turn it off."
+            if t>=8.56:words="You can always come find me at my desk."
+            elif t>=6.52:words="And if you need to step away again,"
+            elif t>=4.8:words="We're really busy."
+            elif t>=2.:words="Just come straight back to your desk afterwards, okay?"
             line(words,402,26)
+        "RETURN":line("Hey, how’s it going?" if t<2.1 else "Can I get you anything else?",402,27)
         "SHOP":line("You're doing a good job." if t<2.1 else "Please let me know if you need something.",402,27)
         "BYE":line("If you need anything else, just come find me.",402,27)
 

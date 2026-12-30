@@ -161,7 +161,7 @@ func route(worker,other) -> Array[Vector3]:
     return []
 
 func reserved_for_axel(worker) -> bool:
-    return worker.quest.started and (worker.quest.cleared<2 or worker.quest.opening.boss_due) and worker.lane==actors[28].lane
+    return worker.quest.started and (worker.quest.cleared<2 or worker.quest.opening.boss_due or (not worker.quest.opening.revisited and not worker.quest.opening.reminded)) and worker.lane==actors[28].lane
 
 func book(worker) -> bool:
     if reserved_for_axel(worker):return false
