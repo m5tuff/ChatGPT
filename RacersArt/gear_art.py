@@ -111,7 +111,7 @@ def sculpt(rig):
     bpy.ops.object.mode_set(mode='EDIT')
     for s,suffix in [(1,'.L'),(-1,'.R')]:
         bones=rig.data.edit_bones
-        shoulder=Vector((s*.3,0,1.018))
+        shoulder=Vector((s*.287,0,.957))
         elbow=shoulder+Vector((s*.23,-.014,-.161))
         wrist=elbow+Vector((s*.215,-.014,-.142))
         shift=wrist-bones['Hand'+suffix].head
@@ -128,16 +128,16 @@ def sculpt(rig):
     def bind(name):
         bindings.extend([name]*(len(armor.verts)-len(bindings)))
 
-    clearance=Vector((0,0,.039))
+    clearance=Vector((0,0,-.043))
     hinge=Vector((0,.051,1.406))
     mandible=Parts()
     # Shape the recessed liner to meet the steps in the movable chin.
 
     def helmet(rings,lower=False):
         vs,fs=[],[]
-        n=61 if lower else 98
+        n=61 if lower else 60
         def curve(x): return np.sign(x)*abs(x)**.69
-        for z,r,lift in rings:
+        for row,(z,r,lift) in enumerate(rings):
             for i in range(n):
                 if lower:
                     # The jaw returns around the neck, leaving clearance
@@ -155,6 +155,11 @@ def sculpt(rig):
                     y=-.389*r*cos(t)**.69+u**4*(.062-.51*(1.405-z))
                 else:
                     t=2*pi*i/n
+                    if row<5:
+                        # Circular concave seat rising into the shell above
+                        # the rounded crown of the torso.
+                        vs.append((r*sin(t),-r*cos(t),z))
+                        continue
                     x=.437*r*curve(sin(t))
                     y=-.362*r*curve(cos(t))
                 step=.091 if y<0 and .10<abs(x)<.286 else 0
@@ -162,8 +167,8 @@ def sculpt(rig):
                     # Recess only the front. The shell behind the pivot stays flush.
                     blend=min(1,-y/.19)
                     depth=max(0,min(1,(1.405-z)/.08))
-                    x*=1-.14*depth*blend
-                    y*=1-.22*depth*blend
+                    x*=1-.08*depth*blend
+                    y*=1-.046*depth*blend
                 vs.append((x,y,z-lift*step))
             if len(vs)>n:
                 for i in range(n):
@@ -179,7 +184,7 @@ def sculpt(rig):
             mandible.ids[-1]='Mouth'
         else:
             armor.add(vs,fs,'Face')
-            for j in range(5*n):
+            for j in range(5*n,10*n):
                 if sum(vs[i][1] for i in fs[j])<-.20:
                     armor.ids[j]='Mouth'
             armor.uv.clear()
@@ -188,7 +193,8 @@ def sculpt(rig):
                 for i in face:
                     x,y,z=vs[i]
                     armor.uv.append((.25+x*.5 if front else .75-x*.5,.5+z-1.511))
-    helmet([(1.164,.655,0),(1.18,.818,0),(1.205,.9,0),(1.245,.953,0),(1.284,.981,0),(1.401,.988,1),
+    helmet([(1.271,.086,0),(1.256,.158,0),(1.229,.208,0),
+            (1.19,.243,0),(1.171,.268,0),(1.164,.83,0),(1.18,.818,0),(1.205,.9,0),(1.245,.953,0),(1.284,.981,0),(1.401,.988,1),
             (1.65,.955,0),(1.742,.913,0),(1.79,.851,0),(1.818,.73,0),(1.832,.52,0)])
     helmet([(1.174,.63,0),(1.184,.836,0),(1.207,.94,0),(1.228,1.004,0),(1.266,1.045,0),
             (1.379,1.056,1),(1.397,1.049,1),(1.405,1.031,1),(1.405,.975,1),(1.287,.883,0)],True)
@@ -229,11 +235,22 @@ def sculpt(rig):
             armor.barrel((s*x,.051,1.406),(s,0,0),r,w,m,20)
     armor.verts=[Vector(v)+clearance for v in armor.verts]
     bind('Head')
-    armor.barrel((0,0,1.145),(0,0,1),.122,.158,'Socket',19)
-    armor.panel((0,0,.869),(.604,.442,.477),'Ceramic',.049,taper=.042)
-    armor.panel((0,-.222,.87),(.349,.038,.298),'Fin',.019)
-    armor.panel((0,-.24,.87),(.318,.034,.268),'Ceramic',.017)
-    armor.barrel((0,0,.648),(0,0,1),.183,.112,'Socket',16)
+    start_body=len(armor.verts)
+    # Revolved barrel with a domed shoulder inside the helmet socket.
+    armor.turn((0,0,0),(0,0,1),[
+        (.636,.222),(.649,.248),(.672,.265),(.705,.272),
+        (.965,.272),(.998,.256),(1.022,.18),(1.075,.129),
+        (1.137,.104),(1.159,.062),(1.159,.003),(.636,.003)],'Ceramic',38)
+    # Curve the chest insert around the barrel at a constant offset.
+    for width,height,depth,finish in [(.313,.26,.276,'Fin'),(.283,.23,.287,'Ceramic')]:
+        start=len(armor.verts)
+        armor.panel((0,-depth,.821),(width,.026,height),finish,.012,cuts=5)
+        for i in range(start,len(armor.verts)):
+            x,y,z=armor.verts[i]
+            armor.verts[i]=Vector((-y*sin(x/.272),y*cos(x/.272),z))
+    armor.barrel((0,0,.648),(0,0,1),.183,.112,'Socket',15)
+    for v in armor.verts[start_body:]:
+        v.y+=.052
     bind('Spine')
     for s,suffix in [(1,'.L'),(-1,'.R')]:
         for bone,r in [('Thigh',.101),('Shin',.086)]:
@@ -241,12 +258,18 @@ def sculpt(rig):
             a,b=link.head_local,link.tail_local
             diff=b-a
             length=diff.length
-            armor.turn(a,diff,[(.67*r,.94*r),(.73*r,r),(.79*length,.66*r),
-                               (.89*length,.67*r),(.89*length,.02),(.67*r,.02)],'Ceramic',14)
-            armor.ball(a,r*1.10,'Fin',16,10)
+            if bone=='Shin':
+                # Single axis from the knee down to a rounded blue toe.
+                armor.turn(a,diff,[(.027,.064),(.038,.074),(.057,.074),
+                                   (.93*length,.038),(.95*length,.034),(.95*length,.01),(.027,.01)],'Ceramic',16)
+                armor.turn(a,diff,[(.918*length,.035),(.96*length,.034),
+                                   (length+.019,.018),(length+.027,.005),
+                                   (length+.027,.001),(.918*length,.001)],'Fin',14)
+            else:
+                armor.turn(a,diff,[(.67*r,.94*r),(.73*r,r),(.79*length,.66*r),
+                                   (.89*length,.67*r),(.89*length,.02),(.67*r,.02)],'Ceramic',14)
+            armor.ball(a,r*(.82 if bone=='Shin' else 1.10),'Fin',13,10)
             bind(bone+suffix)
-        armor.panel((s*.18,-.086,.096),(.168,.262,.123),'Joint',.035)
-        bind('Foot'+suffix)
         # Shoulder bearing, enamel sleeves and a blue exposed elbow.
         upper=rig.data.bones['Arm'+suffix]
         lower=rig.data.bones['Forearm'+suffix]
@@ -262,14 +285,14 @@ def sculpt(rig):
         armor.barrel(b+(c-b).normalized()*.201,c-b,.082,.022,'Fin',16)
         armor.ball(c,.078,'Ceramic',16,10)
         bind('Forearm'+suffix)
-        # Grip in steering-wheel space. Three curved fingers roll around the
+        # Grip in steering-wheel space. Two curved fingers roll around the
         # rim, with the thumb on the driver's side of the wheel.
         grip=Vector((s*.313,.093,.083))
         def local(x,y,z):
             return c+Vector((s*x,y,z))-grip
         armor.panel(local(.299,.035,.086),(.155,.163,.18),'Ceramic',.061,(0,-s*.34,s*.14))
         armor.ball(local(.218,.035,.132),.046,'Ceramic',16,9)
-        for angle in (.17,.359,.548):
+        for angle in (.222,.504):
             radial=Vector((s*cos(angle),-.326*sin(angle),.946*sin(angle)))
             tangent=Vector((-s*sin(angle),-.326*cos(angle),.946*cos(angle)))
             normal=Vector((0,-.946,-.326))
@@ -277,10 +300,10 @@ def sculpt(rig):
             for k in range(10):
                 arc=(-.28,.06,.33,.69,.74,.80,1.42,1.5,2.1,2.66)[k]
                 outward=radial*cos(arc)+normal*sin(arc)
-                radius=.019 if k in (0,4,7,9) else .028
+                radius=.019 if k in (0,4,7,9) else .031
                 for j in range(10):
                     t=j*pi/5
-                    vs.append(c-grip+radial*.26+outward*(.058+radius*cos(t))+tangent*.023*np.sign(sin(t))*abs(sin(t))**.61)
+                    vs.append(c-grip+radial*.26+outward*(.058+radius*cos(t))+tangent*.034*np.sign(sin(t))*abs(sin(t))**.61)
                     if k:
                         i=10*k+j
                         h=10*k+(j+1)%10
@@ -299,7 +322,8 @@ def sculpt(rig):
     shell.parent=rig
     shell.modifiers.new('Pilot','ARMATURE').object=rig
     total=len(shell.data.loop_triangles)+len(jaw.data.loop_triangles)
-    assert total==15000, total
+    assert total==15000,total
+
     print('Driver triangles including jaw',total,flush=True)
 
 
@@ -315,12 +339,14 @@ class Parts:
             self.ids.append(material)
             self.uv.extend(coords[i] if coords else (vertices[i][0]+vertices[i][1],vertices[i][2]) for i in f)
 
-    def panel(self, center, size, material, radius=.02, angles=(0,0,0), taper=0):
+    def panel(self, center, size, material, radius=.02, angles=(0,0,0), taper=0,cuts=0):
         bm=bmesh.new()
         bmesh.ops.create_cube(bm,size=1)
         for v in bm.verts:
             for i in range(3): v.co[i]*=size[i]
         bmesh.ops.bevel(bm,geom=list(bm.edges),offset=min(radius,min(size)*.495),segments=4 if radius>.04 else 2,profile=.5,affect='EDGES')
+        if cuts:
+            bmesh.ops.subdivide_edges(bm,edges=[e for e in bm.edges if abs(e.verts[0].co.x-e.verts[1].co.x)>size[0]*.8],cuts=cuts,use_grid_fill=True)
         bm.verts.index_update()
         vs,uv=[],[]
         rotation=Euler(angles).to_matrix()
@@ -473,7 +499,7 @@ def build_kart(kart,rim):
         for i in range(3):
             panel((side*.597,-.199+i*.041,.326),(.012,.012,.105),'Axle',.005,(.32,0,0))
         for y,z in [(.64,.305),(-.685,.371)]:
-            body.barrel((side*.428,y,z),(side,0,0),.055,.398,'Socket',16)
+            body.barrel((side*.428,y,z),(side,0,0),.055,.398,'Socket',15)
             body.barrel((side*.417,y-.124,z+.034),(side,-.23,-.22),.023,.375,'Alloy',12)
         for y,w,h,key in [(1.149,.252,.093,'Grille'),(1.165,.212,.064,'Strip'),(1.179,.174,.034,'Ice')]:
             panel((side*.364,y,.249),(w,.025,h),key,.012,(0,-side*.098,0))
