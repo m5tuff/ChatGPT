@@ -4,7 +4,7 @@ const CAPTIONS := preload("res://song_captions.gd")
 const SONG = preload("res://anthem.mp3")
 var opening := preload("res://opening.gd").new()
 var audio := preload("res://soundtrack.gd").new()
-const HOME := Vector3(0.52,1,11.54)
+var HOME: Vector3
 var staff := preload("res://staff.gd").new()
 var hunt:=preload("res://hunt.gd").new()
 const ITEMS := ["Signal meter","Precision screwdriver","Acoustic blanket","Pulse radar"]
@@ -21,9 +21,9 @@ var outline := ShaderMaterial.new()
 var focused := ""
 const TASKS := ["Approve approval","Align synergies","Move to Thursday","Estimate estimate","Flag as urgent","Close this ticket"]
 const TARGETS := [Vector2(0,0),Vector2(.16,.065),Vector2(-.15,-.085),Vector2(-.14,.055),Vector2(.15,-.084),Vector2(0,.046)]
-const EYE := Vector3(.519,1.22,11.54)
-const SCREEN := Vector3(.162,1.07,12.65)
-const REST := Vector3(1.097,.709,12.131)
+var EYE: Vector3
+var SCREEN: Vector3
+var REST: Vector3
 const ARM := preload("res://player_arm.gd")
 const PIN := Vector2(.134,.049)
 var moving := false
@@ -98,6 +98,11 @@ func _ready() -> void:
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     ui.draw.connect(paint)
+    var station_origin:Vector3=$"../Office/desk_006".global_position
+    HOME = station_origin + Vector3(0,1,-.936)
+    SCREEN = station_origin + Vector3(-.357,1.07,.174)
+    EYE = station_origin + Vector3(0,1.22,-.936)
+    REST = station_origin + Vector3(-.858,.709,-.344)
     add_child(seat)
     seat.position = EYE
     seat.look_at(SCREEN)
@@ -124,13 +129,33 @@ func _ready() -> void:
     add_child(headset)
     setup_hands()
     # Retain the original contoured desktop as the physics surface.
-    var original := $"../Office/desk_020"
+    var original := $"../Office/desk_006"
     original.hide()
     var station := preload("res://Workstation.glb").instantiate() as Node3D
     add_child(station)
     station.global_position = original.global_position
     station.rotation.y = PI
     laptop = station.get_node("BroadcastLaptop")
+    laptop.position=Vector3(-.732,.775652,.361)
+    # Relocate the bound notebook and organiser in the joined desktop asset.
+    var surface:MeshInstance3D=station.get_node("Station")
+    var revised:=ArrayMesh.new()
+    for i in surface.mesh.get_surface_count():
+        var mat:=surface.mesh.surface_get_material(i)
+        var arrays:=surface.mesh.surface_get_arrays(i)
+        var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+        var bounds:=AABB(v[0],Vector3.ZERO)
+        for point in v:bounds=bounds.expand(point)
+        var shift:=Vector3.ZERO
+        if bounds.position.y>.65 and bounds.position.z>.19:
+            if bounds.end.x<-.75:shift=Vector3(1.48,0,.034)
+            elif bounds.position.x>.70:shift=Vector3(.0,0,-.385)
+        for j in v.size():v[j]+=shift
+        arrays[Mesh.ARRAY_VERTEX]=v
+        for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1):arrays[channel]=null
+        revised.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        revised.surface_set_material(i,mat)
+    surface.mesh=revised
     var furniture := StaticBody3D.new()
     station.add_child(furniture)
     for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
@@ -254,7 +279,7 @@ func tick_clock(delta: float) -> void:
         if pressure >= 50 and not warned:
             pressure=50
             warning_pending=true
-            note("June is coming to find you.")
+            note("Carina is coming to find you.")
         elif pressure >= 100:
             end_shift("Fired for unauthorised audio research.")
 
@@ -298,7 +323,7 @@ func aims_at(pos: Vector3, bounds: Vector2) -> bool:
     return absf(hit.x)<=bounds.x and absf(hit.y)<=bounds.y
 
 func away() -> bool:
-    return not aims_at(Vector3(.519,1.07,12.65),Vector2(.72,.22))
+    return not aims_at(SCREEN+Vector3.RIGHT*.357,Vector2(.72,.22))
 
 func _physics_process(_dt: float) -> void:
     chair_hit = false
@@ -309,7 +334,7 @@ func _physics_process(_dt: float) -> void:
     var query := PhysicsRayQueryParameters3D.create(start,start-eyes.global_basis.z*2.65,1,[player.get_rid()])
     var hit := get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty():
-        chair_hit = hit.collider.get_parent().name == &"Task_chair_desk_020"
+        chair_hit = hit.collider.get_parent().name == &"Task_chair_desk_006"
 
 func move_seat(sit: bool, side := 0.0) -> void:
     if moving or removing or stage < 2 or opening.mode!="" or (not sit and stage==2 and not opening.closed):
@@ -324,7 +349,7 @@ func move_seat(sit: bool, side := 0.0) -> void:
         seat.global_transform = eyes.global_transform
         motion_to = EYE
     else:
-        player.position = Vector3(.52+side*.65,.01,10.58)
+        player.position = HOME+Vector3(side*.65,-.99,-.96)
         motion_to = player.position + Vector3.UP*1.66
     motion_from = seat.position
     old_rotation = seat.rotation
@@ -370,7 +395,7 @@ func setup_hands() -> void:
 func work_wrist(i: int) -> Transform3D:
     # Local +Y runs down the fingers and -Z is the palm.
     var side := 2.0*i - 1.0
-    var pos := Vector3(.676,.751,12.145) if i == 0 else Vector3(.136,.757,12.172)
+    var pos := EYE + (Vector3(.157,-.469,.605) if i == 0 else Vector3(-.383,-.463,.632))
     var press := sin(PI*clampf(click_time/.18,0,1))
     pos.y -= press * (.005 if i == 0 else .008)
     var rotation := Basis(Vector3.UP,side*.12) * Basis(Vector3.RIGHT,PI/2) * Basis(Vector3.UP,PI)
@@ -626,7 +651,7 @@ func instruction() -> String:
         "chair": return "Hold to sit down"
         "headphones": return "Hold to remove headset"
         "laptop": return "Hold to close laptop"
-        "boss": return "Click to browse equipment"
+        "boss": return "Click to browse Axel’s equipment"
         "scrum": return "Hold 5s to request time" if message_time<=0 else message
         "device":
             if not equipped():
@@ -649,7 +674,7 @@ func instruction() -> String:
     if near(HOME):
         return "Aim at your chair to sit"
     if near(manager(1)) or near(manager(0)):
-        return "Aim at the boss to shop" if near(manager(1)) else "Aim at the Scrum Master for time"
+        return "Aim at the boss to shop" if near(manager(1)) else "Aim at Carina for time"
     if stage==2 and playing(true):
         return "Mute the laptop at your desk"
     if stage>=2 and not playing(true):
@@ -657,7 +682,7 @@ func instruction() -> String:
     if stage==3 and near(hunt.closest()):
         return "Aim at the music source"
     if seconds<=0:
-        return "Ask the Scrum Master for time   ·   %d%% pressure" % int(pressure)
+        return "Ask Carina for time   ·   %d%% pressure" % int(pressure)
     if owned[0] and stage==3:
         var offset: Vector3 = hunt.closest()-player.position
         var local := player.basis.inverse()*offset
@@ -753,7 +778,7 @@ func update_outline() -> void:
         "task": target = button
         "scrum": target = people[0]
         "boss": target = people[1]
-        "chair": target = $"../Office/Task_chair_desk_020"
+        "chair": target = $"../Office/Task_chair_desk_006"
         "laptop": target = laptop
         _: return
     if target is MeshInstance3D:
@@ -842,14 +867,14 @@ func answer_warning(index:int) -> void:
     if opening.greeting or not dialogue or warning_elapsed<.65: return
     if used_excuses.size()==3:
         if index!=0: return
-        note("June: No more excuses. Back to work!")
+        note("Carina: No more excuses. Back to work!")
     else:
         if index<0 or index>=3 or index in used_excuses: return
         used_excuses.append(index)
         pressure=0.
         seconds=20.
         warned=false
-        note("June: Fair enough. You have 20 seconds.")
+        note("Carina: Fair enough. You have 20 seconds.")
     dialogue=false
     left_down=false
     held=0.
@@ -858,7 +883,7 @@ func draw_warning() -> void:
     if warning_elapsed<.42: return
     var exhausted := used_excuses.size()==3
     card(Rect2(237,328,678,142 if exhausted else 244),INK)
-    write("JUNE   /   SCRUM MASTER",Vector2(260,353),15,MINT)
+    write("CARINA   /   SCRUM MASTER",Vector2(260,353),15,MINT)
     write("You need to get back to work.",Vector2(260,380),23,CREAM)
     write("No excuses left." if exhausted else "Choose an excuse. Each can only be used once.   %d left" % (3-used_excuses.size()), Vector2(260,401),16,GOLD)
     for i in (1 if exhausted else 3):

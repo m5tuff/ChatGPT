@@ -2,10 +2,10 @@ extends RefCounted
 const ACTOR := preload("res://visits.gd")
 # Colleagues in the same row share an unobstructed aisle, including the
 # sideways bank in the north wing. One walker per shared aisle at a time.
-const ROWS := [[0,1],[3],[6],[9,10],[12,14],[15],[19],
-    [21],[24],[26],[27],[29,31],[34],[35,37],
+const ROWS := [[0,1],[3],[7],[10,11],[12,14],
+    [21],[24],[26],[27,28],[29,31],[32,34],[35,37],
     [39],[42],[44],[46],[48],[50]]
-const LANES := [0,1,1,2,2,3,3,4,5,5,6,7,8,8,9,10,11,12,10,11]
+const LANES := [0,1,1,2,2,4,5,5,6,7,8,8,9,10,11,12,10,11]
 var actors := {}
 var occupied := {}
 
@@ -24,16 +24,16 @@ const CAST := {
     "June": preload("res://cast/June.glb"),
 }
 const ROSTER := {
-    0:"Finn", 1:"Nina", 3:"Milo", 6:"Kit", 9:"Boss",
-    10:"Mara", 12:"Leon", 14:"June", 15:"Otto", 19:"Ravi",
+    0:"Finn", 1:"Nina", 3:"Milo", 11:"Kit", 28:"Boss",
+    10:"Mara", 12:"Leon", 34:"June", 32:"Otto", 7:"Ravi",
     21:"Mara", 24:"Finn", 26:"Leon", 27:"Nina", 29:"Milo",
-    31:"Finn", 34:"Leon", 35:"Mara", 37:"Milo", 39:"Nina",
+    31:"Finn", 14:"Leon", 35:"Mara", 37:"Milo", 39:"Nina",
     42:"Milo", 44:"Mara", 46:"Nina", 48:"Finn", 50:"Leon"
 }
 const DESK_ONLY := [1,3,10,24,26,31,35,39,42,50]
 const OUTFITS := {
     21:"70bcc4", 24:"db8471", 26:"763582", 27:"19717b", 29:"86445e",
-    31:"85c697", 34:"238366", 35:"da96ae", 37:"325482", 39:"965329",
+    31:"85c697", 14:"238366", 35:"da96ae", 37:"325482", 39:"965329",
     42:"206c62", 44:"93a2df", 46:"394e93", 48:"c4a060", 50:"a73741"
 }
 
@@ -81,7 +81,7 @@ func populate(quest,office: Node3D) -> void:
             worker.row = row
             worker.lane = LANES[row]
             worker.staff = self
-            worker.name = "Colleague%02d" % id
+            worker.name = {11:"Lucy",32:"Adrian",34:"Carina",28:"Axel",7:"Ravi"}.get(id,"Colleague%02d" % id)
             var desk := office.get_node("desk" if id==0 else "desk_%03d"%id) as Node3D
             worker.chair = office.get_node("Task_chair_"+str(desk.name))
             worker.base = desk.transform.rotated_local(Vector3.UP,PI)
@@ -89,14 +89,14 @@ func populate(quest,office: Node3D) -> void:
             actors[id] = worker
     # Push unused chairs under the cutouts, keeping the shared aisles clear.
     for id in 51:
-        if id==20 or actors.has(id): continue
+        if id==6 or actors.has(id): continue
         var desk := office.get_node("desk" if id==0 else "desk_%03d"%id) as Node3D
         var chair := office.get_node("Task_chair_"+str(desk.name)) as Node3D
         chair.position = desk.transform*Vector3(0,0,-.648)
         chair.scale.y = .87
-    quest.people.assign([actors[14],actors[9]])
+    quest.people.assign([actors[34],actors[28]])
     for id in actors:
-        if id not in [14,9]:
+        if id not in [34,28]:
             quest.people.append(actors[id])
 
 const GRID := preload("res://aisles.gd").MAP
@@ -141,20 +141,20 @@ func route(worker,other) -> Array[Vector3]:
     return []
 
 func book(worker) -> bool:
-    if worker.quest.started and worker.quest.opening.first and worker.lane==actors[14].lane: return false
+    if worker.quest.started and worker.quest.opening.first and worker.lane==actors[34].lane: return false
     if not worker.mobile or occupied.has(worker.lane) or worker.guest:
         return false
     var choices: Array = ROWS[worker.row].duplicate()
     if choices.size()==1 or randf()<.46:
-        var nearby: bool = randf()<.7 or worker.home in [9,14]
+        var nearby: bool = randf()<.7 or worker.home in [28,34]
         choices = actors.keys().filter(func(id):return actors[id].position.distance_to(worker.position)<(8. if nearby else 35.))
     choices.erase(worker.home)
     choices = choices.filter(func(id):return actors[id].design != worker.design)
     choices.shuffle()
     for id in choices:
         var other = actors[id]
-        if worker.quest.started and worker.quest.opening.first and other.lane==actors[14].lane: continue
-        if worker.quest.opening.reserve(id) or (id==14 and worker.quest.warning_pending): continue
+        if worker.quest.started and worker.quest.opening.first and other.lane==actors[34].lane: continue
+        if worker.quest.opening.reserve(id) or (id==34 and worker.quest.warning_pending): continue
         if occupied.has(other.lane) or other.guest or other.state!=ACTOR.State.WORK: continue
         if id==worker.last_host and choices.size()>1: continue
         var path := route(worker,other)
