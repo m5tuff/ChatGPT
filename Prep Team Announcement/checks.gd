@@ -135,7 +135,7 @@ func run() -> void:
         fail("Laptop framing")
         return
     q.left_down=true
-    q.update_hold(q.focus(),2.1)
+    q.update_hold(q.focus(),5.1)
     q.opening.cut(.66)
     if not q.source.playing or q.opening.lid.rotation.x<=0:
         fail("Hinge motion before mute")
@@ -182,12 +182,12 @@ func run() -> void:
     if not q.shopping or q.left_down:
         fail("Immediate shop opening")
         return
-    q.pointer = Vector2(500,225)
+    q.pointer = Vector2(500,130)
     q.press_primary(q.shop_focus())
     if not q.shopping or q.owned[0] or q.points!=0:
         fail("Shop affordability")
         return
-    q.pointer = Vector2(500,505)
+    q.pointer = Vector2(500,590)
     q.press_primary(q.shop_focus())
     if q.shopping or q.left_down:
         fail("Immediate close")
@@ -210,10 +210,10 @@ func run() -> void:
         if hunt.active.size()!=count or hunt.wave!=wave or hunt.voices.size()!=count:
             fail("Wave size %d"%wave)
             return
-        if wave in [4,5,7,9]:
-            var index:int={4:3,5:1,7:2,9:0}[wave]
+        if wave in [4,5,9]:
+            var index:int={4:3,5:1,9:0}[wave]
             q.press_primary("boss")
-            q.pointer=Vector2(350,180+index*76)
+            q.pointer=Vector2(350,130+index*69)
             q.press_primary(q.shop_focus())
             var balance:int=q.points
             q.press_primary(q.shop_focus())
@@ -225,7 +225,7 @@ func run() -> void:
         hunt.update(.1)
         var desks:={}
         for obj in hunt.active:
-            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible!=q.owned[3]:
+            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible or hunt.thermal.visible!=q.owned[3]:
                 fail("Repeated location or radar visibility")
                 return
             if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.35)>.005):
@@ -254,7 +254,7 @@ func run() -> void:
                 fail("Aim on "+item.label)
                 return
             q.left_down=true
-            q.update_hold("device",2.01)
+            q.update_hold("device",5.01)
             q.opening.cut(.16)
             if q.cleared!=total or not q.arms.visible:
                 fail("Mute before touch")
@@ -268,7 +268,7 @@ func run() -> void:
                 if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
                     fail("Wrong emitter removed")
                     return
-    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=total*3-48:
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=total*3-27:
         fail("Silence route")
         return
     print("15 waves, ",total," distinct sources, independent mutes, radar, cooldown, economy and both wins checked")
