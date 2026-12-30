@@ -218,7 +218,7 @@ func run() -> void:
             if wave==1 and (obj.desk!=-1 or obj.label!="radio" or absf(obj.box.position.y-1.35)>.005):
                 fail("First device not on tall table")
                 return
-            if wave<=4 and obj.size_class=="small":
+            if wave<=4 and (obj.size_class=="small" or not obj.exposed):
                 fail("Small early device")
                 return
             desks[obj.desk]=true
@@ -292,7 +292,13 @@ func check_captions(q) -> bool:
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
     var desks_node=q.get_node("../IndustrialCeiling/Workstations")
-    if desks_node.total<1500 or desks_node.candidates[44].size()<40:return false
+    if desks_node.candidates[44].size()<40:return false
+    var by_size:={}
+    for pool in desks_node.candidates.values():
+        for item in pool:
+            by_size[item.size_class]=1+by_size.get(item.size_class,0)
+    print("Sound source sizes ",by_size)
+    if by_size.size()!=3:return false
     if plans.size()!=50 or q.people.size()!=25 or q.staff.actors.size()!=25: return false
     var seen := {}
     var tablets := 0

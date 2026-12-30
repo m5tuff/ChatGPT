@@ -23,6 +23,13 @@ func build(office: Node3D) -> void:
         if piece is MeshInstance3D:
             parts[str(piece.name)] = piece.mesh
     kit.free()
+    # Preserve the screen artwork under direct sun.
+    for key in ["Screenmailbox","Screenprojectdesk"]:
+        var panel:StandardMaterial3D=parts[key].surface_get_material(0)
+        panel.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+        panel.emission_enabled=false
+        panel.albedo_color=Color("f6f8ff")
+    parts.Shell.surface_get_material(0).roughness=.425
     var dark := StandardMaterial3D.new()
     dark.albedo_color = Color("101321")
     dark.roughness = .32
@@ -61,6 +68,18 @@ func build(office: Node3D) -> void:
         layout = []
         rng.seed = 13482 + id*739
         decorate(id)
+        for prop in layout:
+            if prop[0]=="Lamp":
+                var bulb:=OmniLight3D.new()
+                bulb.position=frame*prop[1]*Vector3(0,.35,.135)
+                bulb.light_color=Color("ffbf76")
+                bulb.light_energy=.68
+                bulb.omni_range=.93
+                bulb.omni_attenuation=1.6
+                bulb.distance_fade_enabled=true
+                bulb.distance_fade_begin=4.5
+                bulb.distance_fade_length=2.
+                add_child(bulb)
         add_contacts()
         total+=layout.size()
         candidates[id]=[]
@@ -111,7 +130,7 @@ func decorate(id:int) -> void:
     var pen := id in TABLETS
     var single := id in [REMINDERS,2,7,9,16,22,25,28,33,38,41,50]
     var hand := -1 if id in [3,18,30,43] else 1
-    var shift := jitter(.036) if id!=REMINDERS else 0.
+    var shift := jitter(.008) if id!=REMINDERS else 0.
     var display_x := shift if single else shift-.352*hand
     put("Display",display_x)
     put(("Screenmailbox" if id%3 or single else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)
@@ -141,12 +160,12 @@ func decorate(id:int) -> void:
     if id%4 == 1 or id==OVERFLOW:
         put("Satchel",-.667,.195,jitter(.38),0)
     if id in QUIET:
-        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.79 if id%2 else -.72,-.16+jitter(.15),jitter(.22))
+        put(["Coffee","Succulent","Journal","List","Coupe","Flask4","Print","Volume3","Books"][QUIET.find(id)],.856 if id%2 else -.856,-.16+jitter(.15),jitter(.22))
         return
     if not occupied:
         arrange(id,pen)
         return
-    put("Palm",-.86,-.35,0,Z,0,.68)
+    put("Palm",-.86,-.35,0,Z,0,.55)
     put("Organizer",.85,-.31)
     if id==OVERFLOW:
         for i in 3:
@@ -205,6 +224,12 @@ func register_prop(id:int,item:Array):
         if absf(local.x)>.7 and absf(local.x)<.82 and local.z<.1:
             for other in layout:
                 if other[0].begins_with("Buzz") and other[1].origin.distance_to(local+Vector3.UP*.146)<.01:return
+    var exposed:=true
+    if key.begins_with("Volume"):
+        for peer in layout:
+            if peer[0].begins_with("Volume") and peer[1].origin.distance_to(item[1].origin+Vector3.UP*.037)<.01:
+                exposed=false
+                break
     var transform3:Transform3D=frame*item[1]
     var box:AABB=transform3*parts[key].get_aabb()
     var label:String={"Coupe":"toy car","Print":"picture frame","Tower":"model building","List":"checklist","Coffee":"coffee mug","Marker":"highlighter"}.get(key,key.to_lower())
@@ -218,7 +243,7 @@ func register_prop(id:int,item:Array):
     var grade:="small"
     if longest>=.14 and breadth>=.009:grade="medium"
     if longest>=.22 and breadth>=.025:grade="large"
-    candidates[id].append({"dimensions":size,"size_class":grade,"mesh":parts[key],"pose":transform3,"box":box,"label":label,"desk":id})
+    candidates[id].append({"exposed":exposed,"dimensions":size,"size_class":grade,"mesh":parts[key],"pose":transform3,"box":box,"label":label,"desk":id})
 
 # Keep the keyboard, mouse path and contoured front edge free. Each bay has
 # a maximum footprint, with small rotations only on hand-held items.
@@ -226,22 +251,24 @@ func arrange(id:int,tablet:bool):
     var side:=1 if (id+floori(id/6.))%2 else -1
     var style:=id%6
     var ink:=rng.randi_range(0,5)
-    put("Palm" if style!=4 else "Books",side*.865,-.355,0,Z,0,.59 if style!=4 else 1.)
-    put(["Fan","Lamp","Clock","Printer","Lamp","Radio"][style],-side*.854,-.365,.08*side,Z,0,.79)
+    put("Palm" if style!=4 else "Books",side*.87,-.37,0,Z,0,.565 if style!=4 else 1.)
+    put(["Fan","Lamp","Clock","Printer","Lamp","Radio"][style],-side*.862,-.368,.08*side,Z,0,.79)
     put(["Print","Organizer","Tissues","Print","Organizer","Print"][style],side*.842,-.095,-side*.035)
-    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.848,-.073,side*.04,Z,0,.85)
+    put(["Speaker","Speaker","Tower","Clock","Speaker","Organizer"][style],-side*.86,-.073,side*.04,Z,0,.76)
     # A matched writing set, book pile and drink in reach of the left hand.
     var swap:=id%5 in [0,2]
     var book_x:=.874 if swap else -.865
+    var writing_x:=-.628 if id%4<2 else .65
+    var tools_x:=.65 if writing_x<0 else -.628
     stack(book_x,.316 if swap else .175,2+id%4)
-    put("List",-.628,.316,-.035)
-    put("Pen",-.57,.318,-.10,Z+.025)
+    put("List",writing_x,.346,-.035)
+    put("Pen",writing_x+.058,.348,-.10,Z+.025)
     put("Coffee" if style%2 else "Mug",-.393,.132,.08)
     put(["Cube","Duck","Apple","Bell","Coupe","Cube"][style],-.61,.071,.04,Z,0,.78)
     put("Journal",-.865 if swap else .882,.175 if swap else .37,.025)
-    put("Calculator" if id%3 else "Phone",.65,.367,.035)
-    put("Flask"+str(ink),.893,.125)
-    put("Stapler" if style%2 else "Coupe",.643,.147,.055)
+    put("Calculator" if id%3 else "Phone",tools_x,.367,.035)
+    if id%4!=1:put("Flask"+str(ink),.893,.125)
+    put(["Coupe","Cube","Coupe","Stapler","Apple","Stapler"][style],.643,.147,.055,Z,0,.91)
     if not tablet:
         put("Succulent",0,-.045,0,Z,0,1.56)
         put("Marker",.209,-.037,PI/2)

@@ -34,7 +34,7 @@ func start_wave():
     # One physical item per desk in each wave. Use fresh items before repeats.
     for id in desks:
         var options:Array=pool[id].filter(func(p):return not used.has(p.pose.origin))
-        if wave<=4:options=options.filter(func(p):return p.size_class!="small")
+        if wave<=4:options=options.filter(func(p):return p.size_class!="small" and p.exposed)
         if options.is_empty():continue
         var item:Dictionary=options.pick_random().duplicate()
         used[item.pose.origin]=true
