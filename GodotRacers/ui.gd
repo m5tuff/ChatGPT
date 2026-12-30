@@ -23,6 +23,7 @@ var hud := Control.new()
 var minimap := preload("res://minimap.gd").new()
 var pause_overlay := ColorRect.new()
 var resume: Button
+var experimental := CheckBox.new()
 var results := Control.new()
 var rank_label: Label
 var lap_label: Label
@@ -84,7 +85,7 @@ func layout_phone():
 	tour_bar.position.y = area.y-85
 	tour_bar.size.x = area.x
 	skip.position.x = area.x-202
-	pause_overlay.get_child(0).position = middle-Vector2(222,178)
+	pause_overlay.get_child(0).position = middle-Vector2(222,210)
 	results.get_child(0).position = middle-Vector2(310,242)
 	if get_parent().state == "race":
 		get_parent().cam.fov = 85 if portrait else 62
@@ -222,10 +223,23 @@ func _build_pause() -> void:
 	add_child(pause_overlay)
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_overlay.color = Color("080e3099")
-	var card := _panel(pause_overlay,Rect2(418,182,444,356))
+	var card := _panel(pause_overlay,Rect2(418,150,444,420))
 	_text(card,"PAUSED",Rect2(0,12,444,106),60,YELLOW,true,true)
 	resume = _button(card,"RESUME",126,MINT,set_paused.bind(false))
-	_button(card,"EXIT RACE",224,PINK,_exit_race)
+	experimental.text = "Experimental handling"
+	experimental.position = Vector2(53,214)
+	experimental.size = Vector2(338,60)
+	experimental.add_theme_font_override("font",bold)
+	experimental.add_theme_font_size_override("font_size",24)
+	experimental.add_theme_constant_override("h_separation",12)
+	experimental.add_theme_color_override("font_pressed_color",MINT)
+	experimental.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.add_child(experimental)
+	experimental.toggled.connect(func(enabled: bool):
+		for racer in get_parent().racers:
+			racer.set_experimental(enabled)
+	)
+	_button(card,"EXIT RACE",288,PINK,_exit_race)
 	pause_overlay.hide()
 
 func set_paused(active: bool) -> void:

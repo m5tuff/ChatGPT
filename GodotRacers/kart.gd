@@ -232,9 +232,9 @@ func _finish(unshaded := false) -> MeshInstance3D:
 	_indices.clear()
 	return instance
 
-func motion(rev: float, time: float, hop: float, spin: float):
+func motion(rev: float, time: float, hop: float, spin: float, peak := 0.36):
 	var shake := rev * sin(time * 92.0)
-	var height := 4.0 * hop * (1.0 - hop) * 0.36
+	var height := 4.0 * hop * (1.0 - hop) * peak
 	model.position = Vector3(rev * sin(time * 16.0) * 0.068, height + absf(shake) * 0.024, 0)
 	model.rotation = Vector3(shake * 0.019 + sin(-TAU * hop) * 0.10,
 		-TAU * smoothstep(0, 1, spin), shake * 0.015)

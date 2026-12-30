@@ -13,8 +13,12 @@ func run():
 	assert(not front.sound)
 	var canvas_size := root.get_visible_rect().size
 	assert(front.buttons.size() == 5)
-	front.buttons[3].pressed.emit()
-	assert(root.scaling_3d_scale == 0.5 and root.get_visible_rect().size == canvas_size)
+	var quality: Label = front.buttons[3].get_child(1)
+	assert(quality.text == "High" and root.scaling_3d_scale == 1.0 and root.msaa_3d == Viewport.MSAA_2X)
+	for preset in [["Ultra", 1.0, Viewport.MSAA_4X], ["Low", 0.5, Viewport.MSAA_DISABLED]]:
+		front.buttons[3].pressed.emit()
+		assert(quality.text == preset[0] and root.scaling_3d_scale == preset[1] and root.msaa_3d == preset[2])
+		assert(root.get_visible_rect().size == canvas_size)
 	front.menu()
 	for solo in [true,false]:
 		front.phone = solo
@@ -31,10 +35,13 @@ func run():
 			assert(label.text != "" and label.get_combined_minimum_size().x <= 540)
 			stages[label.text] = true
 			await process_frame
-		assert(stages.has("Setting up the track") and stages.has("Ready to race!"))
+		for stage in ["Mapping the road", "Mapping the beach", "Mapping the boardwalk",
+				"Planting trees", "Building city streets", "Applying surface materials",
+				"Preparing kart 4 of 4", "Placing item boxes", "Building shaders", "Ready to race!"]:
+			assert(stages.has(stage))
 		for stage in ["Loading trees and coastline","Loading city buildings","Loading the harbor"]:
 			assert(stages.has(stage) == solo) # Only the first launch imports the models.
-		assert(milestones.size() >= 14 and milestones.back() == 100)
+		assert(milestones.size() >= 30 and milestones.back() == 100)
 		assert(root.scaling_3d_scale == (0.5 if solo else 1.0))
 		assert(root.get_visible_rect().size == canvas_size)
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)
@@ -44,7 +51,12 @@ func run():
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
 		if solo:
 			front.menu(true)
+			quality = front.buttons[3].get_child(1)
+			assert(quality.text == "Low")
 			front.buttons[3].pressed.emit()
+			assert(quality.text == "Medium" and root.scaling_3d_scale == 0.75 and root.msaa_3d == Viewport.MSAA_2X)
+			front.buttons[3].pressed.emit()
+			assert(quality.text == "High" and root.msaa_3d == Viewport.MSAA_2X)
 			front.buttons[4].pressed.emit()
 			assert(front.page == "menu" and root.scaling_3d_scale == 1.0)
 	front.queue_free()
@@ -319,7 +331,10 @@ func run():
 		game.player.heading = game.forward(pad).slide(Vector3.UP).normalized()
 		game.step(1.0/60,0,true,false,false)
 		assert(game.player.boost == 0)
-	for trial in [true,false]:
+	check_original(game)
+	for variant in 3:
+		var trial := variant == 0
+		game.ui.experimental.button_pressed = variant == 2
 		game.start(trial)
 		assert(game.cars[1].visible != trial)
 		assert(minimap.icons.size() == (1 if trial else 4))
@@ -340,7 +355,7 @@ func run():
 					assert(minimap.icons[i].is_equal_approx(minimap.point_at(fraction)))
 			if game.state=="finish": break
 		assert(game.state=="finish" and game.ui.results.visible)
-		print("Trial=",trial," time=",game.elapsed," place=",game.rank)
+		print("Experimental=",variant == 2," Trial=",trial," time=",game.elapsed," place=",game.rank)
 		if not trial:
 			for pilot in game.pilots:
 				print("Drift boosts earned ", pilot.releases)
@@ -783,3 +798,66 @@ func check_touch(game):
 	game.ui.resume.pressed.emit()
 	assert(not paused and pad.is_visible_in_tree())
 	print("Touch skip, analog steering, three fingers and pause checks passed")
+
+func check_original(game):
+	const DT := 1.0/60
+	game.start(false)
+	game.elapsed = 0
+	var r = game.player
+	r.speed = 12
+	var location: Vector3 = r.car.position
+	game.ui.set_paused(true)
+	assert(not game.ui.experimental.button_pressed)
+	game.ui.experimental.button_pressed = true
+	for racer in game.racers: assert(racer.original != null)
+	assert(paused and r.car.position == location and r.speed == 12)
+	game.ui.set_paused(false)
+	game.start(true)
+	game.elapsed = 0
+	r = game.player
+	for i in 168: game.step(DT,0,true,false,false)
+	assert(is_equal_approx(r.speed,26.0))
+	for i in 42: game.step(DT,0,false,true,false)
+	assert(absf(r.speed)<0.001)
+	for i in 60: game.step(DT,0,false,true,false)
+	assert(is_equal_approx(r.speed,-3.0*26/14))
+	r.speed = 26
+	var initial: Vector3 = r.heading
+	for i in 10: game.step(DT,1,true,false,true)
+	var momentum: Vector3 = r.heading*r.speed + r.heading.cross(Vector3.UP)*r.original.sideways
+	assert(momentum.distance_to(initial*26)<0.001 and r.slip>0)
+	for i in 10: game.step(DT,-1,true,false,true)
+	assert(r.drift and r.drift_side == 1 and r.air == 0)
+	game.step(DT,0,true,false,false)
+	assert(not r.drift and r.boost == 0)
+	for duration in [1.0,1.7,4.2]:
+		game.start(true)
+		game.elapsed = 0
+		r = game.player
+		r.speed = 26
+		r.steer = 1
+		for i in int(duration*60):
+			r.original.advance(r,game,DT,true,false,true)
+		r.original.advance(r,game,DT,true,false,false)
+		assert(is_equal_approx(r.boost,0.0 if duration<1.5 else (0.8 if duration<4.0 else 2.0)))
+	# Drive actual countdown ticks, including both exact launch boundaries.
+	for ticks in [60,61,126,131,132,133]:
+		game.start(true)
+		r = game.player
+		var start: Vector3 = r.car.position
+		for i in 179: game.step(DT,0,i >= 180-ticks,false,false)
+		assert(r.car.position == start and game.marks.multimesh.visible_instance_count == 4)
+		game.step(DT,0,true,false,false)
+		if ticks > 132:
+			for i in 59:
+				assert(r.car.position == start and r.speed == 0)
+				game.step(DT,0,true,false,false)
+			assert(r.spin == 0)
+		elif ticks > 60 and ticks < 132:
+			assert(is_equal_approx(r.boost,(ticks-1)*DT) and r.speed > 0)
+		else: assert(r.boost == 0 and r.spin == 0)
+	game.ui.set_paused(true)
+	game.ui.experimental.button_pressed = false
+	assert(r.original == null and paused)
+	game.ui.set_paused(false)
+	print("Live switching, original acceleration, braking, reverse, hop momentum and drift checks passed")

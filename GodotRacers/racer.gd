@@ -11,13 +11,26 @@ const HOP := 0.25
 const DRIFT_RATE := 0.465
 const DRIFT_REWARDS := [0.0, 0.9, 1.3, 1.7]
 var launch_start := 0.0
+var rubber_down := false
 const SPIN_TIME := 0.5
 var spin := 0.0
+var spin_duration := SPIN_TIME
 var air := 0.0
 var space_down := false
 var drift_side := 0.0
 var slip := 0.0
 var drift := false
+const Original = preload("res://original_handling.gd")
+var original: Original
+
+func set_experimental(enabled: bool):
+	if enabled == (original != null): return
+	original = Original.new() if enabled else null
+	# Keep the current hop, speed and boost. Don't award a drift on switching.
+	drift = false
+	slip = 0
+	charge = 0
+	drift_side = 0
 
 const RESPAWN := 0.5
 var lost := 0.0
@@ -34,6 +47,7 @@ func dash():
 
 func hit():
 	if damage > 0: return
+	if original: original.reset()
 	damage = 2.0
 	dash_left = 0
 	speed *= 0.5
@@ -52,6 +66,7 @@ var car: Node3D
 var human: bool
 
 func _init(game, index: int, meters: float, lane: float):
+	set_experimental(game.ui.experimental.button_pressed)
 	car = game.cars[index]
 	human = index == 0
 	progress_m = meters
@@ -66,12 +81,18 @@ func update_launch(game, before: float, gas: bool):
 	elif launch_start == 0.0:
 		launch_start = -before
 	if game.elapsed < 0: return
-	if launch_start > 2.00001:
-		spin = SPIN_TIME
+	# Ignore accumulated tick error at the original strict upper boundary.
+	if original and is_equal_approx(launch_start,2.2): launch_start = 2.2
+	if launch_start > (2.2 if original else 2.00001):
+		spin_duration = 1.0 if original else SPIN_TIME
+		spin = spin_duration
 		if game.ui.sound: game.engine.spin_out(human)
-	elif launch_start > 1.00001:
-		boost = 1.45
-		speed = 19.0
+	elif launch_start > 1.00001 and (not original or launch_start < 2.2):
+		if original:
+			boost = launch_start
+		else:
+			boost = 1.45
+			speed = 19.0
 
 static func tier(value: float) -> int:
 	if value >= 1.0: return 3
@@ -142,25 +163,29 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 			if spin < 0.00001: spin = 0
 			speed = 0
 			return
-		update_slide(game, dt, slide)
-		var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
-		if dash_left > 0:
-			goal = DASH_SPEED
-		elif brake:
-			# Stop before engaging reverse. Cancel boost so releasing the
-			# brake cannot launch the kart forward again.
-			boost = 0.0
-			goal = 0.0 if speed>0 or gas else -7.0
-		speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
 		var t:float = progress_m/track.length
-		# Steering changes world heading. The spline measures progress and wall clearance only.
-		var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0 else signf(speed) * 1.85)
-		var steering := steer
-		if drift and steer * drift_side < 0:
-			# Countersteering opens the arc without switching drift sides.
-			steering = drift_side * 0.18
-		heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
+		if original:
+			original.advance(self,game,dt,gas,brake,slide)
+		else:
+			update_slide(game, dt, slide)
+			var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
+			if dash_left > 0:
+				goal = DASH_SPEED
+			elif brake:
+				# Stop before engaging reverse. Cancel boost so releasing the
+				# brake cannot launch the kart forward again.
+				boost = 0.0
+				goal = 0.0 if speed>0 or gas else -7.0
+			speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
+			# Steering changes world heading. The spline measures progress and wall clearance only.
+			var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0 else signf(speed) * 1.85)
+			var steering := steer
+			if drift and steer * drift_side < 0:
+				# Countersteering opens the arc without switching drift sides.
+				steering = drift_side * 0.18
+			heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
 		move(game,dt,t)
+		if original and lost <= 0: original.follow_ground(self,game,dt)
 		if dash_left > 0:
 			dash_left -= dt
 			if dash_left < 0.00001:
@@ -169,7 +194,9 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 
 func move(game,dt:float,t:float):
 	var track = game.track
-	var next: Vector3 = car.position + heading * speed * dt
+	var velocity := heading * speed
+	if original: velocity += heading.cross(Vector3.UP)*original.sideways
+	var next: Vector3 = car.position + velocity * dt
 	var length_m:float = track.length
 	var offset:float = track.closest_meters(next)
 	var fraction := offset / length_m
@@ -179,6 +206,7 @@ func move(game,dt:float,t:float):
 		if damage <= 0:
 			var side := 1.0 if normal.dot(game.forward(fraction).cross(Vector3.UP)) >= 0 else -1.0
 			glance(normal.normalized()*side,side,dt)
+			if original: original.sideways = 0
 		next = safe
 		offset = track.closest_meters(next)
 		fraction = offset/length_m
@@ -192,6 +220,7 @@ func move(game,dt:float,t:float):
 	lateral = (next - track.sample(fraction)).dot(right)
 	car.position = next
 	if air <= 0 and track.is_water(next,fraction):
+		if original: original.reset()
 		lost = RESPAWN
 		speed = 0
 		steer = 0

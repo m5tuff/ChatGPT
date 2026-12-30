@@ -18,16 +18,18 @@ func drive(game, i: int, before: float, dt: float):
 	var aim: Vector3 = game.track.sample(ahead)+tangent.cross(Vector3.UP).normalized()*lane
 	var direction: Vector3 = (aim-r.car.position).slide(Vector3.UP).normalized()
 	var steer := clampf(-r.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
+	var earned: bool = r.original.drift_time > 1.5 if r.original else Racer.tier(r.charge) > 0
 	var hold: bool = r.air>0 or r.drift
 	if hold:
-		hold = steer*r.drift_side >= -0.08 and (Racer.tier(r.charge) == 0 or bend*r.drift_side > 0.12)
+		hold = steer*r.drift_side >= -0.08 and (not earned or bend*r.drift_side > 0.12)
 	elif not r.space_down:
 		hold = r.speed>16 and absf(steer)>0.09 and bend*steer>0 and absf(bend)>0.30+i*0.09
-	if not hold and Racer.tier(r.charge)>0: releases += 1
 	var gas: bool = before >= press_at and not (absf(bend)>0.78 and r.speed>23)
 	# Accumulate short taps so we only issue keyboard-equivalent inputs.
 	steering_error += steer
 	var key := clampf(roundf(steering_error), -1, 1)
 	steering_error -= key
 	if hold and not r.space_down and key == 0: hold = false
+	var releasing: bool = not hold and earned and r.boost <= 0
 	r.drive(game,before,dt,key,gas,false,hold)
+	if releasing and r.boost > 0: releases += 1

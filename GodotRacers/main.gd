@@ -53,6 +53,12 @@ func _grass(source: StandardMaterial3D, mown: bool) -> ShaderMaterial:
 	return turf
 
 func _ready():
+	# Direct scene launches build synchronously. The menu awaits each batch.
+	if state != "loading":
+		setup()
+
+func setup(report := Callable()):
+	set_process(false)
 	add_child(marks)
 	leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(leaves)
@@ -143,6 +149,9 @@ func _ready():
 	fill.light_energy = 0.38 if env.sdfgi_enabled else 0.09
 	fill.light_specular = 0.55
 	add_child(fill)
+	if report.is_valid():
+		await report.call("Mapping the road", 32)
+		await track.build(report)
 	add_child(track)
 	# Pool light under alternating pairs of recessed ceiling fixtures.
 	for i in range(447,505,14) if not OS.has_feature("web") else []:
@@ -153,8 +162,20 @@ func _ready():
 		lamp.omni_attenuation = 0.6
 		lamp.light_energy = 1.2
 		track.add_child(lamp)
-	for scenery in [preload("res://island.glb"), preload("res://landmarks.glb"), preload("res://mountain.glb"), preload("res://alpine.glb"), preload("res://verge.glb"), preload("res://park.glb"), preload("res://cars.glb"), preload("res://boulevard.glb"), preload("res://coast.glb")]:
-		track.add_child(scenery.instantiate())
+	var sections := {
+		"Planting trees": [preload("res://island.glb"), preload("res://landmarks.glb")],
+		"Building the mountain pass": [preload("res://mountain.glb"), preload("res://alpine.glb")],
+		"Planting roadside gardens": [preload("res://verge.glb"), preload("res://park.glb")],
+		"Building city streets": [preload("res://cars.glb"), preload("res://boulevard.glb")],
+		"Setting up the harbor": [preload("res://coast.glb")],
+	}
+	var amount := 40
+	for section in sections:
+		if report.is_valid(): await report.call(section, amount)
+		for model in sections[section]:
+			track.add_child(model.instantiate())
+		amount += 2
+	if report.is_valid(): await report.call("Applying surface materials", 50)
 	var foliage := ShaderMaterial.new()
 	foliage.shader = preload("res://canopy.gdshader")
 	foliage.set_shader_parameter("boughs", preload("res://island_boughs.png"))
@@ -254,16 +275,18 @@ func _ready():
 			spruce.set_shader_parameter("boughs", preload("res://mountain_Spruce.png"))
 			spruce.set_shader_parameter("has_bark", false)
 			mesh.material_override = spruce
+	if report.is_valid(): await report.call("Setting view distances", 52)
 	scenery.configure(track)
 	add_child(engine)
 	add_child(score)
 	for i in 4:
+		if report.is_valid(): await report.call("Preparing kart %d of 4" % (i+1), 54+i)
 		var car = Kart.new()
 		car.driver = i
 		add_child(car)
 		cars.append(car)
+	if report.is_valid(): await report.call("Placing item boxes", 58)
 	paint_grid()
-	add_child(cam)
 	add_child(note)
 	for hz in [1050, 1300]:
 		tones[hz] = make_tone(hz)
@@ -280,6 +303,14 @@ func _ready():
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
+	# Attaching the camera triggers the first costly WebGL draw.
+	if report.is_valid():
+		if ui.sound and OS.has_feature("web"):
+			await report.call("Preparing race music", 59)
+			await score.prepare(report)
+		await report.call("Building shaders", 64)
+	add_child(cam)
+	set_process(true)
 
 
 func _add_mill_effects():
@@ -375,14 +406,8 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	cam.fov = 62
 	chase(1.0)
 	if DisplayServer.get_name() != "headless":
-		if ui.sound and OS.has_feature("web"):
-			stage.text = "Preparing race music"
-			await get_tree().process_frame
-			await score.prepare(progress)
-		stage.text = "Building shaders"
-		progress.value = 55
 		await warm_effects()
-		progress.value = 62
+		progress.value = 68
 		if OS.has_feature("web"):
 			stage.text = "Building tunnel shaders"
 			var samples := [407,442,480,506]
@@ -391,7 +416,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 				cam.position = track.sample(float(sample)/track.sample_count)+Vector3.UP*3.25
 				cam.look_at(track.sample(float(sample+17)/track.sample_count)+Vector3.UP)
 				await RenderingServer.frame_post_draw
-				progress.value = 62 + 12.0*(i+1)/samples.size()
+				progress.value = 68 + 7.0*(i+1)/samples.size()
 		stage.text = "Preparing the starting grid"
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
@@ -545,9 +570,16 @@ func _update_view(delta):
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
 	if state == "race" and player.lost == 0:
-		cam.fov = lerpf(cam.fov,(85 if ui.phone and ui.hud.size.y > ui.hud.size.x else 62)+player.speed*0.38,1-exp(-delta*5))
+		var portrait: bool = ui.phone and ui.hud.size.y > ui.hud.size.x
+		if player.original:
+			var base := 85.0 if portrait else 65.0
+			cam.fov = move_toward(cam.fov,base*(1.1 if player.boost > 0 else 1.0),delta*16)
+		else:
+			cam.fov = lerpf(cam.fov,(85 if portrait else 62)+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading(r: Racer) -> Vector3:
+	if r.original:
+		return (r.heading + Vector3.UP*r.original.grade).normalized()
 	var t: float = r.progress_m/track.length
 	if track.on_bridge(r.car.position):
 		var grade: float = track.surface_y(r.car.position+r.heading,t)-track.surface_y(r.car.position-r.heading,t)
@@ -560,7 +592,11 @@ func chase(delta:float):
 	if player.lost > 0: return
 	var dir := slope_heading(player)
 	var pos := cars[0].position
-	var target := pos-dir*6.5+Vector3.UP*3.25
+	var distance := 6.5
+	if player.original:
+		var base := 85.0 if ui.phone and ui.hud.size.y > ui.hud.size.x else 65.0
+		distance /= clampf(cam.fov/base,1.0,1.1)
+	var target := pos-dir*distance+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
@@ -672,7 +708,7 @@ func grid(dt: float, _steer: float):
 		var dir := slope_heading(r)
 		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
-		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/Racer.SPIN_TIME)
+		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/r.spin_duration,Racer.Original.PEAK if r.original else 0.36)
 		if r.lost > 0:
 			r.car.model.position.y = -2.6*smoothstep(0.0,0.36,Racer.RESPAWN-r.lost)
 		elif r.damage > 0:
@@ -684,5 +720,14 @@ func grid(dt: float, _steer: float):
 			r.car.model.rotation.x = angle
 			var pivot := Vector3.UP*0.85
 			r.car.model.position = pivot-pivot.rotated(Vector3.RIGHT,angle)+Vector3.UP*height*4*arc*(1-arc)
-		r.car.animate(r.speed,r.steer,r.drift,r.boost>0,dt)
-	marks.trace(cars[0]._wheels, track, player.drift and player.spin == 0)
+		var wheel_speed := r.speed
+		var sparks := r.drift
+		if r.original:
+			sparks = r.drift and r.original.drift_time > 0.6
+			if rev > 0:
+				wheel_speed = rev*Racer.CRUISE
+				if not r.rubber_down:
+					marks.burnout(r.car._wheels,track,r.heading)
+					r.rubber_down = true
+		r.car.animate(wheel_speed,r.steer,sparks,r.boost>0,dt)
+	marks.trace(cars[0]._wheels, track, player.drift and player.air <= 0 and player.spin == 0)

@@ -22,6 +22,19 @@ func reset():
 	cursor = 0
 	previous.clear()
 
+func burnout(wheels: Array[MeshInstance3D], track, heading: Vector3):
+	# Stamp once per wheel at the grid. The kart stays fixed while revving.
+	var axes := Basis.looking_at(heading).scaled_local(Vector3(0.24,0.006,0.46))
+	for wheel in wheels:
+		var point := to_local(wheel.global_position)
+		point.y = track.surface_y(point,track.closest_meters(point)/track.length) + 0.021
+		_stamp(axes,point)
+
+func _stamp(axes: Basis, point: Vector3):
+	multimesh.set_instance_transform(cursor,Transform3D(axes,point))
+	cursor = (cursor+1)%LIMIT
+	multimesh.visible_instance_count = mini(LIMIT,multimesh.visible_instance_count+1)
+
 func trace(wheels: Array[MeshInstance3D], track, active: bool):
 	if not active:
 		previous.clear()
@@ -37,7 +50,5 @@ func trace(wheels: Array[MeshInstance3D], track, active: bool):
 		if distance < 0.08: continue
 		if distance < 2.0:
 			var axes := Basis.looking_at(segment).scaled_local(Vector3(0.19, 0.006, distance + 0.035))
-			multimesh.set_instance_transform(cursor, Transform3D(axes, point - segment * 0.5))
-			cursor = (cursor + 1) % LIMIT
-			multimesh.visible_instance_count = mini(LIMIT, multimesh.visible_instance_count + 1)
+			_stamp(axes, point - segment * 0.5)
 		previous[i] = point
