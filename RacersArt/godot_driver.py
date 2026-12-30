@@ -1,11 +1,11 @@
 """Bake the seated FK rig and steering wheel to one synchronized steering clip."""
 from pathlib import Path
 from math import radians, pi
-import io
-from tempfile import TemporaryDirectory
-from PIL import Image
+import sys
+
+
 import bpy
-import bmesh
+
 from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
@@ -23,71 +23,14 @@ kart.rotation_euler.z = 0
 rig.rotation_euler.z = pi
 rig.name = 'Pilot'
 
-# glTF cannot encode Blender's MixRGB node. Flatten the decal onto the
-# same cobalt as the crown before exporting an opaque base color.
-tree = bpy.data.materials["Painted face"].node_tree
-texture = tree.nodes["Image Texture"]
-decal = Image.open(io.BytesIO(texture.image.packed_file.data)).convert("RGBA")
-base = Image.new("RGB", decal.size, "#275cca")
-base.paste(decal, mask=decal.getchannel("A"))
-with TemporaryDirectory() as folder:
-    path = Path(folder) / "Cobalt.png"
-    base.save(path)
-    texture.image = bpy.data.images.load(str(path))
-    texture.image.pack()
-tree.links.new(texture.outputs["Color"], tree.nodes["Principled BSDF"].inputs["Base Color"])
+sys.path.insert(0,str(HERE))
+from gear_art import sculpt, build_kart
 
-bpy.ops.object.select_all(action='DESELECT')
-for part in rig.children:
-    part.select_set(True)
-bpy.context.view_layer.objects.active = rig.children[0]
-bpy.ops.object.join()
-bpy.context.object.name = 'Suit'
-
-# Move the three disconnected spokes from the fixed chassis to the wheel pivot.
-bm = bmesh.new()
-bm.from_mesh(chassis.data)
-for element in [*bm.faces, *bm.edges, *bm.verts]:
-    element.select_set(False)
-drop = 0.105
+drop = .195
 root = rig.pose.bones['Root']
 root.location -= root.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, drop))
-todo = set(bm.verts)
-while todo:
-    stack = [todo.pop()]
-    island = []
-    while stack:
-        v = stack.pop()
-        island.append(v)
-        for edge in v.link_edges:
-            w = edge.other_vert(v)
-            if w in todo:
-                todo.remove(w)
-                stack.append(w)
-    spoke = min((v.co - rim.location).length for v in island) < .03 and .20 < max(
-        (v.co - rim.location).length for v in island) < .26
-    # Lower the cushion and steering assembly with the seated driver.
-    center = sum((v.co for v in island), Vector()) / len(island)
-    hub = (center - rim.location).length < .1 and abs(center.x) < .01
-    column = (center - Vector((0, .46, .71))).length < .01
-    seat = (center - Vector((0, -.205, .50))).length < .01
-    for v in island:
-        if hub or column or seat:
-            v.co.z -= drop
-        v.select_set(spoke)
-bm.select_flush(True)
-bm.to_mesh(chassis.data)
-bm.free()
-bpy.ops.object.select_all(action='DESELECT')
-chassis.select_set(True)
-bpy.context.view_layer.objects.active = chassis
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.separate(type='SELECTED')
-bpy.ops.object.mode_set(mode='OBJECT')
-chassis.select_set(False)
-rim.select_set(True)
-bpy.context.view_layer.objects.active = rim
-bpy.ops.object.join()
+sculpt(rig)
+build_kart(kart, rim)
 rim.location.z -= drop
 rim.rotation_mode = 'QUATERNION'
 rest = rim.rotation_quaternion.copy()
@@ -108,7 +51,7 @@ def grip(side, suffix, spine, wheel):
     pivot = Vector((0, 0, .67))
     shoulder = pivot + spine @ (Vector((side*.186, 0, .96)) - pivot)
     center = Vector((0, -.516, .815))
-    wrist = center + wheel @ Vector((side*.248, .139, .04))
+    wrist = center + wheel @ Vector((side*.246, .139, .13))
     delta = spine.inverted() @ (wrist - shoulder)
     upper = Vector((side*.18, -.014, -.12))
     lower = Vector((side*.184, -.014, -.122))
@@ -146,6 +89,8 @@ scene.frame_set(15)
 bpy.ops.object.select_all(action='DESELECT')
 for obj in [rig, kart, *rig.children, *kart.children]:
     obj.select_set(True)
+if len(sys.argv)>1:
+    bpy.ops.wm.save_as_mainfile(filepath=sys.argv[1])
 bpy.ops.export_scene.gltf(
     filepath=str(HERE.parent / 'GodotRacers/karts/gear.glb'), use_selection=True,
     export_animation_mode='SCENE', export_anim_scene_split_object=False,

@@ -27,7 +27,7 @@ var _bonk_side := 1.0
 var _glitter := MultiMeshInstance3D.new()
 var _suspension := Node3D.new()
 var _clock := 0.0
-var _roll := 0.0
+var _roll := [0.0, 0.0, 0.0, 0.0]
 var _lean := 0.0
 
 # Batch the boost jets and drift sparks separately.
@@ -57,7 +57,7 @@ func _ready() -> void:
 		_rod(Vector3(s * 0.29, 0, 0), Vector3(s * 0.29, 0, 0.80), 0.105, AQUA, 0.002)
 		_rod(Vector3(s * 0.29, 0, 0.15), Vector3(s * 0.29, 0, 1.10), 0.061, WHITE, 0.002)
 	_jets = _finish(true)
-	_jets.position = Vector3(0, 0.395, 1.21)
+	_jets.position = Vector3(0, 0.255, 1.10) if driver == 0 else Vector3(0, 0.395, 1.21)
 	_jets.hide()
 	for s in [-1.0, 1.0]:
 		for i in 6:
@@ -65,7 +65,7 @@ func _ready() -> void:
 			var travel := Vector3(s * 0.09, 0.10 + 0.08 * (i % 3), 0.25 + 0.14 * (i % 2))
 			_rod(start, start + travel, 0.032, GOLD if i % 2 else WHITE, 0.001)
 	_sparks = _finish(true)
-	_sparks.position.z = 0.78
+	_sparks.position.z = 0.674 if driver == 0 else 0.78
 	_sparks.hide()
 	_build_glitter()
 
@@ -160,11 +160,13 @@ func _update_bonk(delta: float) -> void:
 func animate(speed: float, steer: float, drifting: bool, boosting: bool, delta: float) -> void:
 	if _bonk_age < BONK_TIME: _update_bonk(delta)
 	_clock += delta
-	_roll = fposmod(_roll - speed * delta / 0.312, TAU)
 	_lean = lerpf(_lean, clampf(steer, -1.0, 1.0), 1.0 - exp(-10.0 * delta))
 	for i in _wheels.size():
+		# Each hub height is its rolling radius on level ground.
+		var radius: float = _wheels[i].position.y if driver == 0 else 0.312
+		_roll[i] = fposmod(_roll[i] - speed * delta / radius, TAU)
 		var yaw := -0.40 * _lean if i < 2 else 0.0
-		_wheels[i].basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _roll)
+		_wheels[i].basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _roll[i])
 	if _drive:
 		_look_back = lerpf(_look_back, 1.0 if speed < -0.05 else 0.0, 1.0 - exp(-6.0 * delta))
 		_pose_driver()
