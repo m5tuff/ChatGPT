@@ -60,7 +60,7 @@ func build(office: Node3D) -> void:
     register_prop(-1,["Radio",radio.transform])
     var batches := {}
     for desk in office.get_children():
-        if not str(desk.name).begins_with("desk") or desk.name == &"desk_020":
+        if not str(desk.name).begins_with("desk") or desk.name == &"desk_006":
             continue
         var id := str(desk.name).to_int()
         desk.hide()

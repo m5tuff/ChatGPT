@@ -58,6 +58,14 @@ func run() -> void:
     colleague.chair.position=saved_chair
     q.seated=true
     print("NPC contact, passage and recovery checked")
+    var seats:={7:"Ravi",11:"Lucy",28:"Axel",32:"Adrian",34:"Carina"}
+    for id in seats:
+        if q.staff.actors[id].name!=seats[id]:
+            fail("Incorrect assigned colleague")
+            return
+    if q.staff.actors.has(6) or q.laptop.global_position.x<=q.EYE.x or q.opening.ravi.home!=7:
+        fail("Desk 06 orientation or opening cast")
+        return
     if not check_captions(q):
         fail("Song captions")
         return
@@ -102,13 +110,18 @@ func run() -> void:
         fail("Headset placement and desk persistence")
         return
     q.seat.look_at(q.laptop.global_position)
-    if not q.laptop.is_visible_in_tree() or not q.aimed_device(q.laptop.global_position,q.LAPTOP_SIZE) or scene.get_node("Office/desk_020").visible:
+    if not q.laptop.is_visible_in_tree() or not q.aimed_device(q.laptop.global_position,q.LAPTOP_SIZE) or scene.get_node("Office/desk_006").visible:
         fail("Player workstation or laptop targeting")
         return
     print("Laptop position ",q.laptop.global_position)
     q.seat.look_at(q.SCREEN)
     print("Headset placed and retained through standing, walking and sitting")
-    q.opening.cut(4.9)
+    q.opening.cut(1.6)
+    var face:Vector3=q.opening.ravi.position+Vector3.UP*1.215
+    if -q.seat.global_basis.z.dot(q.EYE.direction_to(face))<.99:
+        fail("Camera missed desk 07")
+        return
+    q.opening.cut(3.3)
     if q.source.playing:
         fail("Laptop started before the end of the gap")
         return
@@ -395,13 +408,13 @@ func check_visits(q) -> bool:
                 q.player.position=spawn
                 q.seated=true
                 yielded=true
-            if worker.home in [9,14] and worker.state==worker.State.TALK and not aimed:
+            if worker.home in [28,34] and worker.state==worker.State.TALK and not aimed:
                 q.seated=false
                 var eyes: Camera3D = q.player.get_node("Eyes")
                 var previous := eyes.rotation
                 q.player.position=worker.position+Vector3.RIGHT*.93
                 eyes.look_at(worker.position+Vector3.UP)
-                if q.focus()!=("boss" if worker.home==9 else "scrum"): return false
+                if q.focus()!=("boss" if worker.home==28 else "scrum"): return false
                 eyes.rotation=previous
                 q.seated=true
                 q.player.position=spawn
@@ -435,7 +448,7 @@ func check_headset(q) -> bool:
         return false
     var ray := PhysicsRayQueryParameters3D.create(placed.origin,placed.origin+Vector3.DOWN*.1)
     var hit := root.world_3d.direct_space_state.intersect_ray(ray)
-    if hit.is_empty() or hit.collider.get_parent().name != &"desk_020" or absf(hit.position.y+.048-placed.origin.y) > .002:
+    if hit.is_empty() or hit.collider.get_parent().name != &"desk_006" or absf(hit.position.y+.048-placed.origin.y) > .002:
         return false
     return q.opening.mode=="look"
 
@@ -457,12 +470,12 @@ func check_stand(q) -> bool:
     for i in 800:
         june.advance(.04)
         if june.state==june.State.WORK:break
-    print("Intro, Ravi, laptop hinge, first stand and June greeting checked")
+    print("Intro, Ravi, laptop hinge, first stand and Carina greeting checked")
     q.player.position += Vector3.RIGHT * 3
     q.player.rotation.y += 1
     if not q.headset.global_transform.is_equal_approx(placed):
         return false
-    q.player.position = Vector3(.52,.01,10.58)
+    q.player.position = q.HOME+Vector3(0,-.99,-.96)
     q.move_seat(true)
     get_processed_tweens().back().custom_step(1)
     q.seat.look_at(q.SCREEN)
@@ -477,7 +490,7 @@ func check_warning(q) -> bool:
     q.tick_clock(900.)
     if q.pressure!=12 or q.seconds!=5: return false
     q.seated=false
-    q.player.position=Vector3(.52,.01,10.58)
+    q.player.position=q.HOME+Vector3(0,-.99,-.96)
     q.tick_clock(5.)
     if q.seconds!=0 or q.pressure!=12: return false
     for attempt in 4:
@@ -487,7 +500,7 @@ func check_warning(q) -> bool:
             june.advance(.04)
             if q.dialogue:break
         if not q.dialogue:
-            print("June stalled ",june.position," ",june.state," ",june.waypoints.size())
+            print("Carina stalled ",june.position," ",june.state," ",june.waypoints.size())
             return false
         q.turn_to_june(1.)
         var eyes: Camera3D=q.player.get_node("Eyes")

@@ -55,23 +55,23 @@ func _ready() -> void:
     add_child(model)
     staff.dress(self,model)
     remaining = randf_range(12,104)
-    if home==15: remaining=8
-    if home==6: remaining=15
-    if home==19: remaining=30
-    if home==14: remaining=22
-    if home==9: remaining=43
+    if home==32: remaining=8
+    if home==11: remaining=15
+    if home==7: remaining=30
+    if home==34: remaining=22
+    if home==28: remaining=43
     heading = base.basis.get_euler().y
     seat = base * Vector3(.04,0,.65)
     turn_point = base * Vector3(.04,0,1.015)
     add_child(role)
-    if home in [14,9]:
-        role.text = "SCRUM MASTER" if home==14 else "BOSS"
+    if home in [34,28]:
+        role.text = "CARINA · SCRUM MASTER" if home==34 else "AXEL · BOSS"
         role.billboard = BaseMaterial3D.BILLBOARD_ENABLED
         role.font_size = 30
         role.pixel_size = .0017
         role.outline_size = 9
         role.visibility_range_end = 6.
-        role.modulate = Color("7ffff3" if home==14 else "ffc390")
+        role.modulate = Color("7ffff3" if home==34 else "ffc390")
     model.rotation.y = PI # glTF export faces +Z, route headings use -Z.
     animation = model.get_node("AnimationPlayer")
     animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -127,7 +127,7 @@ func begin_visit(other,route: Array[Vector3]) -> void:
     side = signf((base.affine_inverse()*exit_point).x)
     host_side = signf((other.base.affine_inverse()*path.back()).x)
     waypoints.assign(path.slice(1))
-    lines = DIALOGUE[1 if last_host==9 or home==9 else 0].pick_random()
+    lines = DIALOGUE[1 if last_host==28 or home==28 else 0].pick_random()
     change(State.LEAVE)
 
 func blocked(point: Vector3) -> bool:
@@ -208,7 +208,7 @@ func yield_space(delta:float) -> void:
 func simulate(delta: float) -> void:
     if quest.opening.reserve(home):
         var scene_time:float=quest.opening.time
-        var looking:bool=home==19 and quest.opening.mode=="look"
+        var looking:bool=home==7 and quest.opening.mode=="look"
         expression.update(delta,looking and scene_time>1.45 and scene_time<2.09,looking,false)
         if looking and scene_time>=5. and scene_time<5.55:
             expression.shader.set_shader_parameter("expression",2)
@@ -226,17 +226,17 @@ func simulate(delta: float) -> void:
         if quest.opening.greeting:
             var t:float=quest.warning_elapsed
             speaking=(t>.59 and t<1.38) or (t>1.86 and t<2.88)
-    if home==14 and quest.focused=="scrum" and quest.left_down: listening=true
+    if home==34 and quest.focused=="scrum" and quest.left_down: listening=true
     expression.update(delta,speaking and not paused,listening,on_call)
     if paused:
         speech.hide()
         return
-    if not on_call and home in [9,14] and quest.left_down and quest.focused == ("boss" if home==9 else "scrum"):
+    if not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum"):
         return
     advance(delta)
 
 func advance(delta: float) -> void:
-    if home==14 and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
+    if home==34 and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
         # The player is blocking the chair. Address them here and resume the transition afterwards.
         quest.begin_warning()
         chair_warning=true
@@ -246,7 +246,7 @@ func advance(delta: float) -> void:
             face(quest.player.position,delta)
             return
         chair_warning=false
-    if home==14 and quest.warning_pending and (not on_call or state==State.RETURN):
+    if home==34 and quest.warning_pending and (not on_call or state==State.RETURN):
         dispatch()
     elapsed += delta
     match state:

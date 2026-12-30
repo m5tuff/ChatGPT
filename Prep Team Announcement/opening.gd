@@ -1,7 +1,7 @@
 extends RefCounted
 
 const HINGE := Vector3(0,-.097,-.072)
-const TOP := Vector3(.075,.114,-.196)
+const TOP := Vector3(-.075,.114,-.196)
 const RAVI := preload("res://ravi.ogg")
 const JUNE := preload("res://june.ogg")
 var q
@@ -23,7 +23,7 @@ var target: Vector3
 
 func setup(game,layer):
     q=game
-    ravi=q.staff.actors[19]
+    ravi=q.staff.actors[7]
     q.add_child(voice)
     voice.volume_db=1.
     bold.base_font=ThemeDB.fallback_font
@@ -71,7 +71,7 @@ func intro() -> bool:
     return q.stage==1 and not q.removing and q.playhead()<19.65 and not q.finished
 
 func reserve(id:int) -> bool:
-    return (id==19 and (q.stage<2 or mode=="look")) or (id==14 and first)
+    return (id==7 and (q.stage<2 or mode=="look")) or (id==34 and first)
 
 func begin(action:String):
     mode=action
@@ -94,7 +94,7 @@ func stand():
     greeting=true
     q.warning_pending=true
     q.people[0].dispatch()
-    q.note("June is coming over…")
+    q.note("Carina is coming over…")
 
 func conversation(delta:float):
     var prev:float=q.warning_elapsed
@@ -147,13 +147,13 @@ func shut(t:float):
     var fold:=smoothstep(.46,.93,t)
     lid.rotation.x=2.1*fold
     var rim:=lid.to_global(TOP-HINGE)
-    var eye:Vector3=q.EYE.lerp(q.laptop.global_position+Vector3(.32,.43,-.41),reach)
+    var eye:Vector3=q.EYE.lerp(q.laptop.global_position+Vector3(-.32,.43,-.41),reach)
     q.seat.position=eye
     q.seat.basis=start_view.slerp(Basis.looking_at(q.laptop.global_position-eye),reach)
-    var basis:=Basis(Vector3.UP,-.53)*Basis(Vector3.RIGHT,PI/2+.24*fold)*Basis(Vector3.UP,PI)
-    var pose:Transform3D=q.work_wrist(1).interpolate_with(Transform3D(basis,rim-basis.y*.125+Vector3.UP*.027),reach)
+    var basis:=Basis(Vector3.UP,.53)*Basis(Vector3.RIGHT,PI/2+.24*fold)*Basis(Vector3.UP,PI)
+    var pose:Transform3D=q.work_wrist(0).interpolate_with(Transform3D(basis,rim-basis.y*.125+Vector3.UP*.027),reach)
     pose.origin.y+=.105*sin(PI*reach)
-    q.hands[1].pose(pose,eye,Basis(Vector3.UP,PI-.53))
+    q.hands[0].pose(pose,eye,Basis(Vector3.UP,PI+.53))
     if t>=.93 and not closed:
         closed=true
         q.mute_laptop()
