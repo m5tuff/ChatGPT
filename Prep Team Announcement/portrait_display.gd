@@ -5,17 +5,15 @@ const LIFT:=.068
 var pivot:=Node3D.new()
 var glass:=MeshInstance3D.new()
 var upright:StandardMaterial3D
-var motion:Tween
-var target:=90.
 
 func setup(parts:Dictionary):
     var stand:=MeshInstance3D.new()
     var fixed:=ArrayMesh.new()
-    var moving:=ArrayMesh.new()
+    var housing:=ArrayMesh.new()
     var src:Mesh=parts.SideDisplay
     for i in src.get_surface_count():
         var mat:=src.surface_get_material(i)
-        var dest:=fixed if mat.resource_name=="Aluminium" else moving
+        var dest:=fixed if mat.resource_name=="Aluminium" else housing
         var arrays:=src.surface_get_arrays(i)
         for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1):arrays[channel]=null
         if dest==fixed:
@@ -30,7 +28,7 @@ func setup(parts:Dictionary):
     add_child(pivot)
     pivot.position=CENTER+Vector3.UP*LIFT
     var shell:=MeshInstance3D.new()
-    shell.mesh=moving
+    shell.mesh=housing
     pivot.add_child(shell)
     pivot.add_child(glass)
     shell.position=-CENTER
@@ -38,7 +36,8 @@ func setup(parts:Dictionary):
     glass.mesh=parts.SideScreenmailbox
     upright=glass.mesh.surface_get_material(0).duplicate()
     upright.albedo_texture=portrait_inbox(upright.albedo_texture,parts.SideScreenprojectdesk.surface_get_material(0).albedo_texture)
-    set_angle(target)
+    pivot.rotation.z=PI/2
+    glass.material_override=upright
 
 # Stack the existing inbox and weekly report, dropping the navigation rail.
 func portrait_inbox(mail:Texture2D,report:Texture2D)->Texture2D:
@@ -61,17 +60,3 @@ func portrait_inbox(mail:Texture2D,report:Texture2D)->Texture2D:
     page.generate_mipmaps()
     return ImageTexture.create_from_image(page)
 
-func set_angle(degrees:float):
-    pivot.rotation_degrees.z=degrees
-    glass.material_override=upright if degrees>=45. else null
-
-func scroll(camera:Camera3D,step:float):
-    var ray:=pivot.global_basis.inverse()*(-camera.global_basis.z)
-    var eye:=pivot.to_local(camera.global_position)
-    if ray.z>=-.001 or eye.z<=0:return
-    var point:=eye-ray*(eye.z/ray.z)
-    if absf(point.x)>.38 or absf(point.y)>.23:return
-    target=clampf(target+step,0.,90.)
-    if motion:motion.kill()
-    motion=create_tween()
-    motion.tween_method(set_angle,pivot.rotation_degrees.z,target,.16).set_trans(Tween.TRANS_SINE)
