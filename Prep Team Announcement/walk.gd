@@ -44,7 +44,7 @@ func _ready() -> void:
     print("Office ready: ", solids, " collision meshes")
 
 func _physics_process(delta: float) -> void:
-    if $Quest.shopping or $Quest.seated or $Quest.finished or $Quest.moving:
+    if $Quest.opening.mode!="" or $Quest.opening.greeting or $Quest.dialogue or $Quest.shopping or $Quest.seated or $Quest.finished or $Quest.moving:
         return
     var axis := Vector3.ZERO
     if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:

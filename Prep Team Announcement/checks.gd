@@ -50,6 +50,13 @@ func run() -> void:
         fail("Initial task aim")
         return
     q.stage = 1
+    q.phones.play(3.)
+    q.opening.update_blur()
+    if not q.opening.intro() or q.focus()!="" or not q.opening.blur.visible:
+        fail("Opening announcement")
+        return
+    q.phones.stop()
+    q.resume_at=20.
     q.left_down = true
     q.update_hold("headphones",1.0)
     q.update_hold("",0.1)
@@ -64,12 +71,13 @@ func run() -> void:
         return
     q.finished = false
     q.work = 3
-    q.tick_clock(51.0)
-    if not q.finished or not q.result.begins_with("Fired"):
+    if not check_warning(q):
         fail("Overtime failure")
         return
     q.finished = false
     q.pressure = 0.0
+    q.warned=false
+    q.used_excuses.clear()
     q.stage = 1
     if not check_headset(q):
         fail("Headset placement and desk persistence")
@@ -81,15 +89,36 @@ func run() -> void:
     print("Laptop position ",q.laptop.global_position)
     q.seat.look_at(q.SCREEN)
     print("Headset placed and retained through standing, walking and sitting")
-    q.tick_audio(q.remaining-.1)
+    q.opening.cut(4.9)
     if q.source.playing:
         fail("Laptop started before the end of the gap")
         return
-    q.tick_audio(.2)
+    q.opening.cut(.2)
     if not q.source.playing or q.laptop_pending:
         fail("Laptop music did not start")
         return
-    q.mute_laptop()
+    q.opening.cut(1.3)
+    q.opening.update_blur()
+    if not q.opening.blur.visible or q.focus()!="laptop":
+        fail("Laptop framing")
+        return
+    q.left_down=true
+    q.update_hold(q.focus(),2.1)
+    q.opening.cut(.66)
+    if not q.source.playing or q.opening.lid.rotation.x<=0:
+        fail("Hinge motion before mute")
+        return
+    q.opening.cut(.8)
+    q.opening.update_blur()
+    if q.laptop.mesh.get_surface_count()!=2 or q.opening.lid.get_child(0).mesh.get_surface_count()!=3:
+        fail("Laptop base or display geometry missing")
+        return
+    if not q.opening.closed or q.opening.blur.visible:
+        fail("Closed lid")
+        return
+    if not check_stand(q):
+        fail("First stand")
+        return
     if q.remaining<5 or q.remaining>10 or q.source.playing:
         fail("Laptop mute did not give a quiet gap")
         return
@@ -114,7 +143,7 @@ func run() -> void:
         fail("Interrupted Scrum request")
         return
     q.update_hold("scrum",4.9)
-    if q.seconds != 70 or q.sources.size()!=25:
+    if q.seconds != 70 or q.hunt.active.size()!=1:
         fail("Time request or source count")
         return
     q.press_primary("boss")
@@ -131,57 +160,85 @@ func run() -> void:
     if q.shopping or q.left_down:
         fail("Immediate close")
         return
-    for i in 25:
-        p.position = q.sources[i]
-        if i>0:
-            if q.remaining<5 or q.remaining>10 or q.source.playing or q.leds[i].visible:
-                fail("Break after source %d" % i)
-                return
-            q.silence()
-            if q.cleared!=i:
-                fail("Inactive source interacted")
+    var hunt=q.hunt
+    var total:=0
+    var seen:={}
+    var eyes:Camera3D=p.get_node("Eyes")
+    for wave in range(1,16):
+        if wave>1:
+            if q.remaining<5 or q.remaining>10 or q.source.playing:
+                fail("Round gap")
                 return
             q.tick_audio(q.remaining-.1)
             if q.source.playing:
-                fail("Next song early")
+                fail("Next wave early")
                 return
             q.tick_audio(.2)
-        if not q.source.playing or q.source.position!=q.sources[i]:
-            fail("Missing directional audio %d" % i)
+        var count:int=hunt.WAVES[wave-1]
+        if hunt.active.size()!=count or hunt.wave!=wave or hunt.voices.size()!=count:
+            fail("Wave size %d"%wave)
             return
-        if i in [6,13]:
-            q.silence()
-            if q.cleared!=i:
-                fail("Equipment gate")
-                return
+        if wave in [4,5,7,9]:
+            var index:int={4:3,5:1,7:2,9:0}[wave]
             q.press_primary("boss")
-            var item := 1 if i==6 else 2
-            for duplicate in 2:
-                q.press_primary("buy"+str(item))
-            if q.points!=0 or not q.owned[item]:
-                fail("Equipment affordability or duplicate charge")
+            q.pointer=Vector2(350,180+index*76)
+            q.press_primary(q.shop_focus())
+            var balance:int=q.points
+            q.press_primary(q.shop_focus())
+            if not q.owned[index] or q.points!=balance:
+                fail("Equipment purchase %d"%index)
                 return
             q.press_primary("close")
-        q.left_down = true
-        q.update_hold("device",2.01)
-        if q.cleared != i+1:
-            fail("Source interaction %d" % i)
-            return
-        if i==1:
-            q.press_primary("boss")
-            for k in [0,0]:
-                q.press_primary("buy"+str(k))
-            if q.points != 0 or not q.owned[0]:
-                fail("Equipment purchase or duplicate charge")
+        hunt.ping()
+        hunt.update(.1)
+        var desks:={}
+        for obj in hunt.active:
+            if seen.has(obj.pose.origin) or desks.has(obj.desk) or obj.marker.visible!=q.owned[3]:
+                fail("Repeated location or radar visibility")
                 return
-            q.press_primary("close")
-    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=36:
+            desks[obj.desk]=true
+            seen[obj.pose.origin]=true
+        if wave==4 and not desks.has(44):
+            fail("Missing can")
+            return
+        hunt.update(4.)
+        hunt.ping()
+        if hunt.scan>0:
+            fail("Radar cooldown")
+            return
+        hunt.update(9.)
+        while not hunt.active.is_empty():
+            var item:Dictionary=hunt.active.pick_random()
+            var center:Vector3=item.box.get_center()
+            p.position=Vector3(center.x+.5,center.y-.7,center.z+.6)
+            eyes.look_at(center)
+            if q.focus()!="device" or hunt.selected!=item or item.marker.visible:
+                fail("Aim on "+item.label)
+                return
+            q.left_down=true
+            q.update_hold("device",2.01)
+            q.opening.cut(.16)
+            if q.cleared!=total or not q.arms.visible:
+                fail("Mute before touch")
+                return
+            q.opening.cut(.31)
+            total+=1
+            if q.cleared!=total or q.arms.visible or hunt.voices.size()!=hunt.active.size():
+                fail("Mute %d"%total)
+                return
+            for j in hunt.active.size():
+                if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
+                    fail("Wrong emitter removed")
+                    return
+    if not q.finished or not q.result.begins_with("Silence achieved") or q.points!=total*3-48:
         fail("Silence route")
         return
-    print("Five-second Scrum, one-click shop, 25 sources, 5-10 second gaps, loop offset, both wins, permits, purchases and overtime checked")
+    print("15 waves, ",total," distinct sources, independent mutes, radar, cooldown, economy and both wins checked")
     if not q.headset.visible or q.headset.position != q.REST:
         fail("Headset disappeared before the end of the shift")
         return
+    q.opening.voice.stop()
+    await create_timer(.36).timeout
     print("Office checks passed")
     quit()
 
@@ -209,6 +266,8 @@ func check_captions(q) -> bool:
 
 func check_visits(q) -> bool:
     var plans = q.get_node("../IndustrialCeiling/Workstations").plans
+    var desks_node=q.get_node("../IndustrialCeiling/Workstations")
+    if desks_node.total<desks_node.prior*1.8 or desks_node.candidates[44].size()<40:return false
     if plans.size()!=50 or q.people.size()!=25 or q.staff.actors.size()!=25: return false
     var seen := {}
     var tablets := 0
@@ -219,20 +278,47 @@ func check_visits(q) -> bool:
         if seen.has(signature): return false
         seen[signature] = true
         var props := layout.map(func(item):return item[0])
+        var powered: bool = q.staff.actors.has(id)
+        var off := props.count("OffScreenmailbox")+props.count("OffCanvas0")
+        if off!=(0 if powered else props.count("Display")+props.count("PenMount")): return false
+        if id==44 and props.filter(func(n):return n.begins_with("Buzz")).size()<60:return false
         if "PenMount" in props:
-            if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas")): return false
+            if props.count("Display")!=1 or not props.any(func(n):return n.begins_with("Canvas") or n=="OffCanvas0"): return false
             tablets += 1
+    var counts := {}
+    var mobile := 0
     for worker in q.people:
         var id: int = worker.home
-        var model = worker.find_child("Worker_body_low*",true,false)
-        shirts[model.material_override.get_shader_parameter("dye")] = true
+        var model = worker.find_child("Worker_body_low*" if worker.design=="Finn" else "Uniform",true,false)
+        if not model or not model.material_override or not model.skin: return false
+        if not (model.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR): return false
+        if not model.material_override.get_shader_parameter("uniform_map") or not model.material_override.get_shader_parameter("detail"):return false
+        var color = model.material_override.get_shader_parameter("dye")
+        var signature = str(worker.design,color)
+        if shirts.has(signature): return false
+        shirts[signature] = true
+        counts[worker.design] = counts.get(worker.design,0)+1
+        if worker.mobile: mobile += 1
+        elif worker.design in ["Otto","Kit","Ravi","Boss","June"]: return false
         var rig: Skeleton3D = worker.find_child("Skeleton3D",true,false)
+        if not rig or rig.get_bone_count()<18 or worker.animation.current_animation_length<8.: return false
+        var face = worker.expression
+        if face.joint<0 or face.marks.visible: return false
+        for frame in 5:
+            face.update(.125,true,false,false)
+            if not face.marks.visible or face.shader.get_shader_parameter("expression")!=5+frame: return false
+        face.update(.01,false,true,false)
+        if face.marks.visible or face.shader.get_shader_parameter("expression")!=4: return false
         var hand := rig.to_global(rig.get_bone_global_pose(rig.find_bone("Fingers.R")).origin)
-        if hand.distance_to(worker.base*Vector3(.36,.71,.16))>.115:
+        var err := hand.distance_to(worker.base*Vector3(.36,.71,.16))
+        if err>.115:
             print("Hand off mouse ",id,hand)
             return false
+    if mobile!=15 or counts.size()!=10 or q.people[0].design!="June" or q.people[1].design!="Boss": return false
+    for unique in ["Kit","Ravi","Otto","June","Boss"]:
+        if counts.get(unique)!=1:return false
     if tablets!=8 or shirts.size()!=25: return false
-    print("50 unique desks, eight mounted pen displays and 25 dressed rigs")
+    print("50 unique desks, eight mounted pen displays and 25 dressed rigs with five speech frames and speaker-only accents")
     var world = q.get_world_3d().direct_space_state
     var sampled := {}
     for worker in q.people:
@@ -257,7 +343,11 @@ func check_visits(q) -> bool:
     for worker in q.people:
         worker.remaining=0
         worker.advance(.03)
-        if worker.state!=worker.State.LEAVE: return false
+        if not worker.mobile:
+            worker.advance(600.)
+            if worker.state!=worker.State.WORK or q.staff.book(worker) or worker.position!=worker.seat: return false
+            continue
+        if worker.state!=worker.State.LEAVE or worker.partner.design==worker.design: return false
         var heard := {}
         var yielded := false
         var spawn: Vector3 = q.player.position
@@ -289,7 +379,7 @@ func check_visits(q) -> bool:
             if worker.state==worker.State.WORK: break
         if not yielded or heard.size()!=2 or worker.state!=worker.State.WORK: return false
         if not worker.position.is_equal_approx(worker.seat) or worker.speech.visible: return false
-    print("600 directed routes, ",sampled.size()," waypoints and 25 return visits checked")
+    print("600 directed routes, ",sampled.size()," waypoints, 15 return visits and 10 fixed workers checked")
     return q.staff.occupied.is_empty() and q.staff.reservations.is_empty()
 
 func check_headset(q) -> bool:
@@ -316,10 +406,27 @@ func check_headset(q) -> bool:
     var hit := root.world_3d.direct_space_state.intersect_ray(ray)
     if hit.is_empty() or hit.collider.get_parent().name != &"desk_020" or absf(hit.position.y+.048-placed.origin.y) > .002:
         return false
+    return q.opening.mode=="look"
+
+func check_stand(q) -> bool:
+    var placed:Transform3D=q.headset.global_transform
     q.move_seat(false)
     get_processed_tweens().back().custom_step(1)
     if q.seated or q.arms.visible or not q.headset.visible:
         return false
+    var june=q.people[0]
+    for i in 800:
+        june.advance(.04)
+        if q.dialogue:break
+    if not q.dialogue or not q.opening.greeting:return false
+    q.opening.conversation(.5)
+    if q.opening.voice.stream!=q.opening.JUNE:return false
+    q.opening.conversation(3.2)
+    if q.dialogue or q.opening.first or q.warned or q.used_excuses.size():return false
+    for i in 800:
+        june.advance(.04)
+        if june.state==june.State.WORK:break
+    print("Intro, Ravi, laptop hinge, first stand and June greeting checked")
     q.player.position += Vector3.RIGHT * 3
     q.player.rotation.y += 1
     if not q.headset.global_transform.is_equal_approx(placed):
@@ -329,3 +436,47 @@ func check_headset(q) -> bool:
     get_processed_tweens().back().custom_step(1)
     q.seat.look_at(q.SCREEN)
     return q.seated and q.arms.visible and q.headset.visible and q.headset.global_transform.is_equal_approx(placed)
+
+func check_warning(q) -> bool:
+    var june = q.people[0]
+    var spawn: Vector3=q.player.position
+    q.seated=true
+    q.pressure=12
+    q.seconds=5
+    q.tick_clock(900.)
+    if q.pressure!=12 or q.seconds!=5: return false
+    q.seated=false
+    q.player.position=Vector3(.52,.01,10.58)
+    q.tick_clock(5.)
+    if q.seconds!=0 or q.pressure!=12: return false
+    for attempt in 4:
+        q.tick_clock(25)
+        if not q.warning_pending or q.pressure!=50:return false
+        for step in 1600:
+            june.advance(.04)
+            if q.dialogue:break
+        if not q.dialogue:
+            print("June stalled ",june.position," ",june.state," ",june.waypoints.size())
+            return false
+        q.turn_to_june(1.)
+        var eyes: Camera3D=q.player.get_node("Eyes")
+        if -eyes.global_basis.z.dot(eyes.global_position.direction_to(june.position+Vector3.UP*1.43))<.99: return false
+        if attempt in [1,2]:
+            q.answer_warning(0)
+            if not q.dialogue: return false
+        q.answer_warning(attempt%3)
+        if q.dialogue: return false
+        if attempt<3:
+            if q.pressure!=0 or q.seconds!=20: return false
+            q.tick_clock(20)
+        elif q.pressure!=50 or q.seconds!=0: return false
+        for step in 1600:
+            june.advance(.04)
+            if june.state==june.State.WORK:break
+        if june.state!=june.State.WORK:return false
+    q.tick_clock(26.)
+    q.player.position=spawn
+    q.seated=true
+    print("Seat pause, four intercepts, three distinct excuses, refusal and return checked")
+    return q.finished and q.result.begins_with("Fired")
+

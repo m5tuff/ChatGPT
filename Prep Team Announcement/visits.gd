@@ -1,7 +1,9 @@
 extends Node3D
 
 # The character faces local -Z. Distances are in metres.
-const WORKER := preload("res://coworker.glb")
+var expression := preload("res://expressions.gd").new()
+var design: String
+var mobile: bool
 const SPEED := 1.08
 const DIALOGUE := [
     [
@@ -14,7 +16,7 @@ const DIALOGUE := [
         ["Any news on my promotion?", "You're now in charge of reminders."]
     ]
 ]
-enum State { WORK, LEAVE, WALK, TALK, RETURN, SIT }
+enum State { WORK, LEAVE, WALK, TALK, RETURN, SIT, SEEK, WARN }
 var state := State.WORK
 var remaining := 0.
 var elapsed := 0.0
@@ -42,17 +44,20 @@ var original_yaw: float
 var lines: Array
 var speech := Label3D.new()
 var animation: AnimationPlayer
+var model: Node3D
 var collider := CollisionShape3D.new()
 var capsule := CapsuleShape3D.new()
 @onready var quest = get_parent()
 
 
 func _ready() -> void:
-    var model := WORKER.instantiate()
+    model = staff.CAST[design].instantiate()
     add_child(model)
     staff.dress(self,model)
     remaining = randf_range(12,104)
     if home==15: remaining=8
+    if home==6: remaining=15
+    if home==19: remaining=30
     if home==14: remaining=22
     if home==9: remaining=43
     heading = base.basis.get_euler().y
@@ -95,6 +100,11 @@ func pose_at_chair(time: float) -> void:
     rotation.y = heading - side*PI/2 * smoothstep(.49, 1.19, time)
     chair.rotation.y = PI + rotation.y
     var rise := smoothstep(1.2, 2.55, time)
+    # Adjust seated reach for each build and release the offset when standing.
+    var reach := Vector3.ZERO
+    if design=="Leon": reach = Vector3(0,-.055,-.065)
+    elif design!="Finn": reach = Vector3(0,-.028,-.028)
+    model.position = reach * (1.-rise)
     position = chair.position.lerp(exit_point, rise)
     capsule.height = lerpf(1.46, 1.76, rise)
     collider.position.y = capsule.height / 2
@@ -130,7 +140,7 @@ func face(point: Vector3, delta: float) -> void:
 
 func travel(delta: float) -> void:
     var goal := waypoints[0]
-    var step := position.move_toward(goal, SPEED * delta)
+    var step := position.move_toward(goal, (1.95 if on_call else SPEED) * delta)
     face(goal, delta)
     if blocked(step):
         animation.seek(3.5, true)
@@ -140,7 +150,7 @@ func travel(delta: float) -> void:
     position = step
     if position.is_equal_approx(goal):
         waypoints.pop_front()
-        if waypoints.is_empty():
+        if waypoints.is_empty() and state!=State.SEEK:
             change(State.TALK if state == State.WALK else State.SIT)
 
 func conversation(delta: float) -> void:
@@ -163,21 +173,62 @@ func conversation(delta: float) -> void:
         change(State.RETURN)
 
 func _physics_process(delta: float) -> void:
-    if not quest.started or quest.finished or quest.shopping:
+    if quest.opening.reserve(home):
+        var scene_time:float=quest.opening.time
+        var looking:bool=home==19 and quest.opening.mode=="look"
+        expression.update(delta,looking and scene_time>1.45 and scene_time<2.09,looking,false)
+        if looking and scene_time>=5. and scene_time<5.55:
+            expression.shader.set_shader_parameter("expression",2)
+            expression.last=-1
+        if not looking: animation.seek(fmod(Time.get_ticks_msec()*.001,2.),true)
+        return
+    var paused: bool=not quest.started or quest.finished or quest.shopping
+    var speaking: bool=state==State.TALK and elapsed>.45 and elapsed<3.45
+    var listening: bool=state==State.TALK and elapsed>=3.45
+    if guest and guest.state==State.TALK:
+        speaking=guest.elapsed>=3.45 and guest.elapsed<6.35
+        listening=guest.elapsed<3.45
+    if state==State.WARN or chair_warning:
+        speaking=quest.dialogue and quest.warning_elapsed<2.8
+        if quest.opening.greeting:
+            var t:float=quest.warning_elapsed
+            speaking=(t>.59 and t<1.38) or (t>1.86 and t<2.88)
+    if home==14 and quest.focused=="scrum" and quest.left_down: listening=true
+    expression.update(delta,speaking and not paused,listening,on_call)
+    if paused:
         speech.hide()
         return
-    if home in [9,14] and quest.left_down and quest.focused == ("boss" if home==9 else "scrum"):
+    if not on_call and home in [9,14] and quest.left_down and quest.focused == ("boss" if home==9 else "scrum"):
         return
     advance(delta)
 
 func advance(delta: float) -> void:
+    if home==14 and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
+        # The player is blocking the chair. Address them here and resume the transition afterwards.
+        quest.begin_warning()
+        chair_warning=true
+        return
+    if chair_warning:
+        if quest.dialogue:
+            face(quest.player.position,delta)
+            return
+        chair_warning=false
+    if home==14 and quest.warning_pending and (not on_call or state==State.RETURN):
+        dispatch()
     elapsed += delta
     match state:
+        State.SEEK:
+            seek(delta)
+        State.WARN:
+            face(quest.player.position,delta)
+            animation.seek(6+fmod(elapsed,2.) if elapsed<2.8 else 3.5,true)
+            if not quest.dialogue: head_home()
         State.WORK:
             if elapsed >= next_sample:
                 var dist := position.distance_squared_to(quest.seat.position if quest.seated else quest.player.position)
                 next_sample = elapsed + (.05 if dist<25 else (.16 if dist<100 else .6))
                 animation.seek(fmod(elapsed, 2), true)
+            if not mobile: return
             remaining -= delta
             if remaining <= 0 and not guest and not blocked(turn_point):
                 if not staff.book(self): remaining=randf_range(2,6)
@@ -187,7 +238,7 @@ func advance(delta: float) -> void:
                 return
             pose_at_chair(elapsed)
             if elapsed >= 2.55:
-                change(State.WALK)
+                change(State.SEEK if on_call else State.WALK)
         State.WALK, State.RETURN:
             travel(delta)
         State.TALK:
@@ -203,7 +254,72 @@ func advance(delta: float) -> void:
             else:
                 pose_at_chair(maxf(0, 3.28 - elapsed))
             if elapsed >= 3.28:
-                staff.release(self)
+                if on_call:
+                    staff.occupied.erase(lane)
+                    on_call=false
+                else:
+                    staff.release(self)
                 next_sample=0.
                 remaining = randf_range(74, 160)
                 change(State.WORK)
+
+var chair_warning := false
+var on_call := false
+var replan := 0.
+var door_cell: Vector3
+
+func dispatch() -> void:
+    if guest or state==State.SIT or state==State.LEAVE: return
+    if state==State.WORK:
+        if staff.occupied.has(lane): return
+        side = signf((base.affine_inverse()*quest.player.position).x)
+        if side==0: side=1
+        if staff.nav.is_point_solid(staff.anchor(self,side)): side=-side
+        exit_point = base*Vector3(.04+.64*side,0,1.015)
+        change(State.LEAVE)
+    else:
+        if not on_call:
+            if partner.guest==self:
+                partner.guest=null
+                partner.rotation.y=original_yaw
+                partner.chair.rotation.y=original_yaw+PI
+            staff.release(self)
+            partner=null
+            speech.hide()
+        change(State.SEEK)
+    staff.occupied[lane]=home
+    door_cell = base*Vector3(.04+.81*side,0,1.36)
+    on_call=true
+    replan=0.
+    waypoints.clear()
+
+func visible_player() -> bool:
+    var origin := global_position+Vector3.UP*1.43
+    var target: Vector3 = quest.player.global_position+Vector3.UP*1.55
+    if origin.distance_to(target)>1.55: return false
+    var ray := PhysicsRayQueryParameters3D.create(origin,target)
+    ray.exclude=[collider.get_parent().get_rid(),quest.player.get_rid()]
+    return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func head_home() -> void:
+    waypoints.assign(staff.follow_path(position,door_cell))
+    waypoints.append(exit_point)
+    change(State.RETURN)
+
+func seek(delta: float) -> void:
+    if not quest.warning_pending:
+        head_home()
+        return
+    if not quest.moving and quest.opening.mode=="" and visible_player():
+        change(State.WARN)
+        quest.begin_warning()
+        return
+    replan-=delta
+    if replan<=0:
+        replan=.38
+        waypoints.assign(staff.follow_path(position,quest.player.position))
+    if not waypoints.is_empty():
+        travel(delta)
+    else:
+        face(quest.player.position,delta)
+        animation.seek(3.5,true)

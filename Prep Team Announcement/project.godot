@@ -14,3 +14,8 @@ window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[audio]
+
+driver/output_latency=60
+driver/output_latency.web=100

@@ -1,0 +1,223 @@
+extends RefCounted
+
+const HINGE := Vector3(0,-.097,-.072)
+const TOP := Vector3(.075,.114,-.196)
+const RAVI := preload("res://ravi.ogg")
+const JUNE := preload("res://june.ogg")
+var q
+var ravi
+var voice := AudioStreamPlayer.new()
+var blur := ColorRect.new()
+var fx := ShaderMaterial.new()
+var lid := Node3D.new()
+var mode := ""
+var time := 0.
+var start_view: Basis
+var home_view: Basis
+var rest_head: Quaternion
+var first := true
+var greeting := false
+var bold := FontVariation.new()
+var closed := false
+var target: Vector3
+
+func setup(game,layer):
+    q=game
+    ravi=q.staff.actors[19]
+    q.add_child(voice)
+    voice.volume_db=1.
+    bold.base_font=ThemeDB.fallback_font
+    bold.variation_embolden=.85
+    fx.shader=preload("res://focus.gdshader")
+    blur.material=fx
+    blur.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    blur.hide()
+    layer.add_child(blur)
+    layer.move_child(blur,0)
+    blur.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    split_lid(q.laptop)
+
+# Preserve the original UVs, textures, keys and bevels. Partition the
+# joined workstation asset at the back edge of the keyboard.
+func split_lid(laptop:MeshInstance3D):
+    var base := ArrayMesh.new()
+    var cover := ArrayMesh.new()
+    var original := laptop.mesh
+    for s in original.get_surface_count():
+        var a := original.surface_get_arrays(s)
+        for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1): a[channel]=null
+        var v:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+        var idx:PackedInt32Array=a[Mesh.ARRAY_INDEX]
+        var groups := [PackedInt32Array(),PackedInt32Array()]
+        for i in range(0,idx.size(),3):
+            var p := (v[idx[i]]+v[idx[i+1]]+v[idx[i+2]])/3.
+            var group := int(p.z<-.071 and p.y>-.102)
+            groups[group].append_array(idx.slice(i,i+3))
+        for k in 2:
+            if groups[k].is_empty(): continue
+            var mesh := cover if k else base
+            a[Mesh.ARRAY_INDEX]=groups[k]
+            mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+            mesh.surface_set_material(mesh.get_surface_count()-1,original.surface_get_material(s))
+    laptop.mesh=base
+    laptop.add_child(lid)
+    lid.position=HINGE
+    var shell := MeshInstance3D.new()
+    lid.add_child(shell)
+    shell.mesh=cover
+    shell.position=-HINGE
+
+func intro() -> bool:
+    return q.stage==1 and not q.removing and q.playhead()<19.65 and not q.finished
+
+func reserve(id:int) -> bool:
+    return (id==19 and (q.stage<2 or mode=="look")) or (id==14 and first)
+
+func begin(action:String):
+    mode=action
+    time=0.
+    q.left_down=false
+    q.held=0.
+    start_view=q.seat.basis
+    if mode=="look":
+        home_view=ravi.basis
+        rest_head=ravi.expression.rig.get_bone_pose_rotation(ravi.expression.joint)
+    elif mode=="tap":
+        target=q.hunt.selected.box.get_center()+Vector3.UP*q.hunt.selected.box.size.y*.48
+        q.arms.show()
+        q.hands[0].hide()
+        tap(0.)
+
+func stand():
+    if not first:return
+    first=false
+    greeting=true
+    q.warning_pending=true
+    q.people[0].dispatch()
+    q.note("June is coming over…")
+
+func conversation(delta:float):
+    var prev:float=q.warning_elapsed
+    q.turn_to_june(delta)
+    if prev<.42 and q.warning_elapsed>=.42:
+        voice.stream=JUNE
+        voice.play()
+    if q.warning_elapsed>3.5:
+        q.dialogue=false
+        greeting=false
+
+func cut(delta:float):
+    var before:=time
+    time+=delta
+    match mode:
+        "look":
+            var face:Vector3=ravi.position+Vector3.UP*1.215
+            var view:=Basis.looking_at(face-q.EYE)
+            var aim:Vector3=q.laptop.global_position
+            var react:=smoothstep(5.,5.42,time)
+            var gaze:Vector3=q.EYE.lerp(aim,react)-face
+            var swivel:=Basis.looking_at(Vector3(gaze.x,0,gaze.z))
+            ravi.basis=home_view.slerp(swivel,smoothstep(.55,1.24,time))
+            ravi.chair.rotation.y=ravi.rotation.y+PI
+            # Pitch just the head toward the sound, keeping his hips on the chair.
+            var sk:Skeleton3D=ravi.expression.rig
+            var head:int=ravi.expression.joint
+            sk.set_bone_pose_rotation(head,rest_head*Quaternion(Vector3.RIGHT,.29*react))
+            q.seat.basis=start_view.slerp(view,smoothstep(0.,1.02,time)).slerp(Basis.looking_at(aim-q.EYE),smoothstep(5.42,6.32,time))
+            q.seat.fov=75.-32.*smoothstep(.15,1.22,time)+32.*smoothstep(5.33,6.32,time)
+            if before<1.38 and time>=1.38:
+                voice.stream=RAVI
+                voice.play()
+            if time>=5. and q.laptop_pending:
+                q.laptop_pending=false
+                q.transfer(true,aim)
+            if time>=6.35:
+                mode=""
+                sk.set_bone_pose_rotation(head,rest_head)
+                var t:Tween=q.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+                t.tween_property(ravi,"rotation:y",lerp_angle(ravi.rotation.y,ravi.heading,1.),.86)
+                t.tween_property(ravi.chair,"rotation:y",lerp_angle(ravi.chair.rotation.y,ravi.heading+PI,1.),.86)
+        "close":
+            shut(time)
+        "tap":
+            tap(time)
+
+func shut(t:float):
+    var reach:=smoothstep(0.,.48,t)*(1.-smoothstep(.9,1.38,t))
+    var fold:=smoothstep(.46,.93,t)
+    lid.rotation.x=2.1*fold
+    var rim:=lid.to_global(TOP-HINGE)
+    var eye:Vector3=q.EYE.lerp(q.laptop.global_position+Vector3(.32,.43,-.41),reach)
+    q.seat.position=eye
+    q.seat.basis=start_view.slerp(Basis.looking_at(q.laptop.global_position-eye),reach)
+    var basis:=Basis(Vector3.UP,-.53)*Basis(Vector3.RIGHT,PI/2+.24*fold)*Basis(Vector3.UP,PI)
+    var pose:Transform3D=q.work_wrist(1).interpolate_with(Transform3D(basis,rim-basis.y*.125+Vector3.UP*.027),reach)
+    pose.origin.y+=.105*sin(PI*reach)
+    q.hands[1].pose(pose,eye,Basis(Vector3.UP,PI-.53))
+    if t>=.93 and not closed:
+        closed=true
+        q.mute_laptop()
+    if t>=1.38:
+        q.work_pose(1.)
+        mode=""
+
+func tap(t:float):
+    var cam:Camera3D=q.player.get_node("Eyes")
+    var heading:Basis=q.player.global_basis
+    var eye:=cam.global_position
+    var reach:=smoothstep(0.,.205,t)*(1.-smoothstep(.235,.45,t))
+    var direction:Vector3=(target-eye).normalized()
+    var right:=direction.cross(Vector3.UP).normalized()
+    if right.length_squared()<.1: right=heading.x
+    var wrist:=Basis(-right,direction,-right.cross(direction))
+    var origin:=eye+cam.global_basis*Vector3(.28,-.45,-.19)
+    var pos:=origin.lerp(target-direction*.16,reach)
+    pos.y+=sin(PI*reach)*.135
+    q.hands[1].pose(Transform3D(wrist,pos),eye,heading)
+    if t>=.205 and not closed_tap:
+        closed_tap=true
+        q.silence()
+    if t>=.45:
+        q.hands[0].show()
+        q.arms.hide()
+        mode=""
+        closed_tap=false
+var closed_tap:=false
+
+func update_blur():
+    var full:bool=intro() and q.playhead()>=2.28 and q.playhead()<3.78
+    var laptop:bool=q.stage==2 and q.playing(true) and not closed
+    blur.visible=(full or laptop) and not q.finished
+    if not blur.visible:return
+    fx.set_shader_parameter("full",full)
+    fx.set_shader_parameter("strength",1.)
+    if full:return
+    var cam:Camera3D=q.get_viewport().get_camera_3d()
+    var box:=Rect2(cam.unproject_position(q.laptop.global_position),Vector2.ZERO)
+    for x in [-.204,.204]:
+        for yz in [Vector2(-.11,.20),Vector2(-.11,-.072),Vector2(.115,-.196)]:
+            var p:Vector3=q.laptop.to_global(Vector3(x,yz.x,yz.y))
+            if cam.is_position_behind(p):
+                blur.hide()
+                return
+            box=box.expand(cam.unproject_position(p))
+    fx.set_shader_parameter("center",box.get_center()/blur.size)
+    fx.set_shader_parameter("radius",box.size*.51/blur.size)
+    fx.set_shader_parameter("strength",smoothstep(5.52,6.32,time) if mode=="look" else 1.)
+
+func line(words:String,y:float,size:int,heavy:=false):
+    var font:Font=bold if heavy else ThemeDB.fallback_font
+    var w:=font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+    var p:=Vector2((q.ui.size.x-w)*.5,y+(font.get_ascent(size)-font.get_descent(size))*.5)
+    q.ui.draw_string_outline(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,9,Color("141225dc"))
+    q.ui.draw_string(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,q.GOLD if heavy else Color.WHITE)
+
+func titles():
+    var t:float=q.playhead()
+    if t>=2.28 and t<3.78: line("Ladies and gentlemen,",324,54)
+    elif t>=3.78 and t<6.4:
+        line("I have an important",294,49)
+        line("corporate update.",354,49)
+    elif t>=10.08 and t<19.65:
+        line("The Prep Team",281,78,true)
+        line("is looking for you!",371,50)
