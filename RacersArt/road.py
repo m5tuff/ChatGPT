@@ -129,6 +129,7 @@ F[:,1] = 0
 F /= np.linalg.norm(F,axis=1,keepdims=True)
 R = np.cross(F,up)
 buffers = {}
+posts = []
 def face(mat,points,uv=((0,0),(1,0),(1,1),(0,1))):
     vertices,faces,coords,lookup = buffers.setdefault(mat,([],[],[],{}))
     inds = []
@@ -223,6 +224,7 @@ for i in range(N):
         axis = F[i]*.80 + R[i]*side*.6
         right = np.cross(axis,up)*(-side)
         p = at(i,9.30*side,2.24)
+        posts.append(p-up*.82)
         box('steel',p-up*.82,F[i],.2,1.65,.2)
         box('ink',p,axis,.14,1.74,2.82)
         for t in [-.98,.16]:
@@ -237,6 +239,7 @@ for side,starts in [(-1,[248,299,381,420,548,617]),(1,[270,337,403,531,580,632])
         for j in range(5+start%3):
             i=start+3*j
             center=at(i,9.23*side,0)
+            posts.append(center+up*.9)
             box('Cedar',center-.08*up,F[i],.29,2.25,.3)
             box('Endgrain',center+1.06*up,F[i],.30,.06,.31)
             for h in (.28,.82):
@@ -264,7 +267,8 @@ for i in range(tiles):
     for j in range(2):
         box('cream' if (i+j)%2 else 'ink',np.array([.7*j,.02,170+.7*(i+.5)-grid_width]),F[0],.70,.022,.70)
 from sunberry import build
-build(face, box, paint, P[0], F[0], R[0])
+build(face, box, paint, P[0], F[0], R[0], posts)
+(OUT/'posts.json').write_text(json.dumps(np.asarray(posts).round(3).tolist()))
 
 for mat,(vertices,faces,uv,_) in buffers.items():
     mesh = bpy.data.meshes.new(mat)

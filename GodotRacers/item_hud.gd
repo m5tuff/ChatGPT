@@ -9,12 +9,10 @@ const PINK := Color("#ff6993")
 const SKY := Color("#81dbff")
 const WHITE := Color.WHITE
 const COLORS := [WHITE, SKY, PINK, GOLD, MINT]
-const TITLES := ["", "BEACH BALL", "ROCKETS", "TURBO", "SLAP"]
+const TITLES := ["", "BEACH BALL", "ROCKETS", "TURBO", "GRAPPLE"]
 const HEADING := preload("res://type/Lilita.ttf")
 var aiming := false
-var rear := false
-var active_turbo := false
-var cooldown := 0.0
+var charge := -1.0
 var _kind := 0
 var _ammo := 0
 var _remaining := 0.0
@@ -30,7 +28,7 @@ func _ready() -> void:
 	_panel.set_corner_radius_all(18)
 
 func display(kind: int, ammo: int, remaining: float, aim: Vector2, lock_time: float, damage: float) -> void:
-	if kind == 0 and _kind == 0 and damage <= 0 and _damage <= 0: return
+
 	_kind = kind
 	_ammo = ammo
 	_remaining = remaining
@@ -67,6 +65,11 @@ func _wheel():
 	draw_circle(center,6,INK,true,-1,true)
 
 func _draw() -> void:
+	if charge >= 0:
+		draw_style_box(_panel,Rect2(535,537,210,56))
+		draw_string(HEADING,Vector2(535,564),"RELEASE   F",HORIZONTAL_ALIGNMENT_CENTER,210,21,MINT)
+		draw_line(Vector2(553,579),Vector2(727,579),INK,8)
+		draw_line(Vector2(553,579),Vector2(553+174*charge,579),GOLD if charge >= 0.999 else MINT,8)
 	if _kind == 5:
 		_wheel()
 		return
@@ -81,11 +84,7 @@ func _draw() -> void:
 	var center := Vector2(81,172)
 	draw_style_box(_panel, Rect2(30,120,292,104))
 	draw_circle(center,38,INK,true,-1,true)
-	var time_fraction := 1.0
-	if _kind == 3 or _kind == 4:
-		time_fraction = clampf(_remaining / (10 if _kind == 3 else 20),0,1)
-	draw_arc(center,37,0,TAU,64,Color("#404a78"),4,true)
-	draw_arc(center,37,-PI/2,-PI/2+TAU*time_fraction,64,accent,4,true)
+	draw_arc(center,37,0,TAU,64,accent,4,true)
 	draw_set_transform(center)
 	var title: String = TITLES[_kind]
 	var action := "F   Throw"
@@ -95,24 +94,20 @@ func _draw() -> void:
 		2:
 			_rocket()
 			title += "   ×%d" % _ammo
-			action = "F   Fire • Hold to lock" if aiming else "F   Enter aim mode"
-			hint = "A/D aim  W front  S rear" if aiming else "Space   Hop / drift"
+			action = "F   Fire"
+			hint = "Hold F to lock on"
 		3:
 			_lightning()
-			title += "   %.1fs" % _remaining
-			action = "Full power" if active_turbo else "F   Activate"
-			hint = "SPACE   Hop / drift"
+			action = "F   Boost for 10s"
 		4:
 			_hand()
-			title += "   ×%d    %ds" % [_ammo,ceili(_remaining)]
-			action = "F   Strike" if cooldown <= 0 else "Ready in %.1fs" % cooldown
+			action = "Tap F to slap"
+			hint = "Hold F to grapple"
 	draw_set_transform(Vector2.ZERO)
 	draw_string(HEADING, Vector2(132,155), title,HORIZONTAL_ALIGNMENT_LEFT,-1,25,accent)
 	draw_string(ThemeDB.fallback_font,Vector2(132,182),action,HORIZONTAL_ALIGNMENT_LEFT,-1,17,WHITE)
 	draw_string(ThemeDB.fallback_font,Vector2(132,205),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#cfdafe"))
 	if _kind == 2 and aiming:
-		draw_style_box(_panel,Rect2(568,26,144,42))
-		draw_string(HEADING,Vector2(568,55),"REAR" if rear else "FRONT",HORIZONTAL_ALIGNMENT_CENTER,144,22,GOLD if rear else MINT)
 		_crosshair()
 
 func _crosshair() -> void:

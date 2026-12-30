@@ -88,17 +88,6 @@ for x,y,z in [(223,39,127),(199,29,132),(246,27,147),(218,16,159),(283,18,144)]:
                 box(side*(3.74+j*.57),floor+.94,4.9,.61,.48,.68,'fern' if j%2 else 'moss')
     save('Clifftop villa '+str(x))
 
-# Gulls with swept, tapering wings and dark tips.
-frame((0,0,0))
-for x,y,z,s in [(130,28,173,.76),(135,29,181,.56),(145,27,178,.53),(124,25,206,1.28)]:
-    beam((x-.3*s,y,z-.43*s),(x+.42*s,y,z+.59*s),s*.32,'white',sides=6,top=s*.08)
-    for side in (-1,1):
-        a=(x,y,z)
-        for k,(d,h) in enumerate([(.79,.34),(1.36,.28),(1.86,.04)]):
-            b=(x-d*s*side*.75,y+s*h,z+d*s*side*.62)
-            beam(a,b,s*[.42,.34,.2][k],'iron' if k==2 else 'white',.11*s,top=s*[.34,.2,.012][k])
-            a=b
-save('Beacon gulls')
 
 # Use the same mascot artwork on alternating gold and blue pennants.
 gold=cloth.copy()

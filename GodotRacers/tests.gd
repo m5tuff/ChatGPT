@@ -4,6 +4,7 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	var initial_buses := AudioServer.bus_count
 	var front = load("res://front.tscn").instantiate()
 	root.add_child(front)
 	assert(front.page == "splash" and front.game == null)
@@ -21,10 +22,24 @@ func run():
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
 	front.queue_free()
 	await process_frame
+	assert(AudioServer.bus_count == initial_buses)
 	print("Menu and loading checks passed")
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.ui.sound = false
+	var tunnel = game.tunnel_audio
+	assert(game.engine.motor.bus == game.tour.beds[0].bus)
+	assert(game.score.decks[0].bus != game.engine.motor.bus)
+	for portal in [443,505]:
+		tunnel.update(portal)
+		assert(tunnel.mix>0 and tunnel.mix<1)
+		tunnel.update(474)
+		assert(tunnel.mix == 1)
+		if not OS.has_feature("web"):
+			assert(is_equal_approx(tunnel.rooms[1].wet, tunnel.rooms[0].wet*0.2))
+		tunnel.update(430 if portal == 443 else 520)
+		assert(tunnel.mix == 0)
+	print("Tunnel audio checks passed")
 	game.persist_records = false
 	assert(game.state == "menu")
 	assert(absf(game.track.length - 2016.0) < 1)
@@ -60,9 +75,10 @@ func run():
 				var t:float = (midpoint+step*.25)/game.track.sample_count
 				var pos:Vector3 = game.track.sample(t)+game.forward(t).cross(Vector3.UP)*side*step*.155
 				assert(game.track.constrain(pos,t,.85).is_equal_approx(pos))
+	assert(game.track.find_child("Beacon gulls",true,false) == null)
 	print("Three two-way campus crossings passed")
 	assert(game.track.find_children("Dock crane *","MeshInstance3D",true,false).size() == 3)
-	for part in ["Garden gallery 745","Garden gallery 753","Garden gallery 773","Garden gallery 774","Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Beacon gulls", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Pier regatta", "Midway crown", "Midway lamps", "Midway arrows", "Pier roller coaster", "Pier garlands", "Pier bulbs", "Pier boulevard", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
+	for part in ["Garden gallery 745","Garden gallery 753","Garden gallery 773","Garden gallery 774","Sky garden","Bay flower island","Bay cafe terraces","Pinecrest guardian","Guardian hydrangeas","Tunnel garden","Mill wildflowers","Mill shallows","Watermill","Mill footbridge","Mill spray 0","Mill spray 1","Mill chimney plume","Mill storm drains","Mill viaduct","Mill lanterns","Beacon lens", "Keepers landing", "Falls ledge", "Beacon reef", "Beacon falls", "Bay water", "Greenway splitter", "Freight gate", "Pipe bridge", "Shoulder", "Cedar", "Pier regatta", "Midway crown", "Midway lamps", "Midway arrows", "Pier roller coaster", "Pier garlands", "Pier bulbs", "Pier boulevard", "Sunset Live", "Festival LEDs", "Festival pier", "Promenade festival audience",
 			"Port rising tower", "Port lattice crane", "Northern freighter", "Western freighter"]:
 		assert(game.track.find_child(part, true, false) is MeshInstance3D)
 	# The children's coaster belongs on the 18 m concession deck behind the shops.
@@ -224,6 +240,16 @@ func run():
 		game.score._process(0.25)
 		assert(not game.score.decks[next-2].playing)
 	print("Tour, score and rival launch checks passed")
+	for solo in [true,false]:
+		game.start(solo)
+		game.elapsed = 1
+		for point in [[0,1],[1,2],[-1,2],[1,2],[2,3],[-2,3],[2,3]]:
+			game.player.progress_m = abs(point[0])*game.track.length + (-2.0 if point[0]<0 else 2.0)
+			game.place(game.cars[0],game.player.progress_m,0,0)
+			game.step(1.0/60,0,false,false,false)
+			assert(game.ui.lap_label.text == "LAP %d / 3" % point[1])
+			assert(game.state == "race")
+	print("Lap rollback and recrossing checks passed")
 	check_driver(game)
 	check_moves(game)
 	check_bay(game)
@@ -437,7 +463,7 @@ func check_items(game):
 	for j in 599:
 		game.player.drive(game,1,dt,0,true,false,false)
 		kit.tick(dt)
-	assert(game.player.boost > 0 and slot.kind == kit.TURBO)
+	assert(game.player.boost > 0 and slot.kind == kit.EMPTY)
 	kit.tick(dt)
 	assert(slot.kind == kit.EMPTY)
 	game.start(false)
@@ -456,31 +482,56 @@ func check_items(game):
 	game.elapsed = 1
 	kit.grant(0,kit.HAND)
 	for i in [1,2]:
-		game.cars[i].position = game.cars[0].to_global(Vector3(i,0,-6))
-	for j in 14: kit.tick(dt)
-	assert(slot.grip > 0.9 and slot.grab_target == 1)
-	assert(slot.hand.position.is_equal_approx(Vector3(3,2.1,-2.5)))
-	assert(slot.hand.rotation.y < 0 and absf(slot.hand.rotation.y) <= deg_to_rad(20.01))
-	assert(slot.hand.get_node("Fingers").rotation == Vector3.ZERO)
-	for j in 5:
-		kit.control(dt,true)
-		assert(game.player.speed > game.Racer.BOOST_SPEED and slot.delay == 1.5)
-		kit.control(dt,false)
-		for tick in 89:
-			if j == 0:
-				game.player.drive(game,1,dt,0,true,false,false)
-				if tick == 28: assert(game.player.speed > game.Racer.BOOST_SPEED)
-				if tick == 29: assert(game.player.dash_left == 0 and game.player.speed <= game.Racer.BOOST_SPEED)
-			kit.tick(dt)
-		kit.fire(0,-1)
-		assert(slot.ammo == 4-j)
-		kit.tick(dt)
+		game.cars[i].position = game.cars[0].to_global(Vector3(i*2-3,0,-6))
+	kit.control(dt,true)
+	assert(slot.kind == kit.EMPTY)
+	kit.control(dt,false)
+	assert(slot.arm.reach == 4 and slot.arm.anchor == Vector3.INF)
+	for j in 35: kit.tick(dt)
 	assert(game.racers[1].damage > 0 and game.racers[2].damage > 0)
-	assert(slot.kind == 0 and not slot.hand.visible)
+	assert(game.player.dash_left == 0 and not slot.arm.hand.visible)
+	for frames in [30,60,90]:
+		game.start(false)
+		kit.grant(0,kit.HAND)
+		for j in frames: kit.control(dt,true)
+		kit.control(dt,false)
+		assert(is_equal_approx(slot.arm.reach,20 if frames==30 else 40))
+		for j in 65: kit.tick(dt)
+		assert(game.player.speed == 0 and slot.arm.phase == kit.Arm.IDLE)
+	var trunk := Vector3(162.485,13.865,9.067)
+	var from_road:Vector3 = game.track.sample(254.0/1800)+Vector3.UP*1.25
+	assert(game.track.grapple_point(from_road,from_road.direction_to(trunk),40).is_equal_approx(trunk))
+	# Shoot through a kart and snap to the seafront lamp beside the grid.
 	game.start(false)
+	var lamp := Vector3(2.1,1.7,181.41)
+	assert(game.track.anchors.has(lamp))
+	game.player.heading = (lamp-game.cars[0].position).slide(Vector3.UP).normalized()
+	game.cars[1].position = game.cars[0].position+game.player.heading*4
 	kit.grant(0,kit.HAND)
-	for j in 1201: kit.tick(dt)
-	assert(slot.kind == 0 and not slot.hand.visible)
+	for j in 60: kit.control(dt,true)
+	kit.control(dt,false)
+	assert(slot.arm.anchor.distance_to(lamp)<0.1)
+	for j in 16: kit.tick(dt)
+	assert(game.racers[1].damage and slot.arm.phase == kit.Arm.PULL)
+	assert(game.player.speed == game.Racer.DASH_SPEED)
+	# A fresh pickup survives both the charge and the release of the previous arm.
+	for item in [kit.HAND,kit.TURBO]:
+		game.start(false)
+		game.player.progress_m = kit.ROWS[0]*game.track.length/game.track.sample_count
+		game.player.lateral = 0
+		game.place(game.cars[0],game.player.progress_m,0,0)
+		kit.grant(0,item)
+		kit.control(dt,true)
+		kit.tick(dt)
+		var fresh:int = slot.pending
+		assert(fresh != 0 and slot.kind == kit.EMPTY)
+		for j in 70:
+			kit.control(dt,true)
+			kit.tick(dt)
+		assert(slot.kind == fresh)
+		kit.control(dt,false)
+		assert(slot.kind == fresh)
+		if item == kit.TURBO: assert(game.player.boost > 0)
 	game.start(false)
 	kit.grant(0,kit.BALL)
 	kit.fire(0,-1)
@@ -501,59 +552,59 @@ func check_items(game):
 	assert(game.racers[1].damage > 0 and kit.shots.size() == 1)
 	game.start(false)
 	kit.grant(0,kit.ROCKET)
-	for j in 36: kit.tick(dt)
-	assert(not kit.auto_drive() and kit.yaw == 0)
 	game.elapsed = 1
 	game.player.speed = 15
-	game.step(dt,0,true,false,true)
-	assert(game.player.air > 0 and not kit.auto_drive())
-	game.step(dt,0,true,false,false,true)
-	assert(kit.auto_drive() and kit.yaw == 0 and kit.aim == kit.CENTER)
-	kit.control(dt,false,0,1)
-	assert(kit.aim == kit.CENTER and slot.ammo == 3)
-	kit.control(dt,false)
-	kit.control(dt,false,0,1)
-	assert(kit.aim.y == kit.CENTER.y)
-	for j in 70: kit.control(dt,false,1)
-	assert(is_equal_approx(kit.yaw,-PI/2))
-	kit.control(dt,false,0,-1)
-	assert(is_equal_approx(kit.yaw,PI))
-	for j in 70: kit.control(dt,false,-1,-1)
-	assert(is_equal_approx(kit.yaw,1.5*PI))
-	kit.control(dt,false,0,1)
-	assert(kit.yaw == 0)
-	kit.control(dt,false,0,-1)
-	game.grid(dt,0)
-	assert(absf(game.cars[0].model.rotation.y)<0.01)
-	game.chase(1)
-	# Use the current camera transform for aiming without an intervening render tick.
-	game.cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for i in [1,2,3]:
-		game.cars[i].position = game.cars[0].position-game.player.heading*(i*16)
-		# Keep the other two targets off-axis to avoid a three-way tie at screen center.
-		if i != 1: game.cars[i].position += game.player.heading.cross(Vector3.UP)*4.0
-	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
-	for j in 100: kit.control(dt,true)
-	for i in [1,2,3]: game.cars[i].position += game.player.heading*100
+	var old_heading:Vector3 = game.player.heading
+	game.step(dt,1,true,false,true,true)
+	assert(game.player.air > 0 and game.player.heading != old_heading)
+	game.step(dt,0,true,false,false,false)
+	assert(kit.shots.size()==1 and kit.shots[0].target == -1)
+	assert(kit.shots[0].velocity.normalized().dot(game.player.heading)>0.99)
+	assert(slot.ammo == 2)
+	# Continuous sight required even after the timer fills.
+	game.start(false)
+	kit.grant(0,kit.ROCKET)
+	var front:Vector3 = game.cars[0].position+game.player.heading*16
+	game.cars[1].position = front
+	for j in 120: kit.control(dt,true)
+	assert(slot.target == 1 and slot.tracking == 2)
+	game.cars[1].position = front+Vector3.RIGHT*60
 	kit.control(dt,true)
-	assert(kit.lock_time == 0)
-	for i in [1,2,3]: game.cars[i].position -= game.player.heading*100
-	kit.aim = game.cam.unproject_position(game.cars[1].position+Vector3.UP)
+	assert(slot.tracking == 0 and slot.target == -1)
+	game.cars[1].position = front
 	for j in 120: kit.control(dt,true)
 	kit.control(dt,false)
 	assert(kit.shots[0].target == 1)
+	game.cars[2].position = front+Vector3.BACK*0.7
 	for j in 20: kit.tick(dt)
-	assert(game.racers[1].damage > 0)
+	assert(game.racers[1].damage > 0 and game.racers[2].damage == 0)
+	assert(not kit.bursts.is_empty())
 	for j in 2:
-		for n in 35: kit.control(dt,false,1)
-		game.chase(1)
-		kit.aim = kit.CENTER
 		kit.control(dt,true)
 		kit.control(dt,false)
 		assert(kit.shots[-1].target == -1)
-		assert(kit.shots[-1].velocity.normalized().dot(game.player.heading.rotated(Vector3.UP,kit.yaw))>0.95)
-	for j in 36: kit.tick(dt)
-	assert(not kit.auto_drive() and slot.ammo == 0)
+	assert(slot.kind == kit.EMPTY and slot.ammo == 0)
+	# The median blocks line of sight and both ballistic and homing rockets.
+	for guided in [false,true]:
+		game.start(false)
+		var t:float = 721.0/game.track.sample_count
+		game.place(game.cars[0],t*game.track.length,-5,0)
+		game.place(game.cars[1],(t+0.01)*game.track.length,5,0)
+		game.player.progress_m = t*game.track.length
+		game.player.heading = (game.cars[1].position-game.cars[0].position).slide(Vector3.UP).normalized()
+		assert(not kit.visible_target(0,1))
+		kit.grant(0,kit.ROCKET)
+		kit.fire(0,1 if guided else -1)
+		for j in 23: kit.tick(dt)
+		assert(kit.shots.is_empty() and not kit.bursts.is_empty() and not game.racers[1].damage)
+	game.start(true)
+	game.elapsed = 1
+	game.player.heading *= -1
+	game.step(dt,0,false,false,false)
+	assert(game.ui.wrong_way.visible)
+	game.player.heading *= -1
+	game.step(dt,0,false,false,false)
+	assert(not game.ui.wrong_way.visible)
 	game.start(true)
 	assert(not kit.rows[0].visible and kit.shots.is_empty())
 	assert(kit.hidden_boxes.size() == 2 and not kit.hidden_boxes[0].visible)

@@ -27,6 +27,8 @@ var elapsed := 0.0
 var state := "menu"
 var timer := 0.0
 var rank := 1
+var lap := 1
+var tunnel_audio := preload("res://tunnel_audio.gd").new()
 var engine = preload("res://kart_audio.gd").new()
 var scenery := preload("res://scenery.gd").new()
 var score := preload("res://race_score.gd").new()
@@ -241,6 +243,8 @@ func _ready():
 	ui.hud.add_child(blackout)
 	blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(tour)
+	add_child(tunnel_audio)
+	tunnel_audio.setup(self)
 	ui.start.connect(begin_tour)
 	ui.menu_requested.connect(menu)
 	record.load("user://sunberry_gp.cfg")
@@ -435,6 +439,7 @@ func start(is_trial:bool, touring := false):
 	score.reset()
 	for lamp in grid_lights: lamp.show()
 	trial = is_trial
+	lap = 1
 	state = "race"
 	elapsed = -3.0
 	marks.reset()
@@ -467,7 +472,9 @@ func _process(delta):
 
 func _update_view(delta):
 	if state == "loading": return
-	tour.mix_region(delta, fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0, state == "intro", ui.sound and state in ["intro","race"])
+	var sample_index:float = fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0
+	tunnel_audio.update(sample_index if state == "race" and ui.sound else 0.0)
+	tour.mix_region(delta, sample_index, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
 		if tour.time >= tour.SECONDS * tour.TITLES.size():
@@ -503,13 +510,12 @@ func slope_heading(r: Racer) -> Vector3:
 
 func chase(delta:float):
 	if player.lost > 0: return
-	var dir := slope_heading(player).rotated(Vector3.UP,items.yaw)
-	dir.y *= cos(items.yaw)
+	var dir := slope_heading(player)
 	var pos := cars[0].position
 	var target := pos-dir*6.5+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
-	cam.look_at(pos+Vector3.UP*(0.95+(0.95 if items.aiming else 0.0))+dir*3.3)
+	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
 
 func _physics_process(delta):
 	if state != "race": return
@@ -525,15 +531,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	if before < 0 and elapsed >= 0:
 		for lamp in grid_lights: lamp.hide()
 	if not trial and elapsed >= 0:
-		var previous_yaw: float = items.yaw
-		items.control(dt,use_item,steer,float(gas)-float(brake))
-		if absf(items.yaw-previous_yaw) >= PI/2:
-			chase(1)
-			cam.reset_physics_interpolation()
-		if items.auto_drive():
-			steer = items.steering()
-			gas = true
-			brake = false
+		items.control(dt,use_item)
 	var was_lost := player.lost > 0
 	player.drive(self,before,dt,steer,gas,brake,slide)
 	if player.lost > 0:
@@ -541,7 +539,6 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		if not was_lost:
 			cam.reset_physics_interpolation()
 			items.cancel(0)
-			items.yaw = 0
 		blackout.color.a = 1-smoothstep(0.06,0.46,player.lost)
 	elif was_lost:
 		blackout.color.a = 1
@@ -556,9 +553,15 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		separate_karts()
 		if elapsed >= 0: items.tick(dt)
 	grid(dt,steer)
-	var lap := clampi(1+floori(player.progress_m/track.length),1,3)
+	# Keep signed distance for race progress, but never undo an earned lap.
+	lap = clampi(1+floori(player.progress_m/track.length),lap,3)
 	if ui.sound and elapsed >= 0 and lap > score.lap: score.advance(lap)
 	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else "")
+	var course := forward(player.progress_m / track.length)
+	if track.on_bridge(player.car.position):
+		course = track.bridge_direction(player.car.position)
+	var alignment := player.heading.dot(course)
+	ui.wrong_way.visible = elapsed >= 0 and not player.lost and not player.damage and alignment < (-0.08 if ui.wrong_way.visible else -0.3)
 	ui.update_hud(lap,rank,player.speed*3.6,maxf(0,elapsed),player.charge,minf(1,player.boost/1.7),msg)
 	if player.progress_m>=3*track.length:
 		state = "finish"

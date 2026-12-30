@@ -415,6 +415,13 @@ for x,z,s in [(88,-124,2.4),(113,-127,2.2),(118,-131,2.5),(85,-104,2.1),(109,-13
               (137,-135,1.86),(133,-146,2.38),(166,-138,1.7),(171,-135,2.41),
               (168,-124,2.04),(129,-130,1.68),(88,-113,1.63),(112,-144,1.7)]:
     tree(x,ground(x,z),z,s,"pine")
+# Keep grapple points in sync with the near trees, before replaying their LODs.
+trunks=[]
+for x,y,z,s,kind in trees:
+    i=np.argmin((path[:,0]-x)**2+(path[:,2]-z)**2)
+    if np.hypot(path[i,0]-x,path[i,2]-z) <= widths[i]+10 and y-1 < path[i,1]+2 < y+4*s:
+        trunks.append([round(float(v),3) for v in (x,path[i,1]+1.65,z)])
+(root/'road/trunks.json').write_text(json.dumps(trunks))
 assert len(colors)<=64
 atlas=np.zeros((512,512,3))
 noise=np.random.default_rng(23)

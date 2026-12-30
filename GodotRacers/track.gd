@@ -13,8 +13,12 @@ var _deck := PackedVector2Array()
 var _bridge_cells: Dictionary[Vector2i, Array] = {}
 var _points := PackedVector3Array()
 var _flat := PackedVector2Array()
+var anchors := PackedVector3Array()
 
 func _ready() -> void:
+	for file in ["trunks","posts"]:
+		for p in JSON.parse_string(FileAccess.get_file_as_string("res://road/"+file+".json")):
+			anchors.append(Vector3(p[0],p[1],p[2]))
 	var data: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/path.json"))
 	sample_count = data.size()
 	crossings = JSON.parse_string(FileAccess.get_file_as_string("res://road/crossings.json"))
@@ -258,3 +262,45 @@ func constrain(point:Vector3,t:float,radius:float) -> Vector3:
 				if away == Vector3.ZERO: away = -right
 				point = center+away*(radius+obstacle.y+0.01)
 	return point
+
+# The course uses analytic barriers (including medians and the pier), not physics bodies.
+# Sweep in short steps so a lock or projectile cannot cut through a bend.
+func obstruction(a:Vector3,b:Vector3) -> Vector3:
+	var count := maxi(1,ceili(a.distance_to(b)/0.85))
+	for k in range(1,count+1):
+		var p := a.lerp(b,float(k)/count)
+		var t := closest_meters(p)/length
+		if p.y <= surface_y(p,t)+0.1: return p
+		var safe := constrain(p,t,0.12)
+		if safe.distance_squared_to(p)>0.00001: return safe
+	return Vector3.INF
+
+func grapple_point(origin:Vector3,dir:Vector3,reach:float) -> Vector3:
+	var end := origin+dir*reach
+	var wall := obstruction(origin,end)
+	var limit := reach if wall == Vector3.INF else origin.distance_to(wall)
+	# Forest trunks sit beyond the soft driving limit. Keep the tighter
+	# clearance at solid barriers such as the tunnel walls and median.
+	var sample_id := closest_meters(wall)/length*sample_count if wall != Vector3.INF else 0.0
+	var margin := 11.0 if (sample_id>231 and sample_id<440) or (sample_id>508 and sample_id<652) else 4.5
+	var best := INF
+	var result := Vector3.INF
+	for p in anchors:
+		var offset := p-origin
+		var along := offset.dot(dir)
+		if along < 2 or along > limit+margin or offset.length_squared() > reach*reach: continue
+		var miss := (offset-dir*along).length()
+		if miss > 4.5: continue
+		# Allow a trunk just outside a kerb, never one behind a distant wall.
+		var score := along + miss*0.65
+		if score >= best: continue
+		var edge := obstruction(origin,p)
+		if edge != Vector3.INF and edge.distance_to(p)>margin: continue
+		best = score
+		result = p
+	if result != Vector3.INF: return result
+	# A crest in the asphalt is not a grapple anchor.
+	if wall != Vector3.INF:
+		var t := closest_meters(wall)/length
+		if wall.y > surface_y(wall,t)+0.2: return wall
+	return Vector3.INF

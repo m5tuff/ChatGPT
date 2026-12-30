@@ -15,6 +15,7 @@ const PINK := Color("#ff6993")
 const SKY := Color("#81dbff")
 const WHITE := Color.WHITE
 
+var wrong_way: Label
 var hud := Control.new()
 var minimap := preload("res://minimap.gd").new()
 var pause_overlay := ColorRect.new()
@@ -144,11 +145,16 @@ func _build_hud() -> void:
 	dash.add_child(base)
 	base.add_child(meter)
 	meter.size = Vector2(0,12)
+	wrong_way = _text(hud,"WRONG WAY",Rect2(490,218,300,44),29,YELLOW,true,true)
+	wrong_way.add_theme_color_override("font_outline_color",INK)
+	wrong_way.add_theme_constant_override("outline_size",9)
+	wrong_way.hide()
 	message_label = _text(hud,"",Rect2(0,128,1280,102),57,YELLOW,true,true)
 	message_label.add_theme_color_override("font_outline_color",INK)
 	message_label.add_theme_constant_override("outline_size",15)
 
 func show_race(trial: bool) -> void:
+	wrong_way.hide()
 	mode = trial
 	results.hide()
 	hud.show()

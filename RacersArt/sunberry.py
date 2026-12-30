@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont
 from banner_mark import stamp
 
 
-def build(face, box, paint, origin, forward, right):
+def build(face, box, paint, origin, forward, right, posts):
     def pt(x,y,z):
         return origin-right*x+forward*z+np.array([0,y,0])
 
@@ -292,6 +292,7 @@ def build(face, box, paint, origin, forward, right):
         bed(9.68*s,2.55,2.89)
         for z in (2.1,-15,-28,-41):
             x=s*(11.41 if z>0 else 10.79)
+            posts.append(pt(x,1.7,z))
             tube('midnight',(x,0,z),(x,5.42,z),.115,.075)
             tube('alloy',(x,0,z),(x,1.03,z),.23,.17)
             tube('saffron',(x,.91,z),(x,1.02,z),.19)
@@ -330,6 +331,7 @@ def build(face, box, paint, origin, forward, right):
 
     # Arched pinnate fronds sweep into the upper corners of the establishing shot.
     def palm(x,z,height,radius):
+        posts.append(pt(x,1.65,z))
         tube('wood',(x,0,z),(x,height,z),.31,.155,9)
         for j in range(1,int(height*3)):
             tube('Endgrain',(x,j/3,z),(x,j/3+.046,z),.33-.15*j/(height*3),n=9)
