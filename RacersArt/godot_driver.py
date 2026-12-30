@@ -49,7 +49,7 @@ def pose(name, rotation):
 def grip(side, suffix, spine, wheel):
     # Solve both links in shoulder space, keeping the wrist on the rotating rim.
     pivot = Vector((0, 0, .67))
-    shoulder = pivot + spine @ (Vector((side*.287, 0, .957)) - pivot)
+    shoulder = pivot + spine @ (Vector((side*.266, .036, .957)) - pivot)
     center = Vector((0, -.516, .815))
     wrist = center + wheel @ Vector((side*.313, .093, .083))
     delta = spine.inverted() @ (wrist - shoulder)
