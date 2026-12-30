@@ -20,6 +20,7 @@ var page := ""
 var phone := preload("res://touch_drive.gd").mobile()
 var fullscreen_label: Label
 var notice: Label
+var lab_button: Button
 var heading: Control
 var buttons: Array[Button] = []
 var splash_button: Button
@@ -220,7 +221,9 @@ func layout():
 				btn.position = Vector2(480,20+283*i) if tall else Vector2(111+369*i,312)
 			else:
 				btn.position = Vector2(455,-5+i*145) if tall else option_position(i)
-		if page == "menu": notice.position.y = 890 if tall else 645
+		if page == "menu":
+			notice.position.y = 854 if tall else 645
+			lab_button.position = (area-screen.position)/factor-lab_button.size-Vector2(18,18)
 
 func fullscreen() -> bool:
 	if OS.has_feature("web"): return JavaScriptBridge.eval("!!(document.fullscreenElement || document.webkitFullscreenElement)")
@@ -378,7 +381,35 @@ func menu(show_options := false):
 		btn.scale = Vector2.ONE*0.55
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
-	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,656),24,INK)
+	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(542 if not phone else 640,656),24,INK)
+	lab_button = Button.new()
+	lab_button.text = "Gravity Lab"
+	lab_button.add_theme_font_override("font",FONT)
+	lab_button.add_theme_font_size_override("font_size",26)
+	for state in ["normal","hover","focus","pressed"]:
+		var pill := StyleBoxFlat.new()
+		pill.set_corner_radius_all(26)
+		pill.bg_color = INK if state=="normal" else Color("6244cd")
+		pill.set_border_width_all(3)
+		pill.border_color = Color.WHITE
+		lab_button.add_theme_stylebox_override(state,pill)
+	lab_button.position = Vector2(1082,648)
+	lab_button.size = Vector2(180,54)
+	lab_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	lab_button.pressed.connect(launch_lab)
+	screen.add_child(lab_button)
+
+func launch_lab():
+	if page != "menu": return
+	clear("playing")
+	game = load("res://gravity/lab.tscn").instantiate()
+	game.phone = phone
+	game.sound = sound
+	game.return_requested.connect(return_home)
+	music.stop()
+	screen.hide()
+	add_child(game)
+
 
 class LoadingWheel extends Node2D:
 	const ART := """

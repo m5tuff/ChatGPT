@@ -22,6 +22,7 @@ func run():
 		assert(quality.text == preset[0] and root.scaling_3d_scale == preset[1] and root.msaa_3d == preset[2])
 		assert(root.get_visible_rect().size == canvas_size)
 	front.menu()
+	check_gravity(front)
 	for solo in [true,false]:
 		front.phone = solo
 		front.launch(solo)
@@ -870,3 +871,60 @@ func check_original(game):
 	assert(r.original == null and paused)
 	game.ui.set_paused(false)
 	print("Live switching, original acceleration, braking, reverse, hop momentum and drift checks passed")
+
+func check_gravity(front):
+	front.lab_button.pressed.emit()
+	var lab = front.game
+	lab.set_physics_process(false)
+	var c = lab.course
+	var inverted := false
+	var climbed := false
+	var dt := 1.0/60
+	for i in 650:
+		var old: Vector3 = c.up
+		lab.step(dt,0,true,false,i==287)
+		assert(old.dot(c.up)>0.998)
+		assert(absf(lab.player.heading.dot(c.up))<0.0001)
+		assert(lab.car.basis.y.dot(c.up)>0.999 and lab.cam.basis.y.dot(c.up)>0.97)
+		if c.zone == c.Zone.TOWER: climbed = true
+		if c.zone == c.Zone.RING and c.up.y < -0.99: inverted = true
+	assert(climbed and inverted and c.zone == c.Zone.RING)
+	lab.reset()
+	while c.zone != c.Zone.RING and lab.clock < 20: lab.step(dt,0,true,false,false)
+	assert(c.zone == c.Zone.RING)
+	for i in 35: lab.step(dt,0,true,false,false)
+	lab.player.heading *= -1
+	for i in 260: lab.step(dt,0,true,false,false)
+	assert(c.zone == c.Zone.GLOBE and c.point.z>0)
+	lab.reset()
+	Input.action_press("camera_back")
+	lab.step(dt,0,false,false,false)
+	assert(lab.cam.basis.z.dot(lab.player.heading)>0.9)
+	Input.action_release("camera_back")
+	for i in 140: lab.step(dt,1,true,false,false)
+	assert(absf(c.point.x)>2 and is_equal_approx(c.point.length(),c.R))
+	lab.reset(true)
+	var peak := 0.0
+	for i in 330:
+		lab.step(dt,0,true,false,false)
+		if c.zone == c.Zone.FLIGHT: peak = maxf(peak,c.point.length()-c.R)
+	assert(peak>4 and c.zone == c.Zone.GLOBE)
+	for side in [-1,1]:
+		for height in [60,82]:
+			c.zone = c.Zone.TOWER
+			var s: float = c.ARC+height-c.ELBOW
+			c.point = c.ramp(side*5.99,s)
+			c.up = c.normal(side*5.99,s)
+			var v := Vector3(side*3,0,0).slide(c.up)
+			c.contact(c.point+v*dt,v)
+			assert(c.zone == c.Zone.FLIGHT)
+			c.fall(dt)
+			assert(c.up.dot(c.release_up)>0.999)
+			for i in 420:
+				if c.zone != c.Zone.FLIGHT: break
+				c.fall(dt)
+			assert(c.zone == (c.Zone.RING if height==82 else c.Zone.GLOBE))
+	print("Jump pad, landing and both tower edges passed at two heights")
+	lab.leave()
+	assert(front.page == "menu" and front.game == null)
+	print("Gravity Lab passed both transitions, inverted loop, steering and rear view")

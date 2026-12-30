@@ -65,7 +65,8 @@ var steer := 0.0
 var car: Node3D
 var human: bool
 
-func _init(game, index: int, meters: float, lane: float):
+func _init(game=null, index: int=0, meters: float=0, lane: float=0):
+	if game == null: return
 	set_experimental(game.ui.experimental.button_pressed)
 	car = game.cars[index]
 	human = index == 0
