@@ -16,6 +16,9 @@ var _flat := PackedVector2Array()
 var anchors := PackedVector3Array()
 
 func _ready() -> void:
+	if sample_count == 0: build()
+
+func build(report := Callable()) -> void:
 	for file in ["trunks","posts"]:
 		for p in JSON.parse_string(FileAccess.get_file_as_string("res://road/"+file+".json")):
 			anchors.append(Vector3(p[0],p[1],p[2]))
@@ -33,6 +36,9 @@ func _ready() -> void:
 	# reach. Queries far beyond the pavement can still use the full loop.
 	for p in _points: _flat.append(Vector2(p.x,p.z))
 	for i in sample_count:
+		# The open beach and pier span far more cells than ordinary road.
+		if report.is_valid() and i >= 1380 and i <= 1665 and (i-1380)%40 == 0:
+			await report.call("Mapping the beach", 34.0+(i-1380)/60.0)
 		length += _points[i].distance_to(_points[i+1])
 		var reach := 120.0 if i >= 1380 and i <= 1665 else REACH
 		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
@@ -42,6 +48,7 @@ func _ready() -> void:
 				var key := Vector2i(x,y)
 				if not _cells.has(key): _cells[key] = []
 				_cells[key].append(i)
+	if report.is_valid(): await report.call("Mapping the boardwalk", 39)
 	add_child(preload("res://road/circuit.glb").instantiate())
 	var route: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/bridge.json"))
 	for v in route:

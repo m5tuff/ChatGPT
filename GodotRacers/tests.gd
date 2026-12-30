@@ -31,10 +31,13 @@ func run():
 			assert(label.text != "" and label.get_combined_minimum_size().x <= 540)
 			stages[label.text] = true
 			await process_frame
-		assert(stages.has("Setting up the track") and stages.has("Ready to race!"))
+		for stage in ["Mapping the road", "Mapping the beach", "Mapping the boardwalk",
+				"Planting trees", "Building city streets", "Applying surface materials",
+				"Preparing kart 4 of 4", "Placing item boxes", "Building shaders", "Ready to race!"]:
+			assert(stages.has(stage))
 		for stage in ["Loading trees and coastline","Loading city buildings","Loading the harbor"]:
 			assert(stages.has(stage) == solo) # Only the first launch imports the models.
-		assert(milestones.size() >= 14 and milestones.back() == 100)
+		assert(milestones.size() >= 30 and milestones.back() == 100)
 		assert(root.scaling_3d_scale == (0.5 if solo else 1.0))
 		assert(root.get_visible_rect().size == canvas_size)
 		assert(front.game.state == "intro" and front.game.trial == solo and not front.game.ui.sound)

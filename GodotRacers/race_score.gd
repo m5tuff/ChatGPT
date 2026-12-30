@@ -24,16 +24,15 @@ func _ready():
 	signal_player.volume_db = -4.5
 	add_child(signal_player)
 
-func prepare(progress: ProgressBar) -> void:
+func prepare(report: Callable) -> void:
 	if not OS.has_feature("web"): return
 	# Keep the resource-backed buffers across retries. Register under the
 	# loading screen so neither GO nor a lap change has to decode a song.
 	for i in SONGS.size():
 		var song = SONGS[i]
 		if not AudioServer.is_stream_registered_as_sample(song):
+			await report.call("Preparing lap %d music" % (i+1), 60+i)
 			AudioServer.register_stream_as_sample(song)
-			progress.value = 45 + 10.0*(i+1)/SONGS.size()
-			await RenderingServer.frame_post_draw
 
 func reset():
 	for deck in decks: deck.stop()

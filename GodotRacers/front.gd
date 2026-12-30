@@ -439,6 +439,11 @@ class LoadingBar extends ProgressBar:
 	func _exit_tree():
 		if track: track.remove()
 
+func loading_step(message: String, amount: float):
+	loading_stage.text = message
+	progress.value = amount
+	await get_tree().process_frame
+
 func launch(trial: bool):
 	if page != "menu": return
 	clear("loading")
@@ -473,23 +478,22 @@ func launch(trial: bool):
 				load_failed()
 				return
 			assets.append(asset)
-			progress.value = 5 + 27.0*assets.size()/TRACK_PARTS.size()
+			progress.value = 5 + 23.0*assets.size()/TRACK_PARTS.size()
 		loading_stage.text = "Loading race systems"
 		await get_tree().process_frame
 		packed_track = load(TRACK)
 		if not packed_track:
 			load_failed()
 			return
-	loading_stage.text = "Setting up the track"
-	progress.value = 38
-	await get_tree().process_frame
+	await loading_step("Preparing sky and lighting", 30)
 	game = packed_track.instantiate()
 	game.ui.phone = phone
 	game.ui.sound = sound
 	game.ui.camera_shake = shake
 	game.return_requested.connect(return_home)
+	game.state = "loading"
 	add_child(game)
-	progress.value = 45
+	await game.setup(loading_step)
 	await game.prepare_tour(trial,progress,loading_stage)
 	loading_stage.text = "Ready to race!"
 	progress.value = 100
