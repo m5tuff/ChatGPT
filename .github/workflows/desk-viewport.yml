@@ -1,0 +1,31 @@
+name: Desk viewport capture
+on:
+  push:
+    branches: [preview/stages-70446]
+permissions:
+  contents: read
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          file=Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 "$base/$file" -o "$file"
+          curl -fsSL "$base/SHA512-SUMS.txt" | grep "$file" | sha512sum -c -
+          unzip -q "$file"
+          cd "$GITHUB_WORKSPACE/Prep Team Announcement"
+          godot="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          "$godot" --headless --editor --import
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' "$godot" --audio-driver Dummy --resolution 1152x648 --rendering-method gl_compatibility --script viewport_capture.gd --quit-after 200
+          for i in 1; do base64 -w 2048 desk$i.jpg | sed "s/^/IMAGE$i /"; echo; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-shots
+          path: Prep Team Announcement/desk*.jpg
+          retention-days: 1

@@ -74,7 +74,8 @@ func report(percent:float,caption:String):
         status.text=caption+"   %d%%"%int(progress.value)
 
 func step(percent:float,caption:String):
-    report(percent,caption)
+    # Reserve the final quarter for the first real draws, not asset setup.
+    report(remap(percent,58.,97.,58.,74.),caption)
     await get_tree().process_frame
 
 func begin():
@@ -115,12 +116,63 @@ func begin():
     await office.initialize(self)
     await step(83.,"Setting up the workstation")
     await quest.initialize(self)
-    await step(98.,"Preparing the office view")
-    office.show()
-    await step(99.,"Rendering the first frame")
-    if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+    await warm_view(office,quest,ceiling)
     report(100,"Ready")
     office.process_mode=Node.PROCESS_MODE_INHERIT
     get_tree().current_scene=office
     if web_shell:JavaScriptBridge.eval("window.officeReady()")
     queue_free()
+
+# Only alter the camera mask and visual layers. Leave hidden props, physics,
+# animation state and shadow settings intact during the staged first draw.
+func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
+    var camera:Camera3D=quest.seat
+    var saved_mask:=camera.cull_mask
+    var workstations:=ceiling.get_node("Workstations")
+    var room:=office.get_node("Office")
+    var labels:=["Room and windows","Furniture","Ceiling and lights","Monitors and keyboards",
+        "Desk accessories","Plants and books","Coworkers 1 of 2","Coworkers 2 of 2",
+        "Player desk and hands"]
+    var originals:={}
+    var sizes:={}
+    report(75.,"Sorting the first view")
+    await get_tree().process_frame
+    for part in office.find_children("*","GeometryInstance3D",true,false):
+        var geometry:=part as GeometryInstance3D
+        if not geometry.visible or not (geometry.layers & saved_mask):continue
+        var batch:=8
+        if room.is_ancestor_of(geometry):
+            batch=0 if str(part.name).begins_with("office_") or str(part.name).begins_with("Window") else 1
+        elif workstations.is_ancestor_of(geometry):
+            var key:=str(part.name).get_slice("_",0)
+            if key in ["Display","Input","Shell","SideDisplay","PenMount"] or "Screen" in key:batch=3
+            elif key in ["Palm","Sprout","Canopy","Books","Volume","Succulent","Tower","Basket"]:batch=5
+            else:batch=4
+        elif ceiling.is_ancestor_of(geometry):
+            batch=2
+        else:
+            var ancestor:=part.get_parent()
+            while ancestor!=null and ancestor!=quest and ancestor!=office:
+                if ancestor.get_parent()==quest and ancestor in quest.people:
+                    batch=6 if quest.people.find(ancestor)%2==0 else 7
+                    break
+                ancestor=ancestor.get_parent()
+        originals[geometry]=geometry.layers
+        sizes[batch]=sizes.get(batch,0)+1
+        geometry.layers=1<<(batch+1)
+    camera.cull_mask=0
+    office.show()
+    for i in labels.size():
+        if not sizes.has(i):continue
+        report(76.+i*2.5,"First render  %d / %d  ·  %s"%[i+1,labels.size(),labels[i]])
+        # Let the browser paint the label before submitting a potentially
+        # expensive shader compilation. Render just this group once.
+        await get_tree().process_frame
+        camera.cull_mask=1<<(i+1)
+        if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+    report(99.,"Drawing the complete office")
+    await get_tree().process_frame
+    for geometry in originals:
+        geometry.layers=originals[geometry]
+    camera.cull_mask=saved_mask
+    if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
