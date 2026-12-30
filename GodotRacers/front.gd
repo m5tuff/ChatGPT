@@ -6,7 +6,13 @@ const TRACK = "res://main.tscn"
 const COLORS = [Color("1680f8"),Color("00b69b"),Color("ff5478")]
 var sound := true
 var shake := true
-var half_resolution := false
+const GRAPHICS := [
+	{"label": "Low", "scale": 0.5, "msaa": Viewport.MSAA_DISABLED},
+	{"label": "Medium", "scale": 0.75, "msaa": Viewport.MSAA_2X},
+	{"label": "High", "scale": 1.0, "msaa": Viewport.MSAA_2X},
+	{"label": "Ultra", "scale": 1.0, "msaa": Viewport.MSAA_4X},
+]
+var graphics_index := 2
 var screen := Control.new()
 var music := AudioStreamPlayer.new()
 var page := ""
@@ -94,6 +100,7 @@ class Badge extends Control:
 				disc(Vector2.ZERO,18,gold)
 
 func _ready():
+	apply_graphics()
 	add_child(screen)
 	screen.size = Vector2(1280,720)
 	if phone:
@@ -242,9 +249,15 @@ func option_position(i: int) -> Vector2:
 	if i == 4: return Vector2(455,491)
 	return Vector2(240+430*(i%2),185+153*floori(i/2.0))
 
+func apply_graphics():
+	# Keep the HUD and touch coordinates at native resolution.
+	var preset: Dictionary = GRAPHICS[graphics_index]
+	get_viewport().scaling_3d_scale = preset.scale
+	get_viewport().msaa_3d = preset.msaa
+
 func options():
 	heading = text(screen,"Options",Vector2(640,104),92,Color.WHITE,19)
-	var names := ["Sound","Shake","Fullscreen","Half Resolution","Back"]
+	var names := ["Sound","Shake","Fullscreen","Graphics","Back"]
 	for i in names.size():
 		var btn := Button.new()
 		screen.add_child(btn)
@@ -271,18 +284,17 @@ func options():
 			text(btn,"Back",Vector2(185,60),46,Color.WHITE)
 			btn.pressed.connect(menu)
 			continue
-		text(btn,names[i],Vector2(185,39),37 if names[i]=="Half Resolution" else 43,Color.WHITE,7)
+		text(btn,names[i],Vector2(185,39),43,Color.WHITE,7)
 		var value := text(btn,"",Vector2(185,86),32,INK)
 		value.position.x=0
 		value.size.x=370
 		match names[i]:
-			"Half Resolution":
-				value.text = "On" if half_resolution else "Off"
+			"Graphics":
+				value.text = GRAPHICS[graphics_index].label
 				btn.pressed.connect(func():
-					half_resolution = not half_resolution
-					# Only scale the 3D render target. CanvasLayer and touch coordinates stay native.
-					get_viewport().scaling_3d_scale = 0.5 if half_resolution else 1.0
-					value.text = "On" if half_resolution else "Off"
+					graphics_index = (graphics_index + 1) % GRAPHICS.size()
+					apply_graphics()
+					value.text = GRAPHICS[graphics_index].label
 				)
 			"Fullscreen":
 				fullscreen_label=value

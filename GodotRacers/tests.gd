@@ -13,8 +13,12 @@ func run():
 	assert(not front.sound)
 	var canvas_size := root.get_visible_rect().size
 	assert(front.buttons.size() == 5)
-	front.buttons[3].pressed.emit()
-	assert(root.scaling_3d_scale == 0.5 and root.get_visible_rect().size == canvas_size)
+	var quality: Label = front.buttons[3].get_child(1)
+	assert(quality.text == "High" and root.scaling_3d_scale == 1.0 and root.msaa_3d == Viewport.MSAA_2X)
+	for preset in [["Ultra", 1.0, Viewport.MSAA_4X], ["Low", 0.5, Viewport.MSAA_DISABLED]]:
+		front.buttons[3].pressed.emit()
+		assert(quality.text == preset[0] and root.scaling_3d_scale == preset[1] and root.msaa_3d == preset[2])
+		assert(root.get_visible_rect().size == canvas_size)
 	front.menu()
 	for solo in [true,false]:
 		front.phone = solo
@@ -47,7 +51,12 @@ func run():
 		assert(front.page == "menu" and front.find_children("*","Node3D",true,false).is_empty())
 		if solo:
 			front.menu(true)
+			quality = front.buttons[3].get_child(1)
+			assert(quality.text == "Low")
 			front.buttons[3].pressed.emit()
+			assert(quality.text == "Medium" and root.scaling_3d_scale == 0.75 and root.msaa_3d == Viewport.MSAA_2X)
+			front.buttons[3].pressed.emit()
+			assert(quality.text == "High" and root.msaa_3d == Viewport.MSAA_2X)
 			front.buttons[4].pressed.emit()
 			assert(front.page == "menu" and root.scaling_3d_scale == 1.0)
 	front.queue_free()
