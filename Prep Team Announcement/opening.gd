@@ -185,7 +185,7 @@ func tap(t:float):
 var closed_tap:=false
 
 func update_blur():
-    var full:bool=intro() and q.playhead()>=2.28 and q.playhead()<3.78
+    var full:bool=intro() and q.playhead()>=2.28 and q.playhead()<6.40
     var laptop:bool=q.stage==2 and q.playing(true) and not closed
     blur.visible=(full or laptop) and not q.finished
     if not blur.visible:return
@@ -205,19 +205,22 @@ func update_blur():
     fx.set_shader_parameter("radius",box.size*.51/blur.size)
     fx.set_shader_parameter("strength",smoothstep(5.52,6.32,time) if mode=="look" else 1.)
 
-func line(words:String,y:float,size:int,heavy:=false):
+func line(words:String,y:float,size:int,heavy:=false,gold:=false):
     var font:Font=bold if heavy else ThemeDB.fallback_font
     var w:=font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
     var p:=Vector2((q.ui.size.x-w)*.5,y+(font.get_ascent(size)-font.get_descent(size))*.5)
-    q.ui.draw_string_outline(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,9,Color("141225dc"))
-    q.ui.draw_string(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,q.GOLD if heavy else Color.WHITE)
+    q.ui.draw_string_outline(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,10,Color.BLACK)
+    q.ui.draw_string(font,p,words,HORIZONTAL_ALIGNMENT_LEFT,-1,size,q.GOLD if gold else Color.WHITE)
 
 func titles():
     var t:float=q.playhead()
-    if t>=2.28 and t<3.78: line("Ladies and gentlemen,",324,54)
+    if t>=2.28 and t<3.78: line("Ladies and gentlemen,",324,54,true)
     elif t>=3.78 and t<6.4:
-        line("I have an important",294,49)
-        line("corporate update.",354,49)
+        line("I have an important",294,49,true)
+        line("corporate update.",354,49,true)
     elif t>=10.08 and t<19.65:
-        line("The Prep Team",281,78,true)
-        line("is looking for you!",371,50)
+        var zoom:=lerpf(.85,1.30,(t-10.08)/9.57)
+        q.ui.draw_set_transform(Vector2(576,324)*(1.-zoom),0.,Vector2.ONE*zoom)
+        line("THE PREP TEAM",281,78,true,true)
+        line("IS LOOKING FOR YOU!",371,50,true)
+        q.ui.draw_set_transform(Vector2.ZERO)

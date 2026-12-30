@@ -82,6 +82,12 @@ func start(spatial: bool, at: float) -> bool:
     active = mixer != null and mixer.start(at,emitters.size())
     return active
 
+# Twice the original distance scale. Leave a quiet, directional room bed
+# even at opposite corners, then budget the combined level across emitters.
+func gain_at(distance:float)->float:
+    var d:=distance*.5
+    return .13+.87/(1.+d*d/2.7)
+
 func update(camera: Camera3D, point: Vector3) -> void:
     if not active: return
     if not emitters.is_empty():
@@ -89,16 +95,16 @@ func update(camera: Camera3D, point: Vector3) -> void:
         var total:=0.
         for pos in emitters:
             var offset:=camera.to_local(pos)
-            var gain:=1./(.4+offset.length_squared())
+            var gain:=gain_at(offset.length())
             values.append(clampf(offset.normalized().x*1.35,-1,1))
             values.append(gain)
             total+=gain
         for i in range(1,values.size(),2):
-            values[i]*=duck*.57/maxf(.37,total)
+            values[i]*=duck*.57/maxf(1.,total)
         mixer.field(JSON.stringify(values))
     elif room:
         var local := camera.to_local(point)
-        mixer.mix(clampf(local.normalized().x*1.35,-1,1),duck*minf(.56,1.6/maxf(.1,local.length())))
+        mixer.mix(clampf(local.normalized().x*1.35,-1,1),duck*.56*gain_at(local.length()))
     else:
         mixer.mix(0,.316)
 
