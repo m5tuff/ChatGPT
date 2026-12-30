@@ -7,7 +7,6 @@ uniform sampler2D cells : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float roughness = 0.9;
 uniform float height_m = 0.34;
-uniform float fade_end = 24.0;
 uniform bool shoulder = false;
 varying vec3 world;
 
@@ -18,11 +17,10 @@ void vertex() {
 void fragment() {
     vec3 base = texture(ground_texture,UV).rgb * tint * COLOR.rgb;
     vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL,0.0)).xyz;
-    float dist = length(VERTEX);
     // Slope and pigment masks exclude steep faces, sand, gravel and trim.
     float grass = smoothstep(0.035,0.15,base.g - max(base.r,base.b));
     if (shoulder) grass = smoothstep(0.17,0.33,UV.x);
-    grass *= smoothstep(0.65,0.9,n.y) * (1.0-smoothstep(fade_end*0.48,fade_end,dist));
+    grass *= smoothstep(0.65,0.9,n.y);
     // Scale each layer from its original world-space repeat. Mown lawns
     // retain half the repeat distance of the forest shoulders.
     float strand_scale = 0.17 / (3.0 * height_m);
