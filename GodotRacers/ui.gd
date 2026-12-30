@@ -5,7 +5,6 @@ signal menu_requested
 
 var tour_bar := ColorRect.new()
 var tour_title: Label
-var camera_shake := true
 var sound := true
 const NAVY := Color("#121942")
 const INK := Color("#080e30")

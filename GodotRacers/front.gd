@@ -5,7 +5,6 @@ const INK = Color("152045")
 const TRACK = "res://main.tscn"
 const COLORS = [Color("1680f8"),Color("00b69b"),Color("ff5478")]
 var sound := true
-var shake := true
 const GRAPHICS := [
 	{"label": "Low", "scale": 0.5, "msaa": Viewport.MSAA_DISABLED},
 	{"label": "Medium", "scale": 0.75, "msaa": Viewport.MSAA_2X},
@@ -231,7 +230,7 @@ func fullscreen() -> bool:
 
 func update_display():
 	if page != "options": return
-	if not buttons[2].disabled: fullscreen_label.text = "On" if fullscreen() else "Off"
+	if not fullscreen_label.get_parent().disabled: fullscreen_label.text = "On" if fullscreen() else "Off"
 
 func toggle_fullscreen():
 	if OS.has_feature("web"):
@@ -250,6 +249,7 @@ func toggle_fullscreen():
 	update_display()
 
 func option_position(i: int) -> Vector2:
+	if i==4: return Vector2(455,491)
 	return Vector2(240+430*(i%2),185+153*floori(i/2.0))
 
 func apply_graphics():
@@ -260,7 +260,7 @@ func apply_graphics():
 
 func options():
 	heading = text(screen,"Options",Vector2(640,104),92,Color.WHITE,19)
-	var names := ["Sound","Shake","Fullscreen","Graphics","Handling","Back"]
+	var names := ["Sound","Fullscreen","Graphics","Handling","Back"]
 	for i in names.size():
 		var btn: Button = CheckBox.new() if names[i]=="Handling" else Button.new()
 		screen.add_child(btn)
@@ -312,19 +312,17 @@ func options():
 				fullscreen_label=value
 				update_display()
 				btn.pressed.connect(toggle_fullscreen)
-			_:
-				value.text="On" if (sound if i==0 else shake) else "Off"
+			"Sound":
+				value.text="On" if sound else "Off"
 				btn.pressed.connect(func():
-					if i==0:
-						sound = not sound
-						music.stream_paused = not sound
-						if sound and not music.playing: music.play()
-					else: shake = not shake
-					value.text="On" if (sound if i==0 else shake) else "Off"
+					sound = not sound
+					music.stream_paused = not sound
+					if sound and not music.playing: music.play()
+					value.text="On" if sound else "Off"
 				)
 	if OS.has_feature("web") and not JavaScriptBridge.eval("!!(document.fullscreenEnabled || document.webkitFullscreenEnabled)"):
 		fullscreen_label.text = "Unavailable"
-		buttons[2].disabled = true
+		fullscreen_label.get_parent().disabled = true
 
 func menu(show_options := false):
 	clear("options" if show_options else "menu")
@@ -401,15 +399,29 @@ func menu(show_options := false):
 
 func launch_lab():
 	if page != "menu": return
-	clear("playing")
-	game = load("res://gravity/lab.tscn").instantiate()
+	var wheel := begin_loading("Preparing Gravity Lab")
+	await get_tree().create_timer(0.35).timeout
+	await loading_step("Loading Gravity Lab",15)
+	var scene := load("res://gravity/lab.tscn") as PackedScene
+	if not scene:
+		load_failed()
+		return
+	await loading_step("Building the planets and tower",35)
+	game = scene.instantiate()
 	game.phone = phone
 	game.sound = sound
+	game.staged = true
+	game.process_mode = Node.PROCESS_MODE_DISABLED
 	game.return_requested.connect(return_home)
-	music.stop()
-	screen.hide()
 	add_child(game)
-
+	await game.setup(loading_step)
+	await loading_step("Building shaders",90)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	await loading_step("Ready to drive!",100)
+	finish_loading(wheel)
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	game.engine.active(sound)
 
 class LoadingWheel extends Node2D:
 	const ART := """
@@ -496,8 +508,7 @@ func loading_step(message: String, amount: float):
 	progress.value = amount
 	await get_tree().process_frame
 
-func launch(trial: bool):
-	if page != "menu": return
+func begin_loading(title: String) -> LoadingWheel:
 	clear("loading")
 	logo(260,0.87)
 	caption = text(screen,"Loading",Vector2(679,447),40,INK)
@@ -513,10 +524,15 @@ func launch(trial: bool):
 		style.bg_color = INK if key == "background" else COLORS[0]
 		progress.add_theme_stylebox_override(key,style)
 	screen.add_child(progress)
-	loading_stage = text(screen,"Preparing the race",Vector2(640,557),32,INK)
+	loading_stage = text(screen,title,Vector2(640,557),32,INK)
 	loading_stage.position.x = 370
 	loading_stage.size.x = 540
 	progress.value = 5
+	return wheel
+
+func launch(trial: bool):
+	if page != "menu": return
+	var wheel := begin_loading("Preparing the race")
 	await get_tree().create_timer(0.35).timeout
 	# The single-threaded web export needs a draw opportunity between imports.
 	# Hold the resources until the race script's preloads take ownership.
@@ -541,7 +557,6 @@ func launch(trial: bool):
 	game = packed_track.instantiate()
 	game.ui.phone = phone
 	game.ui.sound = sound
-	game.ui.camera_shake = shake
 	game.ui.experimental.set_pressed_no_signal(experimental_handling)
 	game.ui.experimental.toggled.connect(func(enabled: bool): experimental_handling = enabled)
 	game.return_requested.connect(return_home)
@@ -552,6 +567,10 @@ func launch(trial: bool):
 	loading_stage.text = "Ready to race!"
 	progress.value = 100
 	await get_tree().process_frame
+	finish_loading(wheel)
+	game.begin_tour(trial)
+
+func finish_loading(wheel: LoadingWheel):
 	screen.remove_child(progress)
 	progress.queue_free()
 	screen.remove_child(wheel)
@@ -559,7 +578,6 @@ func launch(trial: bool):
 	music.stop()
 	screen.hide()
 	page = "playing"
-	game.begin_tour(trial)
 
 func load_failed():
 	clear("failed")

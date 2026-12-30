@@ -458,11 +458,19 @@ func driver_view(t: float):
 	cam.position = pos-dir.rotated(Vector3.UP,angle)*lerpf(4.35,6.5,blend)+Vector3.UP*(lerpf(1.7,3.25,blend)+sin(blend*PI)*0.85)
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3*blend*blend)
 
+func countdown_message() -> String:
+	# Use the race clock for both picture and sound, even during slow frames.
+	var count := ceili(-elapsed-0.000001)
+	var message := str(count) if count > 0 else ("GO!" if elapsed<0.8 else "")
+	if ui.sound and message != "" and message != ui.message_label.text:
+		score.cue(preload("res://soundtrack/go.wav") if count == 0 else preload("res://soundtrack/tick.wav"))
+	return message
+
 func countdown():
 	end_tour()
-	if ui.sound: score.cue(preload("res://soundtrack/countdown.wav"))
 	state = "race"
 	ui.show_race(trial)
+	ui.message_label.text = countdown_message()
 	cam.fov = 62
 	if ui.phone: ui.layout_phone()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
@@ -594,13 +602,11 @@ func chase(delta:float):
 	var dir := slope_heading(player)
 	var pos := cars[0].position
 	if player.original:
-		var shake := sin(clock*80)*0.043 if ui.camera_shake and player.boost>0 else 0.0
-		chase_rig.follow(cam,delta,pos,dir,dir.cross(Vector3.UP).cross(dir).normalized(),shake,state=="finish")
+		chase_rig.follow(cam,delta,pos,dir,dir.cross(Vector3.UP).cross(dir).normalized(),state=="finish")
 		return
 	chase_rig.forward = Vector3.ZERO
 	var distance := 6.5
 	var target := pos-dir*distance+Vector3.UP*3.25
-	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
 
@@ -649,7 +655,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		cam.reset_physics_interpolation()
 	elif blackout.color.a > 0:
 		blackout.color.a = maxf(0,blackout.color.a-dt/0.35)
-	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed)
+	engine.drive(dt, player.speed, gas, elapsed < 0 and gas, player.boost > 0, absf(player.slip) if player.drift else 0.0, elapsed, player.original != null)
 	if not trial:
 		for i in 3: pilots[i].drive(self,i,before,dt)
 		separate_karts()
@@ -658,7 +664,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	# Keep signed distance for race progress, but never undo an earned lap.
 	lap = clampi(1+floori(player.progress_m/track.length),lap,3)
 	if ui.sound and elapsed >= 0 and lap > score.lap: score.advance(lap)
-	var msg := str(ceili(-elapsed - 0.000001)) if elapsed<0 else ("GO!" if elapsed<0.8 else "")
+	var msg := countdown_message()
 	var course := forward(player.progress_m / track.length)
 	if track.on_bridge(player.car.position):
 		course = track.bridge_direction(player.car.position)

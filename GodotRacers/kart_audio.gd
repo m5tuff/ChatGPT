@@ -33,7 +33,7 @@ func active(enabled: bool):
 		rpm = 0
 		scrub = 0
 
-func drive(dt: float, speed: float, throttle: bool, charging: bool, boosting: bool, slide: float, time: float):
+func drive(dt: float, speed: float, throttle: bool, charging: bool, boosting: bool, slide: float, time: float, experimental := false):
 	var load_factor := minf(absf(speed) / 40.0, 1.0)
 	var target := 0.72 * load_factor + (0.25 if throttle else 0.0)
 	if charging:
@@ -44,6 +44,7 @@ func drive(dt: float, speed: float, throttle: bool, charging: bool, boosting: bo
 	motor.pitch_scale = 0.53 + 1.85 * rpm
 	motor.volume_db = -28 + 6 * rpm + (5 if throttle or boosting else 0)
 	scrub = lerpf(scrub, slide, 1.0 - exp(-dt * 14.0))
+	if experimental: motor.volume_db += linear_to_db(0.5)
 	tires.volume_db = linear_to_db(maxf(0.0001, scrub * 0.32))
 	tires.pitch_scale = 0.84 + 0.27 * load_factor + sin(time * 19.0) * 0.03
 

@@ -7,7 +7,9 @@ var obstacles: Array[Vector4] = []
 
 func orient(p: Vector3):
 	var n := p.normalized()
-	frame = Transform3D(Basis.looking_at(Vector3.LEFT,n),n*Course.R)
+	# Project the reference direction onto the tangent plane so Y stays radial.
+	var reference := Vector3.LEFT if absf(n.x)<0.99 else Vector3.FORWARD
+	frame = Transform3D(Basis.looking_at(reference.slide(n).normalized(),n),n*Course.R)
 
 func part(kind: String,color: String,pos: Vector3,size: Vector3,rot := Vector3.ZERO):
 	var key := kind+color
