@@ -130,6 +130,8 @@ func decorate(id:int) -> void:
     var powered := STAFF.ROSTER.has(id)
     var pen := id in TABLETS
     var hand := -1 if id in [3,18,30,43] else 1
+    # Preserve the seeded accessory layout after centring the panel.
+    if id!=REMINDERS:jitter(.008)
     var display_x := -.286*hand if pen else 0.
     put("Display",display_x)
     put(("Screenmailbox" if id%3 else "Screenprojectdesk") if powered else "OffScreenmailbox",display_x)

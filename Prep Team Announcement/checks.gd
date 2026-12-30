@@ -309,6 +309,9 @@ func check_visits(q) -> bool:
     for key in ["Screenprojectdesk","Screenmailbox","OffScreenmailbox"]:
         var size:Vector3=desks_node.parts[key].get_aabb().size
         if absf(size.x/size.y-21./9.)>.001:return false
+    var player_screen=q.laptop.get_parent().get_node("Screenprojectdesk")
+    if player_screen.mesh!=desks_node.parts.Screenprojectdesk:return false
+    print("21:9 panel dimensions checked for player and all desk variants")
     var by_size:={}
     for pool in desks_node.candidates.values():
         for item in pool:
