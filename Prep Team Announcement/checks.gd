@@ -312,9 +312,13 @@ func check_visits(q) -> bool:
     var player_screen=q.laptop.get_parent().get_node("Screenprojectdesk")
     if player_screen.mesh!=desks_node.parts.Screenprojectdesk:return false
     print("21:9 panel dimensions checked for player and all desk variants")
-    var station=q.laptop.get_parent()
-    var right=station.get_node("SideScreenmailbox")
-    if right.position.x<=0 or right.mesh!=desks_node.parts.SideScreenmailbox:return false
+    var right=q.swivel
+    if right.position.x<=0 or right.glass.mesh!=desks_node.parts.SideScreenmailbox:return false
+    if absf(right.pivot.rotation_degrees.z-90.)>.01 or right.glass.material_override==null:return false
+    for angle in range(91):
+        right.set_angle(angle)
+        if (right.pivot.transform*right.glass.transform*right.glass.mesh.get_aabb()).position.y<.03:return false
+    print("Desk 06 portrait panel and rotation clearance checked")
     if absf(player_screen.global_position.x-q.SCREEN.x)>.001:return false
     for key in ["SideScreenmailbox","SideScreenprojectdesk","SideOffScreenmailbox"]:
         var bounds:Vector3=desks_node.parts[key].get_aabb().size

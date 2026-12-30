@@ -1,5 +1,6 @@
 extends Node3D
 const PANELS := preload("res://widescreen.gd")
+var swivel:=preload("res://swivel.gd").new()
 
 const CAPTIONS := preload("res://song_captions.gd")
 const SONG = preload("res://anthem.mp3")
@@ -171,13 +172,15 @@ func _ready() -> void:
         revised.surface_set_material(revised.get_surface_count()-1,mat)
     surface.mesh=revised
     var parts:Dictionary=$"../IndustrialCeiling/Workstations".parts
-    for key in ["Display","Screenprojectdesk","SideDisplay","SideScreenmailbox"]:
+    station.add_child(swivel)
+    swivel.transform=PANELS.secondary(1,.661)
+    swivel.setup(parts)
+    for key in ["Display","Screenprojectdesk"]:
         var prop:=MeshInstance3D.new()
         prop.mesh=parts[key]
         prop.name=key
         station.add_child(prop)
-        if key.begins_with("Side"):prop.transform=PANELS.secondary(1,.661)
-        else:prop.position=Vector3(-PANELS.SHIFT,.661,0)
+        prop.position=Vector3(-PANELS.SHIFT,.661,0)
     var furniture := StaticBody3D.new()
     station.add_child(furniture)
     for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
@@ -570,6 +573,10 @@ func _input(event: InputEvent) -> void:
         held = 0
         return
     if opening.mode!="" or opening.greeting: return
+    if seated and not (moving or removing or shopping or dialogue or opening.intro()) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+        if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            swivel.scroll(seat,15. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -15.)
+            return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         hunt.ping()
         return
