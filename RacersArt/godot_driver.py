@@ -51,14 +51,14 @@ def grip(side, suffix, spine, wheel):
     pivot = Vector((0, 0, .67))
     shoulder = pivot + spine @ (Vector((side*.186, 0, .96)) - pivot)
     center = Vector((0, -.516, .815))
-    wrist = center + wheel @ Vector((side*.246, .139, .13))
+    wrist = center + wheel @ Vector((side*.246, .14, .153))
     delta = spine.inverted() @ (wrist - shoulder)
     upper = Vector((side*.18, -.014, -.12))
     lower = Vector((side*.184, -.014, -.122))
     direction = delta.normalized()
     reach = min(delta.length, upper.length + lower.length)
     along = (upper.length_squared - lower.length_squared + reach**2) / (2*reach)
-    bend = Vector((side*.7, 0, -1))
+    bend = Vector((side*1.6, 0, -1))
     elbow = direction*along + (bend - bend.project(direction)).normalized() * (
         max(0, upper.length_squared - along**2)**.5)
     arm = upper.rotation_difference(elbow).to_matrix()
@@ -92,6 +92,6 @@ for obj in [rig, kart, *rig.children, *kart.children]:
 if len(sys.argv)>1:
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[1])
 bpy.ops.export_scene.gltf(
-    filepath=str(HERE.parent / 'GodotRacers/karts/gear.glb'), use_selection=True,
+    filepath=str(Path(sys.argv[1]).with_suffix('.glb') if len(sys.argv)>1 else HERE.parent / 'GodotRacers/karts/gear.glb'), use_selection=True,
     export_animation_mode='SCENE', export_anim_scene_split_object=False,
     export_force_sampling=True, export_frame_range=True)
