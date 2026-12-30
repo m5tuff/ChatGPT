@@ -570,9 +570,16 @@ func _update_view(delta):
 	clock += delta
 	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
 	if state == "race" and player.lost == 0:
-		cam.fov = lerpf(cam.fov,(85 if ui.phone and ui.hud.size.y > ui.hud.size.x else 62)+player.speed*0.38,1-exp(-delta*5))
+		var portrait: bool = ui.phone and ui.hud.size.y > ui.hud.size.x
+		if player.original:
+			var base := 85.0 if portrait else 65.0
+			cam.fov = move_toward(cam.fov,base*(1.1 if player.boost > 0 else 1.0),delta*16)
+		else:
+			cam.fov = lerpf(cam.fov,(85 if portrait else 62)+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading(r: Racer) -> Vector3:
+	if r.original:
+		return (r.heading + Vector3.UP*r.original.grade).normalized()
 	var t: float = r.progress_m/track.length
 	if track.on_bridge(r.car.position):
 		var grade: float = track.surface_y(r.car.position+r.heading,t)-track.surface_y(r.car.position-r.heading,t)
@@ -585,7 +592,11 @@ func chase(delta:float):
 	if player.lost > 0: return
 	var dir := slope_heading(player)
 	var pos := cars[0].position
-	var target := pos-dir*6.5+Vector3.UP*3.25
+	var distance := 6.5
+	if player.original:
+		var base := 85.0 if ui.phone and ui.hud.size.y > ui.hud.size.x else 65.0
+		distance /= clampf(cam.fov/base,1.0,1.1)
+	var target := pos-dir*distance+Vector3.UP*3.25
 	if ui.camera_shake and player.boost>0: target.y += sin(clock*80)*0.043
 	cam.position = cam.position.lerp(target,1-exp(-delta*14))
 	cam.look_at(pos+Vector3.UP*0.95+dir*3.3)
@@ -697,7 +708,7 @@ func grid(dt: float, _steer: float):
 		var dir := slope_heading(r)
 		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
-		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/Racer.SPIN_TIME)
+		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/r.spin_duration,Racer.Original.PEAK if r.original else 0.36)
 		if r.lost > 0:
 			r.car.model.position.y = -2.6*smoothstep(0.0,0.36,Racer.RESPAWN-r.lost)
 		elif r.damage > 0:
@@ -709,5 +720,14 @@ func grid(dt: float, _steer: float):
 			r.car.model.rotation.x = angle
 			var pivot := Vector3.UP*0.85
 			r.car.model.position = pivot-pivot.rotated(Vector3.RIGHT,angle)+Vector3.UP*height*4*arc*(1-arc)
-		r.car.animate(r.speed,r.steer,r.drift,r.boost>0,dt)
-	marks.trace(cars[0]._wheels, track, player.drift and player.spin == 0)
+		var wheel_speed := r.speed
+		var sparks := r.drift
+		if r.original:
+			sparks = r.drift and r.original.drift_time > 0.6
+			if rev > 0:
+				wheel_speed = rev*Racer.CRUISE
+				if not r.rubber_down:
+					marks.burnout(r.car._wheels,track,r.heading)
+					r.rubber_down = true
+		r.car.animate(wheel_speed,r.steer,sparks,r.boost>0,dt)
+	marks.trace(cars[0]._wheels, track, player.drift and player.air <= 0 and player.spin == 0)
