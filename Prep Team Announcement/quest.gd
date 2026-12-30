@@ -100,7 +100,7 @@ func _ready() -> void:
     ui.draw.connect(paint)
     var station_origin:Vector3=$"../Office/desk_006".global_position
     HOME = station_origin + Vector3(0,1,-.936)
-    SCREEN = station_origin + Vector3(-.357,1.07,.174)
+    SCREEN = station_origin + Vector3(0,1.07,.174)
     EYE = station_origin + Vector3(0,1.22,-.936)
     REST = station_origin + Vector3(-.858,.709,-.344)
     add_child(seat)
@@ -146,6 +146,18 @@ func _ready() -> void:
         var v:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
         var bounds:=AABB(v[0],Vector3.ZERO)
         for point in v:bounds=bounds.expand(point)
+        # Drop the old pair of monitors from the joined workstation. Keep
+        # shared keyboard and model-car triangles in the mixed surfaces.
+        if mat.resource_name in ["mailbox","projectdesk","Ice"]:continue
+        if mat.resource_name in ["Rubber","Aluminium","Porcelain steel","Ink"]:
+            var idx:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+            var keep:=PackedInt32Array()
+            for k in range(0,idx.size(),3):
+                var mid:Vector3=(v[idx[k]]+v[idx[k+1]]+v[idx[k+2]])/3.
+                if mid.y>.659 and mid.z<-.06 and absf(mid.x)<.71:continue
+                keep.append_array(idx.slice(k,k+3))
+            if keep.is_empty():continue
+            arrays[Mesh.ARRAY_INDEX]=keep
         var shift:=Vector3.ZERO
         if bounds.position.y>.65 and bounds.position.z>.19:
             if bounds.end.x<-.75:shift=Vector3(1.48,0,.034)
@@ -154,8 +166,15 @@ func _ready() -> void:
         arrays[Mesh.ARRAY_VERTEX]=v
         for channel in range(Mesh.ARRAY_CUSTOM0,Mesh.ARRAY_CUSTOM3+1):arrays[channel]=null
         revised.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-        revised.surface_set_material(i,mat)
+        revised.surface_set_material(revised.get_surface_count()-1,mat)
     surface.mesh=revised
+    var parts:Dictionary=$"../IndustrialCeiling/Workstations".parts
+    for key in ["Display","Screenprojectdesk"]:
+        var prop:=MeshInstance3D.new()
+        prop.mesh=parts[key]
+        prop.name=key
+        station.add_child(prop)
+        prop.position=Vector3.UP*.661
     var furniture := StaticBody3D.new()
     station.add_child(furniture)
     for bounds in [AABB(Vector3(-.826,0,.141),Vector3(.30,.44,.21)),
@@ -323,7 +342,7 @@ func aims_at(pos: Vector3, bounds: Vector2) -> bool:
     return absf(hit.x)<=bounds.x and absf(hit.y)<=bounds.y
 
 func away() -> bool:
-    return not aims_at(SCREEN+Vector3.RIGHT*.357,Vector2(.72,.22))
+    return not aims_at(SCREEN,Vector2(.49,.22))
 
 func _physics_process(_dt: float) -> void:
     chair_hit = false

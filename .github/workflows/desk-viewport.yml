@@ -6,12 +6,6 @@ permissions:
   contents: read
 jobs:
   screenshot:
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [0,1,2,3,4,5]
-    env:
-      GROUP: ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -28,10 +22,10 @@ jobs:
           cd "$GITHUB_WORKSPACE/Prep Team Announcement"
           godot="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
           "$godot" --headless --editor --import
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' "$godot" --audio-driver Dummy --resolution 960x540 --rendering-method gl_compatibility --script viewport_capture.gd
-          for i in $(seq 0 50); do test -e desk$i.jpg || continue; base64 -w 2048 desk$i.jpg | sed "s/^/IMAGE$i /"; echo; done
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1920x1080x24' "$godot" --audio-driver Dummy --resolution 1600x900 --rendering-method gl_compatibility --script viewport_capture.gd
+          for i in 0; do base64 -w 2048 desk$i.jpg | sed "s/^/IMAGE$i /"; echo; done
       - uses: actions/upload-artifact@v4
         with:
-          name: desk-shots-${{ matrix.group }}
+          name: desk-shots
           path: Prep Team Announcement/desk*.jpg
           retention-days: 1

@@ -12,8 +12,7 @@ func shoot():
     camera.current=true
     q.ui.hide()
     q.arms.hide()
-    var start=int(OS.get_environment("GROUP"))*9
-    for id in range(start,mini(51,start+9)):
+    for id in [0]:
         var desk=scene.get_node("Office/desk" if id==0 else "Office/desk_%03d"%id)
         var base=desk.transform.rotated_local(Vector3.UP,PI)
         var worker=q.staff.actors.get(id)
@@ -22,6 +21,6 @@ func shoot():
         camera.look_at(base*Vector3(0,.92,0))
         camera.fov=46.
         for i in 2:await RenderingServer.frame_post_draw
-        root.get_texture().get_image().save_jpg("res://desk%d.jpg"%id,.85)
+        root.get_texture().get_image().save_jpg("res://desk%d.jpg"%id,.96)
         if worker:worker.show()
     quit()
