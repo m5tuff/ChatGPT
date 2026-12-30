@@ -319,33 +319,18 @@ func run() -> void:
         if wave in [10,11,12,15]:
             var before:int=q.points
             q.press_primary("boss")
-            for idx in ([1,3,4] if wave<15 else [3]):
+            for idx in ([1,3,4] if wave<15 else [3,4]):
                 q.pointer=Vector2(350,130+idx*82)
                 q.press_primary(q.shop_focus())
             q.press_primary("close")
             spent+=before-q.points
-            hunt.armed=false
-            if q.levels[3]!=mini(wave-9,4) or q.levels[1]!=mini(wave-9,3) or q.levels[4]!=mini(wave-9,3):
+            if q.levels[3]!=mini(wave-9,4) or q.levels[1]!=mini(wave-9,3) or q.levels[4]!=mini(wave-9,4):
                 fail("Upgrade levels")
                 return
-        if wave==15:
-            var points_before:int=q.points
-            var targets=hunt.positions()
-            var a:Vector3=targets.pop_back()
-            targets.sort_custom(func(b,c):return a.distance_to(b)<a.distance_to(c))
-            var mid:Vector3=(a+targets[0])*.5
-            var side:Vector3=(a-targets[0]).cross(Vector3.UP).normalized()
-            p.global_position=mid+side*7.-eyes.position
-            eyes.look_at(mid)
-            hunt.armed=true
-            q.press_primary("")
-            q.press_primary("")
-            var hits:int=count-hunt.active.size()
-            if hits<2 or hits*3!=q.points-points_before or hunt.recharge<=0:
-                fail("Pulse area, reward or cooldown")
-                return
-            total+=hits
-            hunt.armed=false
+        if wave==2 and hunt.active[0].desk not in hunt.SECOND_LOCATIONS:
+            fail("Second source outside designated area")
+            return
+        var clicks:=0
         while not hunt.active.is_empty():
             var item:Dictionary=hunt.active.pick_random()
             var center:Vector3=item.box.get_center()
@@ -354,6 +339,11 @@ func run() -> void:
             if q.focus()!="device" or hunt.selected!=item or item.marker.visible:
                 fail("Aim on "+item.label)
                 return
+            var targets:int=hunt.area_targets.size() if q.levels[4]>0 else 1
+            if targets<1 or (q.levels[4]>0 and not is_equal_approx(hunt.footprint.scale.x,q.RADII[q.levels[4]])):
+                fail("Muting preview")
+                return
+            clicks+=1
             q.press_primary("device")
             var hold_time:float=[5.,3.,1.,0.][q.levels[1]]
             if hold_time>0:
@@ -367,7 +357,7 @@ func run() -> void:
                     fail("Mute before touch")
                     return
                 q.opening.cut(.31)
-            total+=1
+            total+=targets
             if q.cleared!=total or q.arms.visible or hunt.voices.size()!=hunt.active.size():
                 fail("Mute %d"%total)
                 return
@@ -375,14 +365,17 @@ func run() -> void:
                 if not hunt.voices[j].playing or hunt.voices[j].position!=hunt.active[j].box.get_center():
                     fail("Wrong emitter removed")
                     return
+        if wave==15 and clicks>=count:
+            fail("No multi-device clicks")
+            return
         if wave==2:
             if not check_axel(q):
                 fail("Axel shop visit")
                 return
-    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=225 or q.points!=total*3-spent:
+    if not q.finished or not q.result.begins_with("Silence achieved") or spent!=297 or q.points!=total*3-spent:
         fail("Silence route")
         return
-    print("15 waves, ",total," distinct sources, independent mutes, radar, cooldown, economy and both wins checked")
+    print("15 waves, ",total," distinct sources, independent mutes, radar, cylindrical muting, economy and both wins checked")
     if not q.headset.visible or q.headset.position != q.REST:
         fail("Headset disappeared before the end of the shift")
         return
@@ -421,6 +414,13 @@ func check_visits(q) -> bool:
     var desks_node=q.get_node("../IndustrialCeiling/Workstations")
     if desks_node.candidates[44].size()<40:return false
     if desks_node.candidates[-2].size()!=7:return false
+    for id in q.hunt.SECOND_LOCATIONS:
+        if not desks_node.candidates[id].any(func(p):return p.size_class!="small" and p.exposed):return false
+    for rank in range(1,5):
+        var radius:float=q.RADII[rank]
+        if radius<=q.RADII[rank-1]:return false
+        if not q.hunt.inside(Vector3(radius-.01,1.8,0),Vector3.ZERO,radius):return false
+        if q.hunt.inside(Vector3(radius+.01,0,0),Vector3.ZERO,radius):return false
     for item in desks_node.candidates[-2]:
         if absf(item.box.position.y-1.352)>.002:return false
     for key in ["Screenprojectdesk","Screenmailbox","OffScreenmailbox"]:

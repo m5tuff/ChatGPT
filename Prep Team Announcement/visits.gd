@@ -253,6 +253,32 @@ func yield_space(delta:float) -> void:
     position += give
     chair.position += chair_give
 
+var settling:=0.
+var rejoin:=0.
+var walk_pose:Array[Transform3D]=[]
+
+# Keep the original route and animation clock while turning to the player.
+func address_player(delta:float,answering:bool):
+    var rig:Skeleton3D=expression.rig
+    if settling==0.:
+        rejoin=0.
+        walk_pose.clear()
+        for i in rig.get_bone_count():walk_pose.append(rig.get_bone_pose(i))
+    settling+=delta
+    var blend:=smoothstep(0.,.26,settling)
+    face(quest.player.position,delta)
+    animation.seek(6.+fmod(settling,2.) if answering else 3.5,true)
+    rest_arms(.82 if not answering else .22)
+    if blend<1.:
+        for i in rig.get_bone_count():
+            rig.set_bone_pose(i,walk_pose[i].interpolate_with(rig.get_bone_pose(i),blend))
+    var head:int=expression.joint
+    var eye:Vector3=quest.player.get_node("Eyes").global_position
+    var to_eye:=eye-rig.to_global(rig.get_bone_global_pose(head).origin)
+    var tilt:=clampf(atan2(to_eye.y,Vector2(to_eye.x,to_eye.z).length()),-.25,.35)
+    rig.set_bone_pose_rotation(head,rig.get_bone_pose_rotation(head)*Quaternion(Vector3.RIGHT,-tilt*blend))
+    expression.update(delta,answering,not answering,false)
+
 func simulate(delta: float) -> void:
     if quest.opening.reserve(home):
         var scene_time:float=quest.opening.time
@@ -273,6 +299,16 @@ func simulate(delta: float) -> void:
         speaking=true
         listening=false
     var interacting:bool=not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum")
+    var replying:bool=home==quest.opening.speaker and quest.opening.voice.playing
+    var engaged:bool=(home==28 and quest.shopping) or (home==34 and (interacting or replying))
+    if state in [State.WALK,State.RETURN,State.SEEK] and engaged and not quest.opening.greeting and not quest.dialogue and not quest.finished:
+        address_player(delta,replying)
+        return
+    if settling>0.:
+        var rig:Skeleton3D=expression.rig
+        for i in rig.get_bone_count():walk_pose[i]=rig.get_bone_pose(i)
+        settling=0.
+        rejoin=.24
     if state==State.TALK:
         var hold_chat:bool=paused or interacting or quest.opening.greeting or quest.opening.voice.playing or quest.dialogue
         talk_audio.stream_paused=hold_chat
@@ -289,6 +325,12 @@ func simulate(delta: float) -> void:
     if not on_call and home in [28,34] and quest.left_down and quest.focused == ("boss" if home==28 else "scrum"):
         return
     advance(delta)
+    if rejoin>0.:
+        rejoin=maxf(0.,rejoin-delta)
+        var rig:Skeleton3D=expression.rig
+        for i in rig.get_bone_count():
+            rig.set_bone_pose(i,rig.get_bone_pose(i).interpolate_with(walk_pose[i],smoothstep(0.,.24,rejoin)))
+        if rejoin==0.:walk_pose.clear()
 
 func advance(delta: float) -> void:
     if home==quest.opening.host_id() and quest.warning_pending and not quest.moving and state in [State.LEAVE,State.SIT] and (blocked(turn_point) or blocked(exit_point) or blocked(seat)) and visible_player():
