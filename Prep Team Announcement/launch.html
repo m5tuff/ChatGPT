@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prep Team Announcement</title>
 $GODOT_HEAD_INCLUDE
+<!-- Start the same two fetches Godot will use while the menu is visible.
+     Leave the engine, audio and game start behind the Start gesture. -->
+<link rel="preload" href="$GODOT_URL" as="script">
+<link rel="preload" href="index.wasm" as="fetch" crossorigin>
+<link rel="preload" href="index.pck" as="fetch" crossorigin>
 <style>
 *{box-sizing:border-box}
 body,canvas{margin:0;display:block;background:#0d2028;color:#fff4db;overflow:hidden;font-family:system-ui,sans-serif}

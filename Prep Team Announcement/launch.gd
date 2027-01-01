@@ -5,7 +5,9 @@ const WORKERS := "Loading Office Workers"
 const DESKS := "Loading Desks"
 const PLANTS := "Loading Plants"
 const DETAILS := "Loading Details"
-const DRAW_LABELS := [OFFICE, OFFICE, OFFICE, DESKS, DETAILS, PLANTS, WORKERS, WORKERS, DETAILS]
+# Share a frame between cheap steps while keeping long imports separated.
+const SETUP_BUDGET_US := 8000
+var slice_started := 0
 const ASSETS:=[
     "Office.glb","DeskKit.glb","Workstation.glb","Arm-Low.glb","Headset.glb",
     "coworker.glb","cast/Boss.glb","cast/June.glb","cast/Kit.glb","cast/Leon.glb",
@@ -80,8 +82,14 @@ func report(percent:float,caption:String):
         progress.value=(percent-40)*100./60.
         status.text=caption
 
+func checkpoint(percent:float,caption:String,force:=false):
+    if not force and Time.get_ticks_usec()-slice_started < SETUP_BUDGET_US:
+        return
+    report(percent,caption)
+    await get_tree().process_frame
+    slice_started=Time.get_ticks_usec()
+
 func step(percent:float,_detail:String):
-    # Reserve the final quarter for the first real draws, not asset setup.
     var caption:=OFFICE
     if percent==63.:
         caption=PLANTS
@@ -91,8 +99,7 @@ func step(percent:float,_detail:String):
         caption=WORKERS
     elif (percent>=72. and percent<76.) or percent>=83.:
         caption=DETAILS
-    report(remap(percent,58.,97.,58.,74.),caption)
-    await get_tree().process_frame
+    await checkpoint(remap(percent,58.,97.,58.,84.),caption,percent==63.)
 
 func begin():
     if loading:return
@@ -101,12 +108,11 @@ func begin():
         button.hide()
         gear.show()
         progress.show()
-    # Hold the resources until the scene references them. Yield between
-    # individual imports even on the single-threaded WebGL build.
+    # Hold the resources until the scene references them. The first yield
+    # lets the loading overlay paint before the first synchronous import.
     var assets:Array[Resource]=[]
     for i in ASSETS.size():
-        report(40.+18.*i/ASSETS.size(),WORKERS if i>=5 and i<ASSETS.size()-1 else OFFICE)
-        await get_tree().process_frame
+        await checkpoint(40.+18.*i/ASSETS.size(),WORKERS if i>=5 and i<ASSETS.size()-1 else OFFICE,i==0)
         var asset:=load("res://"+ASSETS[i])
         if not asset:
             report(40,"Could not load "+ASSETS[i]+". Refresh to retry")
@@ -130,61 +136,32 @@ func begin():
     await office.initialize(self)
     await step(83.,"Setting up the workstation")
     await quest.initialize(self)
-    await warm_view(office,quest,ceiling)
+    await warm_view(office,ceiling)
     report(100,"Ready")
     office.process_mode=Node.PROCESS_MODE_INHERIT
     get_tree().current_scene=office
     if web_shell:JavaScriptBridge.eval("window.officeReady()")
     queue_free()
 
-# Only alter visual layers. Leave hidden props, physics,
-# animation state and shadow settings intact during the staged first draw.
-func warm_view(office:Node3D,quest:Node3D,ceiling:Node3D):
-    var camera:Camera3D=quest.seat
-    var saved_mask:=camera.cull_mask
-    var workstations:=ceiling.get_node("Workstations")
-    var room:=office.get_node("Office")
-    var batches:=[]
-    for i in DRAW_LABELS.size():batches.append({})
-    report(75.,OFFICE)
-    await get_tree().process_frame
-    for part in office.find_children("*","GeometryInstance3D",true,false):
-        var geometry:=part as GeometryInstance3D
-        if not geometry.visible or not (geometry.layers & saved_mask):continue
-        var batch:=8
-        if room.is_ancestor_of(geometry):
-            batch=0 if str(part.name).begins_with("office_") or str(part.name).begins_with("Window") else 1
-        elif workstations.is_ancestor_of(geometry):
-            var key:=str(part.name).get_slice("_",0)
-            if key in ["Display","Input","Shell","SideDisplay","PenMount"] or "Screen" in key:batch=3
-            elif key in ["Palm","Sprout","Canopy","Books","Volume","Succulent","Tower","Basket"]:batch=5
-            else:batch=4
-        elif ceiling.is_ancestor_of(geometry):
-            batch=2
-        else:
-            var ancestor:=part.get_parent()
-            while ancestor!=null and ancestor!=quest and ancestor!=office:
-                if ancestor.get_parent()==quest and ancestor in quest.people:
-                    batch=6 if quest.people.find(ancestor)%2==0 else 7
-                    break
-                ancestor=ancestor.get_parent()
-        batches[batch][geometry]=geometry.layers
-        geometry.layers=0
+# Draw the room, desks and remaining actors/effects in three passes. Keep
+# gameplay disabled until the complete scene has actually reached the screen.
+func warm_view(office:Node3D,ceiling:Node3D):
+    var desks:=ceiling.get_node("Workstations") as Node3D
+    var quest:=office.get_node("Quest") as Node3D
+    var desks_visible:=desks.visible
+    var quest_visible:=quest.visible
+    desks.hide()
+    quest.hide()
     office.show()
-    for i in batches.size():
-        var batch:Dictionary=batches[i]
-        if batch.is_empty():continue
-        var caption:String=DRAW_LABELS[i]
-        # Split large groups across at most three draws. Keep every original
-        # material group and restore the light masks before drawing each part.
-        var parts:=batch.keys()
-        var chunks:=clampi(ceili(parts.size()/150.),1,3)
-        for chunk in chunks:
-            report(76.+(i+float(chunk)/chunks)*2.5,caption)
-            await get_tree().process_frame
-            for j in range(floori(float(chunk)*parts.size()/chunks),floori(float(chunk+1)*parts.size()/chunks)):
-                parts[j].layers=batch[parts[j]]
-            if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
-    report(99.,DETAILS)
-    await get_tree().process_frame
-    if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+    await draw_stage(85.,OFFICE)
+    desks.visible=desks_visible
+    await draw_stage(90.,DESKS)
+    quest.visible=quest_visible
+    await draw_stage(96.,WORKERS)
+
+func draw_stage(percent:float,caption:String):
+    report(percent,caption)
+    if DisplayServer.get_name()=="headless":
+        await get_tree().process_frame
+    else:
+        await RenderingServer.frame_post_draw
