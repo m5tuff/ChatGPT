@@ -38,7 +38,12 @@ const TAKES = {
 }
 static var cache := {}
 
+# Reuse the desk 21 recordings with its existing pitch and share the decode cache.
+static func voice_for(design:String) -> String:
+    return "Mara" if design=="Elle" else design
+
 static func clip(actor:String, cue:int) -> AudioStreamMP3:
+    actor=voice_for(actor)
     var key:=actor+str(cue)
     if not cache.has(key):
         var stream:=AudioStreamMP3.new()
@@ -49,6 +54,8 @@ static func clip(actor:String, cue:int) -> AudioStreamMP3:
 # Questions 0–2 pair with 3–5. Management questions 6–8 pair with 9–11.
 # Allow the seated character to lead when they have the matching recording.
 static func exchange(visitor:String,host:String) -> Array:
+    visitor=voice_for(visitor)
+    host=voice_for(host)
     var options: Array=[]
     for reverse in [false,true]:
         var a:String=host if reverse else visitor

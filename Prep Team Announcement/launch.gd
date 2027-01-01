@@ -11,7 +11,7 @@ var slice_started := 0
 const ASSETS:=[
     "Office.glb","DeskKit.glb","Workstation.glb","Arm-Low.glb","Headset.glb",
     "coworker.glb","cast/Boss.glb","cast/June.glb","cast/Kit.glb","cast/Leon.glb",
-    "cast/Mara.glb","cast/Milo.glb","cast/Nina.glb","cast/Otto.glb","cast/Ravi.glb","main.tscn"
+    "cast/Elle.glb","cast/Mara.glb","cast/Milo.glb","cast/Nina.glb","cast/Otto.glb","cast/Ravi.glb","main.tscn"
 ]
 var gear:=Node2D.new()
 var progress:=ProgressBar.new()

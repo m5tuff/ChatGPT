@@ -3,6 +3,7 @@ extends RefCounted
 # Mouth baseline, half width, eye height, half eye spacing and eye radius
 # in millimeters, measured on the undeformed meshes.
 const LANDMARKS := {
+    "Elle":[1458,37,1524,36,23],
     "Finn":[1471,59,1562,39,32],"Mara":[1386,46,1467,47,30],
     "Kit":[1367,37,1436,49,28],"Ravi":[1466,42,1527,31,20],
     "Boss":[1425,51,1502,37,22],"June":[1393,46,1475,44,26],

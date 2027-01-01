@@ -64,7 +64,7 @@ func run() -> void:
     colleague.chair.position=saved_chair
     q.seated=true
     print("NPC contact, passage and recovery checked")
-    var seats:={7:"Ravi",11:"Lucy",28:"Axel",32:"Adrian",34:"Carina"}
+    var seats:={21:"Elle",7:"Ravi",11:"Lucy",28:"Axel",32:"Adrian",34:"Carina"}
     for id in seats:
         if q.staff.actors[id].name!=seats[id]:
             fail("Incorrect assigned colleague")
@@ -498,7 +498,7 @@ func check_visits(q) -> bool:
         shirts[signature] = true
         counts[worker.design] = counts.get(worker.design,0)+1
         if worker.mobile: mobile += 1
-        elif worker.design in ["Otto","Kit","Ravi","Boss","June"]: return false
+        elif worker.design in ["Otto","Kit","Ravi","Boss","June","Elle"]: return false
         var rig: Skeleton3D = worker.find_child("Skeleton3D",true,false)
         if not rig or rig.get_bone_count()<18 or worker.animation.current_animation_length<8.: return false
         var face = worker.expression
@@ -513,8 +513,8 @@ func check_visits(q) -> bool:
         if err>.115:
             print("Hand off mouse ",id,hand)
             return false
-    if mobile!=15 or counts.size()!=10 or q.people[0].design!="June" or q.people[1].design!="Boss": return false
-    for unique in ["Kit","Ravi","Otto","June","Boss"]:
+    if mobile!=15 or counts.size()!=11 or q.people[0].design!="June" or q.people[1].design!="Boss": return false
+    for unique in ["Kit","Ravi","Otto","June","Boss","Elle"]:
         if counts.get(unique)!=1:return false
     if tablets!=8 or shirts.size()!=25: return false
     print("50 unique desks, eight mounted pen displays and 25 dressed rigs with five speech frames and speaker-only accents")
@@ -546,7 +546,7 @@ func check_visits(q) -> bool:
             worker.advance(600.)
             if worker.state!=worker.State.WORK or q.staff.book(worker) or worker.position!=worker.seat: return false
             continue
-        if worker.state!=worker.State.LEAVE or worker.partner.design==worker.design: return false
+        if worker.state!=worker.State.LEAVE or q.staff.VO.voice_for(worker.partner.design)==q.staff.VO.voice_for(worker.design): return false
         var heard := {}
         var yielded := false
         var spawn: Vector3 = q.player.position
@@ -771,7 +771,7 @@ func check_dialogue(q) -> bool:
             if vo.TEXT[id].is_empty() or vo.clip(design,id).get_length()<.25: return false
     for a in q.people:
         for b in q.people:
-            if a.design==b.design:continue
+            if vo.voice_for(a.design)==vo.voice_for(b.design):continue
             var order=vo.exchange(a.design,b.design)
             var one=b if order[0] else a
             var two=a if order[0] else b

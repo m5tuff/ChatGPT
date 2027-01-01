@@ -1,5 +1,6 @@
 extends RefCounted
 const ACTOR := preload("res://visits.gd")
+const VO := preload("res://dialogue.gd")
 # Colleagues in the same row share an unobstructed aisle, including the
 # sideways bank in the north wing. One walker per shared aisle at a time.
 const ROWS := [[0,1],[3],[7],[10,11],[12,14],
@@ -14,6 +15,7 @@ var occupied := {}
 const CAST := {
     "Finn": preload("res://coworker.glb"),
     "Mara": preload("res://cast/Mara.glb"),
+    "Elle": preload("res://cast/Elle.glb"),
     "Leon": preload("res://cast/Leon.glb"),
     "Kit": preload("res://cast/Kit.glb"),
     "Ravi": preload("res://cast/Ravi.glb"),
@@ -26,13 +28,13 @@ const CAST := {
 const ROSTER := {
     0:"Finn", 1:"Nina", 3:"Milo", 11:"Kit", 28:"Boss",
     10:"Mara", 12:"Leon", 34:"June", 32:"Otto", 7:"Ravi",
-    21:"Mara", 24:"Finn", 26:"Leon", 27:"Nina", 29:"Milo",
+    21:"Elle", 24:"Finn", 26:"Leon", 27:"Nina", 29:"Milo",
     31:"Finn", 14:"Leon", 35:"Mara", 37:"Milo", 39:"Nina",
     42:"Milo", 44:"Mara", 46:"Nina", 48:"Finn", 50:"Leon"
 }
 const DESK_ONLY := [1,3,10,24,26,31,35,39,42,50]
 const OUTFITS := {
-    21:"70bcc4", 24:"db8471", 26:"763582", 27:"19717b", 29:"86445e",
+    24:"db8471", 26:"763582", 27:"19717b", 29:"86445e",
     31:"85c697", 14:"238366", 35:"da96ae", 37:"325482", 39:"965329",
     42:"206c62", 44:"93a2df", 46:"394e93", 48:"c4a060", 50:"a73741"
 }
@@ -81,7 +83,7 @@ func populate(quest,office: Node3D,loader=null) -> void:
             worker.row = row
             worker.lane = LANES[row]
             worker.staff = self
-            worker.name = {11:"Lucy",32:"Adrian",34:"Carina",28:"Axel",7:"Ravi"}.get(id,"Colleague%02d" % id)
+            worker.name = {21:"Elle",11:"Lucy",32:"Adrian",34:"Carina",28:"Axel",7:"Ravi"}.get(id,"Colleague%02d" % id)
             var desk := office.get_node("desk" if id==0 else "desk_%03d"%id) as Node3D
             worker.chair = office.get_node("Task_chair_"+str(desk.name))
             worker.base = desk.transform.rotated_local(Vector3.UP,PI)
@@ -173,7 +175,7 @@ func book(worker) -> bool:
         var nearby: bool = randf()<.7 or worker.home in [28,34]
         choices = actors.keys().filter(func(id):return actors[id].position.distance_to(worker.position)<(8. if nearby else 35.))
     choices.erase(worker.home)
-    choices = choices.filter(func(id):return actors[id].design != worker.design)
+    choices = choices.filter(func(id):return VO.voice_for(actors[id].design) != VO.voice_for(worker.design))
     choices.shuffle()
     for id in choices:
         var other = actors[id]
