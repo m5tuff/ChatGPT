@@ -186,7 +186,7 @@ func plant_reef(model: Node3D):
 	fans.use_colors = true
 	fans.mesh = fan.mesh
 	fans.instance_count = beds.size()*2
-	var palette := [Color("ff566c"),Color("ff9c36"),Color("fb55ad"),Color("ff7350"),Color("ffdc77")]
+	var palette := [Color("ffd810"),Color("962eff"),Color("ff3576"),Color("0aff91"),Color("ff8314"),Color("535aff")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 783
 	for i in fans.instance_count:
@@ -194,14 +194,16 @@ func plant_reef(model: Node3D):
 		var basis_fan := Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*height/bounds.size.y)
 		var anchor: Vector3 = beds[i/2] + Vector3(1.45 if i%2 else -1.45,0,rng.randf_range(-1,1))
 		fans.set_instance_transform(i,Transform3D(basis_fan,anchor-basis_fan*base))
-		fans.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
+		var hue := (i/2 + (3 if i%2 else 0)) % palette.size()
+		fans.set_instance_color(i,palette[hue])
 	var tint := StandardMaterial3D.new()
 	tint.vertex_color_use_as_albedo = true
 	tint.vertex_color_is_srgb = true
 	tint.roughness = 0.8
 	tint.emission_enabled = true
-	tint.emission = Color("7c183e")
-	tint.emission_energy_multiplier = 0.3
+	tint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	tint.emission = Color.WHITE
+	tint.emission_energy_multiplier = 0.55
 	reef.material_override = tint
 	reef.multimesh = fans
 	add_child(reef)

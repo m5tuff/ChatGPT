@@ -13,7 +13,7 @@ void fragment(){
 	water += vec3(.24,.28,.22)*gleam + (wave+chop-1.)*.095;
 	water += vec3(.6,.76,.85)*smoothstep(1.43,1.77,wave+chop);
 	// Look through the shallows on steep aerial views. Grazing angles still reflect the sky.
-	float aerial = smoothstep(13.,31.,CAMERA_POSITION_WORLD.y) * smoothstep(.16,.42,abs(dot(VIEW,NORMAL)));
+	float aerial = smoothstep(10.,21.,CAMERA_POSITION_WORLD.y) * smoothstep(.16,.42,abs(dot(VIEW,NORMAL)));
 	float glitter = smoothstep(1.33,1.66,wave+chop);
 	vec3 lagoon = mix(vec3(.015,.83,.88),vec3(.01,.46,.74),smoothstep(42.,135.,length(VERTEX)));
 	water = mix(water,lagoon + vec3(.82,.76,.65)*glitter,aerial);
