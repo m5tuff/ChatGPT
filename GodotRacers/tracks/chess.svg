@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 480 230"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0b91eb"/><stop offset="1" stop-color="#dafff0"/></linearGradient>
+<pattern id="board" width="90" height="44" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)"><rect width="90" height="44" fill="#fff1ba"/><path fill="#412852" d="M0 0h45v22H0zM45 22h45v22H45z"/></pattern>
+<g id="pawn" stroke="#351f41" stroke-width="4"><path d="M-32 0v-11Q-8-27-13-64h26Q8-27 32-11V0Z"/><rect x="-22" y="-70" width="44" height="10" rx="4"/><circle cy="-87" r="21"/></g></defs>
+<rect width="480" height="230" fill="url(#sky)"/><path fill="#3ba659" d="M0 70Q50 36 151 110Q225 70 320 100Q405 42 480 65V230H0Z"/><path fill="#93dc43" d="M0 110Q140 64 236 126Q373 64 480 120V165H0Z"/>
+<rect y="132" width="480" height="98" fill="url(#board)"/>
+<use href="#pawn" x="155" y="157" fill="#582d64"/><use href="#pawn" x="342" y="156" fill="#fff4d5"/>
+<path fill="#ffe38c" stroke="#742d43" stroke-width="6" d="M38 193v-17l17-14 3-76-17-16V28h19v19h15V28h19v19h15V28h19v42l-17 16 3 76 17 14v17Z"/>
+<use href="#pawn" transform="translate(405 198) scale(1.48)" fill="#48244d"/><path fill="#ffb138" d="M237 33l7 19 18 7-18 6-7 20-6-20-19-6 19-7z"/></svg>

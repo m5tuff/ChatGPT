@@ -3,8 +3,7 @@ extends CanvasLayer
 signal start(trial: bool)
 signal menu_requested
 
-var tour_bar := ColorRect.new()
-var tour_title: Label
+var tour_bar := Panel.new()
 var sound := true
 const NAVY := Color("#121942")
 const INK := Color("#080e30")
@@ -17,7 +16,6 @@ const WHITE := Color.WHITE
 var wrong_way: Label
 var touch
 var phone := preload("res://touch_drive.gd").mobile()
-var skip: Label
 var hud := Control.new()
 var minimap := preload("res://minimap.gd").new()
 var pause_overlay := ColorRect.new()
@@ -56,11 +54,12 @@ func _ready() -> void:
 	_build_results()
 	_build_pause()
 	add_child(tour_bar)
-	tour_bar.color = Color("101739ed")
-	tour_bar.position.y = 635
-	tour_bar.size = Vector2(1280,85)
-	tour_title = _text(tour_bar,"",Rect2(42,0,750,85),34,YELLOW,true)
-	skip = _text(tour_bar,"Tap to skip" if phone else "SPACE    Skip tour",Rect2(1020,0,250,85),21,WHITE)
+	tour_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tour_bar.add_theme_stylebox_override("panel",_box(Color("101739db"),Color.TRANSPARENT,24))
+	tour_bar.size = Vector2(158 if phone else 240,48)
+	tour_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	tour_bar.position = get_viewport().get_visible_rect().size - tour_bar.size - Vector2(24,22)
+	_text(tour_bar,"Tap to skip" if phone else "SPACE    Skip tour",Rect2(Vector2.ZERO,tour_bar.size),21,WHITE,false,true)
 	tour_bar.hide()
 	hud.hide()
 	results.hide()
@@ -84,9 +83,6 @@ func layout_phone():
 	dash.position = Vector2(middle.x-dash.size.x*dash.scale.x/2,area.y-dash.size.y*dash.scale.y-15)
 	message_label.position = Vector2(middle.x-640,area.y*0.24)
 	wrong_way.position = Vector2(middle.x-150,area.y*0.36)
-	tour_bar.position.y = area.y-85
-	tour_bar.size.x = area.x
-	skip.position.x = area.x-202
 	pause_overlay.get_child(0).position = middle-Vector2(222,210)
 	results.get_child(0).position = middle-Vector2(310,242)
 	if get_parent().state == "race":

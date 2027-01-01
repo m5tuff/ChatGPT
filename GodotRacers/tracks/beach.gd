@@ -30,6 +30,9 @@ func build(report := Callable()) -> void:
 	for part in model.find_children("octopus*", "MeshInstance3D", true, false):
 		var shrink := Vector3(0.66,1.0,0.66)
 		part.transform = Transform3D(part.basis.scaled(shrink),reef+(part.position-reef)*shrink)
+	# Keep the edge of the reef clear of the bridge standards.
+	for id in ["coral_sponge_044","coral3_low_015","coral_sponge_red_033","coral_sponge_yellow_027","coral_sponge_116","coral_sponge_red_048","coral_sponge_101","coral_sponge_102"]:
+		model.find_child(id,true,false).position.x += 5.4/model.scale.x
 	preload("res://tracks/octopus.gd").new().setup(self,model)
 	# Broad canvas stripes stay readable at the distance of the opening pan.
 	var ship := model.find_child("ship",true,false) as MeshInstance3D
@@ -54,6 +57,7 @@ func build(report := Callable()) -> void:
 		anchors.append(Vector3(p[0],p[1],p[2]))
 	if report.is_valid(): await report.call("Preparing shoreline",50)
 	setup_water(model)
+	preload("res://tracks/cove.gd").new().setup(self,model)
 
 func is_water(_point: Vector3,_t: float) -> bool:
 	return false
@@ -114,17 +118,42 @@ func right_width(t: float) -> float:
 	var i := floori(u)
 	return lerpf(right_edges[i],right_edges[(i+1)%sample_count],u-i)
 
+# The castle sits on the submerged straight. The two lanes share one
+# progress coordinate, so both routes count equally and rejoin naturally.
+const GATE_INDEX := 148
+const PIER_HALF := 2.1
+const GATE_LANE := 7.5
+
+func divider_weight(index: float) -> float:
+	return smoothstep(GATE_INDEX-22,GATE_INDEX-8,index)*(1.0-smoothstep(GATE_INDEX+4,GATE_INDEX+15,index))
+
 func constrain(point: Vector3,t: float,radius: float) -> Vector3:
 	var right := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
 	var lateral := (point-sample(t)).dot(right)
 	var limit := clampf(lateral,radius-half_width(t),right_width(t)-radius)
+	var weight := divider_weight(fposmod(t,1.0)*sample_count)
+	var inner := PIER_HALF*weight+radius*smoothstep(0.,.09,weight)
+	if absf(limit)<inner:
+		limit = inner if lateral>=0.0 else -inner
 	return point+right*(limit-lateral)
 
-func campus_lane(_t: float,lane: float) -> float:
-	return lane
+# Shared rival steering hook. Choose a lane well before the stone nose.
+func campus_lane(t: float,lane: float) -> float:
+	var index := fposmod(t,1.0)*sample_count
+	var split := smoothstep(GATE_INDEX-43,GATE_INDEX-23,index)*(1.0-smoothstep(GATE_INDEX+13,GATE_INDEX+32,index))
+	return lerpf(lane,GATE_LANE if lane>=0 else -GATE_LANE,split)
 
 func setup_water(model: Node3D):
-	var water := model.find_child("water_surface",true,false) as MeshInstance3D
+	# Replace the nested imported water sheets with one continuous sea.
+	model.find_child("water_surface",true,false).hide()
+	var water := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1500,1500)
+	plane.subdivide_depth = 224
+	plane.subdivide_width = 224
+	water.mesh = plane
+	water.position = Vector3(-110,sea_level,140)
+	add_child(water)
 	var ocean := ShaderMaterial.new()
 	ocean.shader = preload("res://tracks/lagoon.gdshader")
 	ocean.set_shader_parameter("ripples",preload("res://ripples.png"))
@@ -160,23 +189,38 @@ func setup_water(model: Node3D):
 
 func water_view(cam: Camera3D,env: Environment,sun: DirectionalLight3D):
 	var depth := smoothstep(-0.45,2.4,sea_level-cam.position.y)
-	env.fog_depth_begin = lerpf(8,0.4,depth)
-	env.fog_depth_end = lerpf(550,85,pow(depth,0.35))
-	env.fog_density = lerpf(0.78,1.0,depth)
-	env.fog_sky_affect = lerpf(0.035,1,depth)
-	env.fog_light_color = Color("a6c8f2").lerp(Color("249bab"),depth)
-	sun.light_color = Color("ffdaa6").lerp(Color("9de8ff"),depth)
+	# Blue skylight fills the shaded reef. Keep the road clear near the
+	# chase camera and let the more distant shoreline fade into sea mist.
+	env.fog_depth_begin = 6.
+	env.fog_depth_end = lerpf(410.,165.,pow(depth,.35))
+	env.fog_depth_curve = lerpf(.79,1.07,depth)
+	env.fog_density = lerpf(.41,.86,depth)
+	env.fog_sky_affect = lerpf(.12,1.,depth)
+	env.fog_light_color = Color("a6c4ee").lerp(Color("389bad"),depth)
+	sun.light_color = Color("ffe2bf").lerp(Color("a9eaff"),depth)
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = .985
+	env.ambient_light_color = Color("aecaff")
+	env.ambient_light_energy = .41
+	env.glow_bloom = .05
+	sun.light_energy = .895 if not env.sdfgi_enabled else 1.48
 
 # Group sea fans in one draw on the existing sponge beds flanking the bridge.
 func plant_reef(model: Node3D):
-	var fan := model.find_child("coral05*",true,false) as MeshInstance3D
-	var bounds := fan.mesh.get_aabb()
-	var base := bounds.get_center() - Vector3.UP*bounds.size.y*0.42
+	var fan := preload("res://tracks/staghorn.gd").new().mesh()
 	var beds := []
 	for sponge in model.find_children("coral_sponge*", "MeshInstance3D", true, false):
 		var center: Vector3 = model.transform * sponge.transform * sponge.mesh.get_aabb().get_center()
-		if center.z > 219 and center.z < 319 and center.x > -190 and center.x < -72:
+		if center.z > 219 and center.z < 335 and center.x > -190 and center.x < -72:
 			beds.append(center)
+	# Carry the same reef around the castle approach, beyond both shoulders.
+	for i in [111,116,122,127,132,140]:
+		var t:=float(i)/sample_count
+		var across:=(sample(t+.001)-sample(t-.001)).cross(Vector3.UP).normalized()
+		for j in [-1,1]:
+			var point:Vector3=sample(t)+across*j*18.
+			point.y=surface_y(point,t)
+			beds.append(point)
 	var reef := MultiMeshInstance3D.new()
 	reef.name = "BridgeReef"
 	reef.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -184,26 +228,27 @@ func plant_reef(model: Node3D):
 	var fans := MultiMesh.new()
 	fans.transform_format = MultiMesh.TRANSFORM_3D
 	fans.use_colors = true
-	fans.mesh = fan.mesh
+	fans.mesh = fan
 	fans.instance_count = beds.size()*2
-	var palette := [Color("ffd810"),Color("962eff"),Color("ff3576"),Color("0aff91"),Color("ff8314"),Color("535aff")]
+	var palette := [Color("ff7c03"),Color("9d27ec"),Color("f70b3c"),Color("41dc38"),Color("ff4610"),Color("fa1454")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 783
 	for i in fans.instance_count:
-		var height := rng.randf_range(4.5,8.5) if i%2 == 0 else rng.randf_range(2.5,5)
-		var basis_fan := Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*height/bounds.size.y)
+		var height := rng.randf_range(4.1,7.3) if i%2 == 0 else rng.randf_range(2.2,4.4)
+		if beds[i/2].z>310 and beds[i/2].x< -150: height*=.86
+		var basis_fan := Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*height)
 		var anchor: Vector3 = beds[i/2] + Vector3(1.45 if i%2 else -1.45,0,rng.randf_range(-1,1))
-		fans.set_instance_transform(i,Transform3D(basis_fan,anchor-basis_fan*base))
+		fans.set_instance_transform(i,Transform3D(basis_fan,anchor-Vector3.UP*.38))
 		var hue := (i/2 + (3 if i%2 else 0)) % palette.size()
 		fans.set_instance_color(i,palette[hue])
 	var tint := StandardMaterial3D.new()
 	tint.vertex_color_use_as_albedo = true
 	tint.vertex_color_is_srgb = true
-	tint.roughness = 0.8
+	tint.roughness = 0.46
 	tint.emission_enabled = true
 	tint.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	tint.emission = Color.WHITE
-	tint.emission_energy_multiplier = 0.55
+	tint.emission_energy_multiplier = 0.05
 	reef.material_override = tint
 	reef.multimesh = fans
 	add_child(reef)

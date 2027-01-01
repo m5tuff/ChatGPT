@@ -46,9 +46,14 @@ func trace(wheels: Array[MeshInstance3D], track, active: bool, heading: Vector3)
 		return
 	for i in wheels.size():
 		var point := to_local(wheels[i].global_position)
-		point.y = track.surface_y(point,track.closest_meters(point) / track.length) + 0.021
+		var up := Vector3.UP
+		if track.has_method("road_up"):
+			up = track.road_up(point)
+			point = track.road_floor(point)+up*.021
+		else:
+			point.y = track.surface_y(point,track.closest_meters(point) / track.length) + 0.021
 		if i == previous.size():
-			_stamp(Basis.looking_at(heading).scaled_local(Vector3(0.19, 0.006, 0.26)),point)
+			_stamp(Basis.looking_at(heading,up).scaled_local(Vector3(0.19, 0.006, 0.26)),point)
 			previous.append(point)
 			continue
 		var segment := point - previous[i]
@@ -57,6 +62,6 @@ func trace(wheels: Array[MeshInstance3D], track, active: bool, heading: Vector3)
 		if distance < 2.0:
 			# Continue through the contact patch, including on banked approaches.
 			var travel := segment / distance
-			var axes := Basis.looking_at(travel).scaled_local(Vector3(0.19, 0.006, distance + 0.16))
+			var axes := Basis.looking_at(travel,up).scaled_local(Vector3(0.19, 0.006, distance + 0.16))
 			_stamp(axes, point - segment * 0.5 + travel * 0.06)
 		previous[i] = point

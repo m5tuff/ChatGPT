@@ -9,7 +9,7 @@ var beach := false
 const BEACH_TITLES := ["Castaway Cove", "Palm Rapids", "Shipwreck Reef", "Octopus Alley", "Starting Grid"]
 
 # Shot Studio first frames, in world space. Keep the lens fixed during each move.
-const BEACH_FOV := [51.0, 31.200002670288086, 41.0, 51.0, 41.79999542236328]
+const BEACH_FOV := [47.0, 31.200002670288086, 41.0, 51.0, 41.79999542236328]
 const BEACH_OPENINGS := [
 	Transform3D(
 		Vector3(0.9431865215301514, 0.0, 0.3322637975215912),
@@ -41,7 +41,13 @@ const BEACH_OPENINGS := [
 const BEACH_TRAVEL := [Vector3(6, 2, -11), Vector3(-9, 0, -12), Vector3(4, -1, -8), Vector3(-3, 0, -3), Vector3(-3, -0.5, -3)]
 const BEACH_DEPTH := [85, 125, 65, 36, 24]
 
+var legacy := ""
+const CITY := ["Central Avenue","Mountain Pass","The Underpass","Old Town","Starting Grid"]
+const CHESS := ["Opening Move","The Chessboard","Wall Ride","Hedge Bend","Starting Grid"]
+
 func titles() -> Array:
+	if legacy == "city": return CITY
+	if legacy == "chess": return CHESS
 	return BEACH_TITLES if beach else TITLES
 
 const Breeze = preload("res://breeze.gd")
@@ -75,13 +81,41 @@ func mix_region(delta: float, p: float, intro: bool, audible: bool):
 		var weight: float = weights[i]
 		if intro: weight = float(REGIONS[mini(REGIONS.size()-1,int(time/SECONDS))] == i)
 		if beach: weight = float(i == 0)
+		if legacy != "": weight = float(i == (1 if legacy=="chess" else 2))
 		bed.volume_linear = lerpf(bed.volume_linear, 0.085*weight, 1-exp(-delta*3))
 
-func shot(camera: Camera3D, track, ui):
+func shot(camera: Camera3D, track):
 	var index := mini(titles().size()-1, int(time/SECONDS))
 	var u := clampf(time/SECONDS-index,0,1)
 	var eye: Vector3
 	var focus: Vector3
+	if legacy!="":
+		var city := legacy=="city"
+		var targets := [52,247,371,663,0] if city else [72,202,450,879,0]
+		var t:float = float(targets[index])/track.sample_count
+		var point:Vector3 = track.sample(t)
+		var heading:Vector3 = (track.sample(t+.007)-track.sample(t-.007)).slide(Vector3.UP).normalized()
+		var right := heading.cross(Vector3.UP)
+		camera.near = .05
+		camera.far = 4000
+		camera.fov = 52
+		eye = point-heading*(42-13*u)+Vector3.UP*(19-4*u)+right*(8-11*u)
+		focus = point+heading*10
+		if index==2 and city:
+			eye = track.sample((355.+u*17)/track.sample_count)+Vector3.UP*3.2
+			focus = track.sample((378.+u*17)/track.sample_count)+Vector3.UP*1.7
+		if index==3 and not city:
+			eye = track.sample((815.+u*17)/track.sample_count)+Vector3.UP*12
+			focus = track.sample((849.+u*17)/track.sample_count)+Vector3.UP*2
+		if index==2 and not city:
+			eye = point+Vector3(-32+36*u,-17,-90)
+			focus = point-Vector3.UP*24
+		if index==4:
+			eye = point+heading*(12-3*u)+Vector3.UP*4+right*(3-5*u)
+			focus = point-heading*8+Vector3.UP
+		camera.position=eye
+		camera.look_at(focus)
+		return
 	if beach:
 		var start: Transform3D = BEACH_OPENINGS[index]
 		camera.transform = start
@@ -91,7 +125,6 @@ func shot(camera: Camera3D, track, ui):
 		if u > 0.0:
 			camera.position += start.basis * BEACH_TRAVEL[index] * u
 			camera.look_at(start.origin - start.basis.z * BEACH_DEPTH[index])
-		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]
 		return
 	match index:
 		0:
@@ -117,4 +150,3 @@ func shot(camera: Camera3D, track, ui):
 	camera.position = eye
 	camera.look_at(focus)
 	if leaves: leaves.sweep(track, index, u*SECONDS)
-	ui.tour_title.text = "0%d   /   %s" % [index+1, TITLES[index]]

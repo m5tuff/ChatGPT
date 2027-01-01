@@ -9,7 +9,9 @@ game = here.parent / "GodotRacers"
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 for path in ["tracks/beach.glb", "tracks/beach.gd", "tracks/regatta.svg", "tracks/octopus.gd",
-             "tracks/lagoon.gdshader", "road/beach.json", "road/grid_marks.svg", "ripples.png",
+             "tracks/sunberry_palm.obj", "canopy.gdshader", "island_boughs.png",
+             "tracks/cove.gd", "tracks/bubble.gdshader", "tracks/staghorn.gd", "tracks/reef.gdshader", "tracks/surf.png", "landmarks_bay_flags.png",
+             "tracks/lagoon.gdshader", "road/beach.json", "road/grid_marks.svg", "road/grid_glow.gdshader", "ripples.png",
              "summer.jpg", "seascape.gdshader", "kart.gd", "item_art.gd", "track.gd", "karts",
              "type", "export_presets.cfg"]:
     if (game/path).is_dir():

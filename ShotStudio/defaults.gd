@@ -15,7 +15,7 @@ func capture():
 	var data := {"shots":[],"grid":[]}
 	for i in 5:
 		game.tour.time = i * game.tour.SECONDS
-		game.tour.shot(game.cam,game.track,game.ui)
+		game.tour.shot(game.cam,game.track)
 		data.shots.append({"name":game.tour.titles()[i],"transform":pose(game.cam),"vertical_fov_deg":game.cam.fov,"near":game.cam.near,"far":game.cam.far,"time":game.tour.time})
 	for car in game.cars: data.grid.append(pose(car))
 	var output = FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)

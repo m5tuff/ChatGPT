@@ -56,8 +56,21 @@ class Shot:
 	var deflate := 0.0
 	var physics: RefCounted
 
+var banked := false
+
+func up_at(point:Vector3) -> Vector3:
+	return game.track.road_up(point) if banked else Vector3.UP
+
+func floor_at(point:Vector3) -> Vector3:
+	if banked: return game.track.road_floor(point)
+	return Vector3(point.x,game.track.ground_y(point),point.z)
+
+func center_of(car) -> Vector3:
+	return car.position+(car.basis.y if banked else Vector3.UP)
+
 func setup(parent, locations = null):
 	game = parent
+	banked = game.track.has_method("road_up")
 	hud = Hud.new()
 	hud.phone = game.ui.phone
 	game.ui.hud.add_child(hud)
@@ -67,7 +80,7 @@ func setup(parent, locations = null):
 	for location in locations:
 		var prize := Art.pickup()
 		add_child(prize)
-		prize.position = location + Vector3.UP
+		prize.position = location + up_at(location)
 		hidden_boxes.append(prize)
 		prize.hide()
 	for car in game.cars:
@@ -149,7 +162,7 @@ func collect(dt:float):
 		for i in slots.size():
 			var slot: Slot = slots[i]
 			if slot.kind or slot.pending or game.racers[i].damage or game.racers[i].lost: continue
-			if box.position.distance_squared_to(game.cars[i].position+Vector3.UP) < 3.24:
+			if box.position.distance_squared_to(center_of(game.cars[i])) < 3.24:
 				take(slot,box)
 				break
 	for j in rows.size():
@@ -210,7 +223,7 @@ func visible_target(i:int,j:int) -> bool:
 	var delta:Vector3 = other.car.position-r.car.position
 	if delta.length_squared()>LOCK_RANGE*LOCK_RANGE or delta.normalized().dot(r.heading)<0.82:
 		return false
-	return game.track.obstruction(r.car.position+Vector3.UP,other.car.position+Vector3.UP) == Vector3.INF
+	return game.track.obstruction(center_of(r.car),center_of(other.car)) == Vector3.INF
 
 func track_target(i:int,slot:Slot,dt:float):
 	# A complete lock must remain valid right up to the release edge.
@@ -238,10 +251,11 @@ func fire(i:int,target:int):
 	s.ball = slot.kind == BALL
 	s.node = Art.ball() if s.ball else Art.rocket()
 	add_child(s.node)
-	s.node.position = r.car.position+Vector3.UP*1.2
+	var up := up_at(r.car.position)
+	s.node.position = r.car.position+up*1.2
 	if s.ball:
 		s.node.position += r.heading*2.1
-		s.velocity = r.heading*44+Vector3.UP*6.8
+		s.velocity = r.heading*44+up*6.8
 	else:
 		# Start at the kart so the sweep also catches point-blank hits.
 		s.velocity = game.slope_heading(r)*56
@@ -321,7 +335,7 @@ func tick(dt:float):
 	hud.aiming = trigger and player.target >= 0
 	var aim := Vector2.ZERO
 	if hud.aiming:
-		aim = game.cam.unproject_position(game.cars[player.target].position+Vector3.UP)
+		aim = game.cam.unproject_position(center_of(game.cars[player.target]))
 	hud.display(player.kind,player.ammo,player.turbo,aim,player.tracking,game.player.damage)
 
 func rival_use(i:int,slot:Slot,dt:float):
@@ -341,7 +355,7 @@ func rival_use(i:int,slot:Slot,dt:float):
 			for j in slots.size():
 				if not visible_target(i,j): continue
 				var delta:Vector3 = game.cars[j].position-game.cars[i].position
-				if absf(delta.dot(game.racers[i].heading.cross(Vector3.UP))) < 1.8:
+				if absf(delta.dot(game.racers[i].heading.cross(up_at(game.cars[i].position)))) < 1.8:
 					fire(i,-1)
 					return
 
@@ -356,7 +370,7 @@ func advance(s:Shot,dt:float) -> bool:
 		if game.racers[s.target].lost or game.racers[s.target].damage:
 			s.target = -1
 		else:
-			var dest: Vector3 = game.cars[s.target].position+Vector3.UP
+			var dest: Vector3 = center_of(game.cars[s.target])
 			s.velocity = (dest-p).normalized()*56
 	if s.velocity.length_squared() > 0: s.node.look_at(p+s.velocity)
 	var next := p+s.velocity*dt
@@ -365,7 +379,7 @@ func advance(s:Shot,dt:float) -> bool:
 	var victim := -1
 	for i in slots.size():
 		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
-		var center: Vector3 = game.cars[i].position+Vector3.UP
+		var center: Vector3 = center_of(game.cars[i])
 		var nearest := Geometry3D.get_closest_point_to_segment(center,p,next)
 		if nearest.distance_to(center) >= 1.18: continue
 		var contact := maxf(0,(center-p).dot(s.velocity.normalized())-sqrt(maxf(0,1.18*1.18-nearest.distance_squared_to(center))))

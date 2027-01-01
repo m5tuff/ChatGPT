@@ -139,7 +139,7 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 			# progress_m already contains the closest road projection, unwrapped
 			# for the current lap. Never return to a checkpoint on a prior lap.
 			lateral = 0
-			heading = game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
+			heading = game.forward(progress_m/track.length) if game.wall_ride else game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
 			game.place(car,progress_m,0,0)
 			car.reset_physics_interpolation()
 		return
@@ -151,7 +151,7 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		space_down = slide
 		if damage < 0.00001:
 			damage = 0
-			heading = game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
+			heading = game.forward(progress_m/track.length) if game.wall_ride else game.forward(progress_m/track.length).slide(Vector3.UP).normalized()
 			car.land_glitter()
 		return
 	steer = turn
@@ -168,9 +168,9 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		if original:
 			original.advance(self,game,dt,gas,brake,slide)
 		else:
-			drive_classic(game,dt,gas,brake,slide,lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0)
+			drive_classic(game,dt,gas,brake,slide,lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0,track.surface_up(car.position,t) if game.wall_ride else Vector3.UP)
 		move(game,dt,t)
-		if original and lost <= 0: original.follow_ground(self,game,dt)
+		if original and lost <= 0 and not game.wall_ride: original.follow_ground(self,game,dt)
 		if dash_left > 0:
 			dash_left -= dt
 			if dash_left < 0.00001:
@@ -179,6 +179,9 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 
 func move(game,dt:float,t:float):
 	var track = game.track
+	if game.wall_ride:
+		move_on_ribbon(track,dt,t)
+		return
 	var velocity := heading * speed
 	if original: velocity += heading.cross(Vector3.UP)*original.sideways
 	var next: Vector3 = car.position + velocity * dt
@@ -226,25 +229,45 @@ func move(game,dt:float,t:float):
 			boost = maxf(boost,1.4)
 			if human: game.beep(1050)
 
-func glance(right: Vector3, side: float, dt: float):
+# Parallel transport across the rotating road normal. Steering stays relative
+# to the kart even when the path points vertically up or down the chess wall.
+func move_on_ribbon(track,dt:float,t:float):
+	var up: Vector3 = track.surface_up(car.position,t)
+	var velocity := heading*speed
+	if original: velocity += heading.cross(up)*original.sideways
+	var next := car.position+velocity*dt
+	var offset: float = track.progress_near(next,progress_m)
+	var fraction: float = offset/track.length
+	var normal: Vector3 = track.surface_up(next,fraction)
+	heading = (Quaternion(up,normal)*heading).slide(normal).normalized()
+	var right: Vector3 = track.right_at(fraction)
+	var lane: float = (next-track.sample(fraction)).dot(right)
+	lateral = clampf(lane,.85-track.half_width(fraction),track.right_width(fraction)-.85)
+	if absf(lateral-lane)>.001 and damage<=0:
+		glance(right,signf(lane),dt,normal)
+		if original: original.sideways = 0
+	progress_m += wrapf(offset-progress_m,-track.length*.5,track.length*.5)
+	car.position = track.contact(fraction,lateral)
+
+func glance(right: Vector3, side: float, dt: float, up:=Vector3.UP):
 	# A wall only corrects outward motion. Stop steering as soon as the
 	# wheels clear the edge. Respect reverse gear and wrong-way driving.
 	var outward := right*side
 	if heading.dot(outward)*speed <= 0: return
-	var along := Vector3.UP.cross(right)
+	var along := up.cross(right)
 	if wall_cooldown <= 0:
 		speed *= 0.92
 		car.bonk(side if heading.dot(along) >= 0 else -side)
 	wall_cooldown = 0.45
 	if heading.dot(along) < -0.001: along = -along
 	var target := (along-outward*signf(speed)*tan(deg_to_rad(5))).normalized()
-	var angle := heading.signed_angle_to(target,Vector3.UP)
+	var angle := heading.signed_angle_to(target,up)
 	var turn := minf(absf(angle),dt*4.8)
 	if absf(angle)-turn < deg_to_rad(5): turn = absf(angle)
-	heading = heading.rotated(Vector3.UP,signf(angle)*turn).normalized()
+	heading = heading.rotated(up,signf(angle)*turn).normalized()
 
 
-func drive_classic(game,dt:float,gas:bool,brake:bool,slide:bool,away_from_edge := true):
+func drive_classic(game,dt:float,gas:bool,brake:bool,slide:bool,away_from_edge := true, up := Vector3.UP):
 	update_slide(game, dt, slide)
 	var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
 	if dash_left > 0:
@@ -261,4 +284,4 @@ func drive_classic(game,dt:float,gas:bool,brake:bool,slide:bool,away_from_edge :
 	if drift and steer * drift_side < 0:
 		# Countersteering opens the arc without switching drift sides.
 		steering = drift_side * 0.18
-	heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
+	heading = heading.rotated(up, -steering * turn_rate * dt).normalized()

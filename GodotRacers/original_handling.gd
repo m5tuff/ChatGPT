@@ -28,7 +28,8 @@ func advance(r, game, dt: float, gas: bool, brake: bool, held: bool):
 	var t: float = r.progress_m/track.length
 	var index: float = fposmod(t,1.0)*track.sample_count
 	var rough: bool = index >= 1382 and index < 1542 and r.lateral > maxf(12.3,track.right_width(t)) and not track.on_bridge(r.car.position)
-	drive_surface(r,dt,gas,brake,held,Vector3.UP,rough,game.engine.bounce if r.human and game.ui.sound else Callable(),game.beep.bind(1300) if r.human else Callable())
+	var up: Vector3 = track.surface_up(r.car.position,t) if game.wall_ride else Vector3.UP
+	drive_surface(r,dt,gas,brake,held,up,rough,game.engine.bounce if r.human and game.ui.sound else Callable(),game.beep.bind(1300) if r.human else Callable())
 
 func drive_surface(r, dt: float, gas: bool, brake: bool, held: bool, up: Vector3, rough: bool, bounce: Callable, reward: Callable):
 	var old_offset: float = r.slip

@@ -15,7 +15,20 @@ var pilots := []
 var items := preload("res://items.gd").new()
 var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
+var legacy := ""
+var wall_ride := false
+var sunberry := true
 var beach := false
+
+func use_legacy(key: String):
+	track.free()
+	track = preload("res://tracks/legacy.gd").new(key)
+	legacy = key
+	wall_ride = true
+	sunberry = false
+	best_key = key+"_best"
+	tour.legacy = key
+
 var atmosphere: Environment
 var best_key := "sunset_best"
 
@@ -23,6 +36,7 @@ func use_beach(course):
 	track.free()
 	track = course
 	beach = true
+	sunberry = false
 	best_key = "beach_best"
 	tour.beach = true
 
@@ -81,6 +95,7 @@ func setup(report := Callable()):
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res://seascape.gdshader")
 	sky.set_shader_parameter("horizon",preload("res://summer.jpg"))
+	sky.set_shader_parameter("tropical",beach)
 	env.sky.sky_material = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -139,7 +154,7 @@ func setup(report := Callable()):
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
 	# Keep the world sun aligned with RacersArt/road_light.py across all cameras.
-	sun.rotation_degrees = Vector3(-33, 10, 0)
+	sun.rotation_degrees = Vector3(-33, -5 if beach else 10, 0)
 	sun.shadow_enabled = true
 	# Keep detail around the kart and include the uphill shell of the
 	# tunnel in the nearest cascade even when its roof is behind the eye.
@@ -166,7 +181,7 @@ func setup(report := Callable()):
 		await report.call("Mapping the road", 32)
 		await track.build(report)
 	add_child(track)
-	if not beach: await build_sunberry(report)
+	if sunberry: await build_sunberry(report)
 	add_child(engine)
 	add_child(score)
 	for i in 4:
@@ -182,7 +197,7 @@ func setup(report := Callable()):
 		tones[hz] = make_tone(hz)
 	add_child(ui)
 	add_child(items)
-	items.setup(self,track.pickups if beach else null)
+	items.setup(self,track.pickups if not sunberry else null)
 	blackout.color = Color(0,0,0,0)
 	blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.hud.add_child(blackout)
@@ -232,7 +247,7 @@ func shade_track(report: Callable):
 		await report.call(label,63 + index*3)
 		if index == 0: add_child(cam)
 		tour.time = shots[index] * tour.SECONDS
-		tour.shot(cam,track,ui)
+		tour.shot(cam,track)
 		for mesh in groups[label]: mesh.show()
 		await get_tree().process_frame
 		for mesh in groups[label]: mesh.hide()
@@ -420,7 +435,7 @@ func place(car:Node3D, meters:float, lane:float, angle:float):
 	var t:float = meters / track.length
 	var dir := forward(t)
 	car.position = track.sample(t) + dir.cross(Vector3.UP).normalized()*lane
-	if beach: car.position.y = track.surface_y(car.position,t)
+	if not sunberry: car.position.y = track.surface_y(car.position,t)
 	car.look_at(car.position+dir.rotated(Vector3.UP,-angle))
 
 func warm_effects():
@@ -453,7 +468,7 @@ func set_flythrough(enabled: bool):
 	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
 	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
 	scenery.set_flythrough(enabled)
-	tour.leaves.visible = enabled and not beach
+	tour.leaves.visible = enabled and sunberry
 
 func end_tour():
 	set_flythrough(false)
@@ -484,7 +499,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	if DisplayServer.get_name() != "headless":
 		await warm_effects()
 		progress.value = 81
-		if OS.has_feature("web") and not beach:
+		if OS.has_feature("web") and sunberry:
 			stage.text = "Shading the tunnel"
 			var samples := [407,442,480,506]
 			for i in samples.size():
@@ -506,7 +521,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 		stage.text = "Preparing " + tour.titles()[i]
 		for fraction in [0.999,0.0]:
 			tour.time = (i+fraction)*tour.SECONDS
-			tour.shot(cam,track,ui)
+			tour.shot(cam,track)
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 			progress.value += 14.0/(count*2)
@@ -522,7 +537,7 @@ func begin_tour(is_trial: bool):
 	leaves.visible = false
 	if ui.sound: tour.cue.play()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	tour.shot(cam,track,ui)
+	tour.shot(cam,track)
 
 func experimental_fov() -> float:
 	var area := get_viewport().get_visible_rect().size
@@ -585,12 +600,12 @@ func paint_grid():
 		var along := forward(t).normalized()
 		var right := along.cross(Vector3.UP)
 		var centre: Vector3 = track.sample(t) + right * slot.y + along * 2.16 + Vector3.UP * 0.014
-		if beach: centre.y = track.ground_y(centre)+0.04
+		if not sunberry: centre.y = track.ground_y(centre)+0.04
 		for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 			surface.set_uv(corner)
 			surface.set_normal(Vector3.UP)
 			var vertex: Vector3 = centre + right * (0.5 - corner.x) * 3.2 + along * (corner.y - 0.5) * 1.48
-			if beach: vertex.y = track.ground_y(vertex)+0.055
+			if not sunberry: vertex.y = track.ground_y(vertex)+0.055
 			surface.add_vertex(vertex)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = preload("res://road/grid_marks.svg")
@@ -646,12 +661,12 @@ func _process(delta):
 	if beach and state != "loading":
 		track.water_view(cam,atmosphere,sun)
 		leaves.visible = state == "race" and cam.position.y > track.sea_level + 0.5
-	if not beach and scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
+	if sunberry and scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
 func _update_view(delta):
 	if state == "loading": return
 	var sample_index:float = fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0
-	tunnel_audio.update(sample_index if not beach and state == "race" and ui.sound else 0.0)
+	tunnel_audio.update(sample_index if sunberry and state == "race" and ui.sound else 0.0)
 	tour.mix_region(delta, sample_index, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
@@ -664,7 +679,7 @@ func _update_view(delta):
 			driver_view(0)
 			if ui.sound: score.cue(preload("res://soundtrack/grid.ogg"))
 		else:
-			tour.shot(cam,track,ui)
+			tour.shot(cam,track)
 		return
 	if state == "driver":
 		tour.time += delta
@@ -683,6 +698,7 @@ func _update_view(delta):
 			cam.fov = lerpf(cam.fov,(85 if portrait else 62)+player.speed*0.38,1-exp(-delta*5))
 
 func slope_heading(r: Racer) -> Vector3:
+	if wall_ride: return r.heading.slide(track.surface_up(r.car.position,r.progress_m/track.length)).normalized()
 	if r.original:
 		return (r.heading + Vector3.UP*r.original.grade).normalized()
 	var t: float = r.progress_m/track.length
@@ -697,6 +713,9 @@ func chase(delta:float):
 	if player.lost > 0: return
 	var dir := slope_heading(player)
 	var pos := cars[0].position
+	if wall_ride:
+		chase_rig.follow(cam,delta,pos,dir,track.surface_up(pos,player.progress_m/track.length),state=="finish")
+		return
 	if player.original:
 		chase_rig.follow(cam,delta,pos,dir,dir.cross(Vector3.UP).cross(dir).normalized(),state=="finish")
 		return
@@ -798,6 +817,10 @@ func separate_karts():
 			b.car.bonk(signf(push))
 			for r in [a,b]:
 				var t: float = r.progress_m/track.length
+				if wall_ride:
+					r.lateral = clampf(r.lateral,.88-track.half_width(t),track.right_width(t)-.88)
+					r.car.position = track.contact(t,r.lateral)
+					continue
 				var right := forward(t).cross(Vector3.UP).normalized()
 				var center: Vector3 = track.sample(t)
 				if track.on_bridge(r.car.position):
@@ -812,8 +835,8 @@ func grid(dt: float, _steer: float):
 		var r := racers[i]
 		if r.progress_m > player.progress_m: rank += 1
 		var dir := slope_heading(r)
-		var up: Vector3 = track.surface_up(r.car.position,r.progress_m/track.length) if beach else Vector3.UP
-		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip),up)
+		var up: Vector3 = track.surface_up(r.car.position,r.progress_m/track.length) if not sunberry else Vector3.UP
+		r.car.look_at(r.car.position+dir.rotated(up if wall_ride else Vector3.UP,-r.slip),up)
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
 		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/r.spin_duration,Racer.Original.PEAK if r.original else 0.36)
 		if r.lost > 0:

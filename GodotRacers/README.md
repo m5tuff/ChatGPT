@@ -1,8 +1,8 @@
 # Godot Racers
 
-Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Sunberry Bay](https://m5tuff.github.io/ChatGPT/GodotRacers/).
+Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Godot Racers](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
-Press Enter or click to open the 2D menu. Choose Race or Time Trial, then select Sunberry Bay or Beach Track. Each track stores a separate best time. The menu uses Lilita One under the SIL Open Font License (type/OFL.txt).
+Press Enter or click to open the 2D menu. Choose Race or Time Trial, then select Sunberry Bay, Castaway Cove, Skyline Circuit or Checkmate Gardens. Each track stores a separate best time. The menu uses Lilita One under the SIL Open Font License (type/OFL.txt).
 
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart in place for half a second at GO. Rivals use the same controls and launch rules, with independent throttle timing. Press Space to skip the opening track tour. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release at drift stage I, II or III for 0.9, 1.3 or 1.7 seconds of acceleration. Wall hits retain 92% of speed and turn slightly inward. Kart contact leaves speed and heading unchanged. A wrong-way warning appears if you turn around. Reversing over the line keeps your displayed lap and crossing it again earns no extra credit. Esc pauses the race. Choose Resume or Exit Race.
 
@@ -12,13 +12,19 @@ The white minimap follows the road width and circuit with a gold rim around your
 
 Both renderers use ACES tone mapping, ambient occlusion, filtered sun shadows and backlit foliage. Desktop Forward+ adds HDR rendering, SDFGI, screen-space indirect lighting and reflections, and thin volumetric fog. The WebGL build uses a cool ambient fill and approximates bounced light on asphalt with a texture baked from the track scenery. Display output is tone-mapped SDR. Regenerate the road lighting after changing the route or scenery, before reimporting in Godot.
 
-## Beach Track
+## Castaway Cove
 
 Follow the sand through the water, up the rapids and under the wreck. The water never triggers a reset here. Race has three rivals and four rows of pickups. Time Trial is solo without pickups. Three boost pads are available in both modes.
 
 The Godot 3 course is scaled by 2.2 to accommodate the current grid. One lap is about 1.83 km. The driving surface uses 25 height samples across each of 1,385 cross sections. Local progress keeps the kart on the correct level where the route crosses itself. The gaps use fixed arcs along the racing line.
 
 The converted assets are included. To rebuild with NumPy, SciPy and Pillow, run `python ../RacersArt/beach_track.py /path/to/GodotKart` from this folder using source revision `b3785038`. Reimport in Godot 4.8, then run `godot --headless --script tracks/checks.gd` to test both modes.
+
+## Skyline Circuit and Checkmate Gardens
+
+Skyline Circuit follows the main route through the city and its underpass. Checkmate Gardens takes the kart across a chessboard and up a banked wall. Both have five camera shots, three rivals in Race and a solo Time Trial.
+
+To regenerate either course from the same GodotKart revision, run `python ../RacersArt/legacy_tracks.py /path/to/GodotKart city` or replace `city` with `chess`. Reimport and run `godot --headless --script tracks/legacy_checks.gd` to test both tracks.
 
 ## Import Custom Track
 

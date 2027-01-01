@@ -36,7 +36,7 @@ func wind(dt:float):
 
 func release(game,r):
 	direction = r.heading
-	tip = r.car.position+Vector3.UP*1.25
+	tip = r.car.position+game.items.up_at(r.car.position)*1.25
 	reach = maxf(4.0, RANGE*charge)
 	# Taps always finish in a ground strike.
 	if charge >= 0.15:
@@ -48,7 +48,7 @@ func release(game,r):
 func strike(kit,i:int,a:Vector3,b:Vector3,radius:float):
 	for j in kit.game.racers.size():
 		if i == j or struck & (1<<j): continue
-		var p:Vector3 = kit.game.cars[j].position+Vector3.UP
+		var p:Vector3 = kit.center_of(kit.game.cars[j])
 		var closest := Geometry3D.get_closest_point_to_segment(p,a,b) if a != b else a
 		if p.distance_to(closest) <= radius:
 			kit.hit(j)
@@ -58,7 +58,8 @@ func advance(kit,i:int,dt:float):
 	var game = kit.game
 	var r = game.racers[i]
 	var car:Vector3 = r.car.position
-	var root:Vector3 = car+r.heading+Vector3.UP*0.7
+	var up:Vector3 = kit.up_at(car)
+	var root:Vector3 = car+r.heading+up*0.7
 	var pos:Vector3
 	var scale_factor := 0.44
 	var curl := 0.0
@@ -67,8 +68,8 @@ func advance(kit,i:int,dt:float):
 	match phase:
 		WIND:
 			direction = r.heading
-			pos = root+direction*(2.5-charge)+direction.cross(Vector3.UP)*1.95
-			pos.y += 0.9+charge*0.6+0.07*sin(age*45)
+			pos = root+direction*(2.5-charge)+direction.cross(up)*1.95
+			pos += up*(0.9+charge*0.6+0.07*sin(age*45))
 			curl = charge
 			pitch = 0.68
 		EXTEND:
@@ -76,12 +77,12 @@ func advance(kit,i:int,dt:float):
 			var target := anchor
 			if target == Vector3.INF:
 				target = car+direction*reach
-				target.y = game.track.ground_y(target)+1.2
-			pos = (car+Vector3.UP*1.25).lerp(target,u)
+				target = kit.floor_at(target)+up*1.2
+			pos = (car+up*1.25).lerp(target,u)
 			var wall:Vector3 = game.track.obstruction(tip,pos)
 			if wall != Vector3.INF and anchor == Vector3.INF:
 				pos = wall
-				if charge>=0.15 and wall.y>game.track.ground_y(wall)+0.2:
+				if charge>=0.15 and (wall-kit.floor_at(wall)).dot(up)>.2:
 					anchor = wall
 				u = 1
 			strike(kit,i,tip,pos,1.95)
@@ -104,10 +105,10 @@ func advance(kit,i:int,dt:float):
 			# Carry the arc with the kart so a fast tap lands ahead even at race speed.
 			var u := minf(age/0.22,1)
 			var base:Vector3 = car+direction*reach
-			var edge:Vector3 = game.track.obstruction(car+Vector3.UP*1.2,base+Vector3.UP*1.2)
+			var edge:Vector3 = game.track.obstruction(car+up*1.2,base+up*1.2)
 			if edge != Vector3.INF: base = edge
-			base.y = game.track.ground_y(base)+0.87
-			pos = base+Vector3.UP*(sin(PI*u)*4.1)
+			base = kit.floor_at(base)+up*.87
+			pos = base+up*(sin(PI*u)*4.1)
 			pitch = sin(PI*u)*0.95
 			scale_factor = lerpf(0.44,1,u)
 			if u >= 1:
@@ -128,7 +129,7 @@ func advance(kit,i:int,dt:float):
 	hand.show()
 	cable.show()
 	hand.position = pos
-	hand.basis = Basis.looking_at(direction,Vector3.UP)*Basis(Vector3.RIGHT,pitch)
+	hand.basis = Basis.looking_at(direction,up)*Basis(Vector3.RIGHT,pitch)
 	hand.scale = Vector3.ONE*scale_factor
 	Art.flex(hand,curl)
 	var wrist:Vector3 = hand.transform*Vector3(0,0,3.55)

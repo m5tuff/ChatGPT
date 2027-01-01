@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 480 230"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6c57de"/><stop offset="1" stop-color="#ff9c6a"/></linearGradient>
+<pattern id="win" width="17" height="19" patternUnits="userSpaceOnUse"><rect width="17" height="19" fill="#343a90"/><rect width="12" height="13" fill="#819ffb"/><rect width="12" height="3" fill="#ffe584"/></pattern>
+<g id="tree"><path d="M0 0v-44" stroke="#43286a" stroke-width="8"/><circle cy="-44" r="26" fill="#119495"/><circle cx="6" cy="-52" r="18" fill="#71da8e"/></g></defs>
+<rect width="480" height="230" fill="url(#sky)"/><circle cx="286" cy="85" r="54" fill="#fff5a2"/>
+<path fill="#845aba" d="M0 165V88H165v-25h42v40h50V77h29v37h54V81h50v40h90v44"/>
+<path fill="url(#win)" d="M0 170V0h70v115h16V45h15V21h22v24h19v80h19V82h30v88M303 170V97h42V22h62v103h18V0h55v170"/>
+<path fill="#ffeaa6" d="M0 152h480v78H0z"/><path d="M216 148Q337 163 454 230H23Q279 164 203 148" fill="#312e65"/><path d="M210 149Q282 170 229 230" fill="none" stroke="#ffe269" stroke-width="6" stroke-dasharray="14 12"/>
+<use href="#tree" x="48" y="188"/><use href="#tree" x="102" y="168"/><use href="#tree" x="410" y="180"/><use href="#tree" x="455" y="199"/></svg>

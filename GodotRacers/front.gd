@@ -221,8 +221,8 @@ func layout():
 		heading.position.y = (-75 if tall else 122)-heading.size.y/2
 		notice.position.y = (-152 if tall else 49)-notice.size.y/2
 		for i in buttons.size():
-			buttons[i].position = Vector2(388,31+i*391) if tall else Vector2(106+i*564,223)
-		back_button.position.y = 834 if tall else 620
+			buttons[i].position = card_position(i,tall)
+		back_button.position.y = 865 if tall else 620
 		import_button.position.y = back_button.position.y
 	if page in ["menu","options"]:
 		if page == "menu":
@@ -397,6 +397,12 @@ func menu(show_options := false):
 	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,610),24,INK)
 	lab_button = pill_button("Gravity Lab",Vector2(1082,648),180,launch_lab)
 
+const COURSE_KEYS := ["sunberry","beach","city","chess"]
+
+func card_position(i: int,tall: bool) -> Vector2:
+	if tall: return Vector2(448,-15+i*215)
+	return Vector2(239+(i%2)*418,172+floori(i/2.)*217)
+
 func beach_available() -> bool:
 	return ResourceLoader.exists("res://tracks/beach.glb") and FileAccess.file_exists("res://road/beach.json")
 
@@ -406,15 +412,17 @@ func choose_track(trial: bool):
 	notice = text(screen,"TIME TRIAL    /    3 LAPS" if trial else "RACE    /    3 LAPS",Vector2(640,49),28,INK)
 	var courses := [
 		["Sunberry Bay",preload("res://tracks/sunberry.svg"),Color("1465d8")],
-		["Beach Track",preload("res://tracks/beach.svg"),Color("009b88")],
+		["Castaway Cove",preload("res://tracks/beach.svg"),Color("009b88")],
+		["Skyline Circuit",preload("res://tracks/city.svg"),Color("6441bf")],
+		["Checkmate Gardens",preload("res://tracks/chess.svg"),Color("b8492a")],
 	]
 	for i in courses.size():
 		var card := Button.new()
 		screen.add_child(card)
 		buttons.append(card)
-		card.size = Vector2(504,336)
+		card.size = Vector2(384,194)
 		card.pivot_offset = card.size/2
-		card.position = Vector2(106+i*564,223)
+		card.position = card_position(i,false)
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var frame := StyleBoxFlat.new()
 		frame.set_corner_radius_all(26)
@@ -437,7 +445,7 @@ func choose_track(trial: bool):
 		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		mask.position = Vector2(10,10)
-		mask.size = Vector2(484,230)
+		mask.size = Vector2(364,126)
 		var corners := StyleBoxFlat.new()
 		corners.set_corner_radius_all(16)
 		corners.bg_color = Color.WHITE
@@ -446,10 +454,11 @@ func choose_track(trial: bool):
 		var picture := TextureRect.new()
 		picture.texture = courses[i][1]
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.size = mask.size
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mask.add_child(picture)
-		text(card,courses[i][0],Vector2(252,281),52,Color.WHITE,11)
+		text(card,courses[i][0],Vector2(192,160),35,Color.WHITE,8)
 		card.focus_entered.connect(spring.bind(card,1.05))
 		card.focus_exited.connect(spring.bind(card,1.0))
 		card.mouse_entered.connect(card.grab_focus)
@@ -461,7 +470,7 @@ func choose_track(trial: bool):
 			card.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			card.add_theme_stylebox_override("disabled",frame)
 			card.modulate = Color(0.86,0.86,0.86)
-			text(card,"Awaiting track files",Vector2(252,202),27,Color.WHITE,10)
+			text(card,"Awaiting track files",Vector2(192,103),27,Color.WHITE,10)
 		else:
 			card.pressed.connect(launch.bind(trial,i))
 		card.scale = Vector2.ONE*0.65
@@ -682,8 +691,9 @@ func launch(trial: bool, course := 0):
 	# The single-threaded web export needs a draw opportunity between imports.
 	# Keep the GLBs across restarts. Only load models for the selected course.
 	var parts := TRACK_PARTS
-	if course == 1:
-		parts = {"tracks/beach": "Loading Beach Track"}
+	if course != 0:
+		var key: String = COURSE_KEYS[course]
+		parts = {"tracks/"+key: "Loading "+key.capitalize()+" Track"}
 		for part in TRACK_PARTS:
 			if part.begins_with("karts/"): parts[part] = TRACK_PARTS[part]
 	var pending := []
@@ -709,6 +719,7 @@ func launch(trial: bool, course := 0):
 	await loading_step("Preparing sky and lighting", 30)
 	game = packed_track.instantiate()
 	if course == 1: game.use_beach(load("res://tracks/beach.gd").new())
+	if course >= 2: game.use_legacy(COURSE_KEYS[course])
 	game.ui.phone = phone
 	game.ui.sound = sound
 	game.ui.experimental.set_pressed_no_signal(experimental_handling)

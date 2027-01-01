@@ -120,29 +120,30 @@ func _animate(s,dt:float,cam:Camera3D):
 func advance(s,dt:float,items) -> bool:
 	var game = items.game
 	var p: Vector3 = s.node.position
+	var up: Vector3 = items.up_at(p)
 	if s.deflate > 0:
 		s.deflate = maxf(0,s.deflate-dt)
 		var k: float = maxf(0.01,s.deflate/DEFLATE)
 		s.node.basis = Basis.from_scale(Vector3(k,k*k,k))*roll
-		var floor_y: float = game.track.ground_y(p)
-		s.node.position.y = lerpf(floor_y+k*k,p.y,k)
+		var floor_p: Vector3 = items.floor_at(p)
+		s.node.position = (floor_p+up*k*k).lerp(p,k)
 		for burst in bursts:
 			if burst.visible:
 				burst.age += dt
 				burst.render(game.cam)
 		return s.deflate <= 0
-	s.velocity.y -= 19*dt
+	s.velocity -= up*19*dt
 	var next: Vector3 = p+s.velocity*dt
 	for i in game.racers.size():
 		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
-		var center: Vector3 = game.cars[i].position+Vector3.UP
+		var center: Vector3 = items.center_of(game.cars[i])
 		var closest := Geometry3D.get_closest_point_to_segment(center,p,next)
 		if closest.distance_to(center) >= 1.92: continue
 		items.hit(i)
-		var outward := (p-center).slide(Vector3.UP).normalized()
+		var outward := (p-center).slide(up).normalized()
 		if outward.is_zero_approx(): outward = -s.velocity.normalized()
 		if s.velocity.dot(outward)<0: s.velocity = s.velocity.bounce(outward)
-		s.velocity.y = 6.8
+		s.velocity = s.velocity.slide(up)+up*6.8
 		next = p+s.velocity*dt
 		_impact(s,center+outward,outward)
 	var contact: Dictionary = game.track.ball_contact(p,next)
@@ -153,11 +154,11 @@ func advance(s,dt:float,items) -> bool:
 			s.velocity = s.velocity.bounce(normal)*0.96
 			s.strikes += 1
 			_impact(s,next+normal,-normal)
-	var ground: float = game.track.ground_y(next)
-	if next.y <= ground+1:
-		next.y = ground+1
-		s.velocity.y = clampf(absf(s.velocity.y)*0.88,5.5,8.0)
-		_impact(s,next-Vector3.UP,Vector3.UP)
+	var ground: Vector3 = items.floor_at(next)
+	if (next-ground).dot(up)<=1:
+		next = ground+up
+		s.velocity = s.velocity.slide(up)+up*clampf(absf(s.velocity.dot(up))*.88,5.5,8.0)
+		_impact(s,ground,up)
 	s.node.position = next
 	_animate(s,dt,game.cam)
 	if s.age >= LIFE: s.deflate = DEFLATE

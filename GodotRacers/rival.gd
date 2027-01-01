@@ -12,12 +12,14 @@ func drive(game, i: int, before: float, dt: float):
 	var ahead: float = (r.progress_m+9.0+i*0.7)/length_m
 	var tangent: Vector3 = game.forward(ahead)
 	var exit_dir: Vector3 = game.forward(ahead+18.0/length_m)
-	var bend := -tangent.signed_angle_to(exit_dir,Vector3.UP)
+	var up: Vector3 = game.track.surface_up(r.car.position,r.progress_m/length_m) if game.wall_ride else Vector3.UP
+	var bend := -tangent.signed_angle_to(exit_dir,up)
 	var lane:float = game.track.campus_lane(ahead,[1.9,-1.9,0.0][i])
 	lane += clampf(bend*2,-1.1,1.1)
 	var aim: Vector3 = game.track.sample(ahead)+tangent.cross(Vector3.UP).normalized()*lane
-	var direction: Vector3 = (aim-r.car.position).slide(Vector3.UP).normalized()
-	var steer := clampf(-r.heading.signed_angle_to(direction,Vector3.UP)*6,-1,1)
+	if game.wall_ride: aim = game.track.contact(ahead,lane)
+	var direction: Vector3 = (aim-r.car.position).slide(up).normalized()
+	var steer := clampf(-r.heading.signed_angle_to(direction,up)*6,-1,1)
 	var earned: bool = r.original.drift_time > 1.5 if r.original else Racer.tier(r.charge) > 0
 	var hold: bool = r.air>0 or r.drift
 	if hold:

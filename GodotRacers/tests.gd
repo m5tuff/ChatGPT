@@ -29,7 +29,7 @@ func run():
 		front.phone = solo
 		front.buttons[1 if solo else 0].pressed.emit()
 		assert(front.page == "tracks" and front.game == null)
-		assert(front.buttons.size() == 2 and front.notice.text.begins_with("TIME TRIAL" if solo else "RACE"))
+		assert(front.buttons.size() == 4 and front.notice.text.begins_with("TIME TRIAL" if solo else "RACE"))
 		front.buttons[0].pressed.emit()
 		assert(front.page == "loading" and front.caption.text == "Loading")
 		var milestones: Array[float] = [front.progress.value]
@@ -257,7 +257,9 @@ func run():
 	var inland := [Vector3.FORWARD, Vector3.LEFT, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD]
 	for shot in 5:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
-		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
+		assert(int(game.tour.time/game.tour.SECONDS) == shot)
+		assert(game.ui.tour_bar.visible and game.ui.tour_bar.get_child_count() == 1)
+		assert(game.ui.tour_bar.get_child(0).text.to_lower().contains("skip"))
 		for frame in 16:
 			assert(game.tour.leaves.visible and game.tour.leaves.multimesh.mesh == game.leaves.mesh)
 			var visible_leaves := 0
@@ -291,7 +293,6 @@ func run():
 				assert(game.cam.position.y>10 and game.cam.fov == 53)
 				assert(game.cam.is_position_in_frustum(game.track.sample(790.0/1800)+Vector3.UP*6))
 			if shot==3:
-				assert(game.ui.tour_title.text=="04   /   Sunset Pier")
 				assert(game.cam.is_position_in_frustum(Vector3(-262,18,198)))
 				assert(game.cam.is_position_in_frustum(ride_bounds.get_center()))
 				var view:Vector3 = -game.cam.global_basis.z
