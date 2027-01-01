@@ -146,7 +146,7 @@ func _process(delta):
 	if modal.visible: return
 	if not get_window().has_focus(): dragging=false
 	elif not Input.is_key_pressed(KEY_CTRL):
-		var move := cam.basis.x*axis(KEY_D,KEY_A) + cam.basis.z*axis(KEY_S,KEY_W) + Vector3.UP*axis(KEY_Q,KEY_E)
+		var move := cam.basis.x*axis(KEY_D,KEY_A) + cam.basis.z*axis(KEY_S,KEY_W) + Vector3.UP*axis(KEY_E,KEY_Q)
 		if move.length_squared()>0.0:
 			var speed := 55.0 if Input.is_key_pressed(KEY_SHIFT) else (2.0 if Input.is_key_pressed(KEY_ALT) else 12.0)
 			cam.position+=move.normalized()*minf(delta,0.12)*speed
@@ -203,7 +203,7 @@ func draw_controls():
 	panel(hud,963,16,299,44,Color("0d1930ec"))
 	info=label(hud,"",980,16,276,44,16)
 	panel(hud,18,580,1244,126,Color("0d1930f9"))
-	label(hud,"DRAG   Look       W A S D   Move       Q / E   Up / down       WHEEL   Zoom       SHIFT   Fast       ALT   Slow       H   Hide UI",36,584,1075,31,15,MUTED)
+	label(hud,"DRAG   Look       W A S D   Move       Q / E   Down / up       WHEEL   Zoom       SHIFT   Fast       ALT   Slow       H   Hide UI",36,584,1075,31,15,MUTED)
 	label(hud,"Snap to original",36,616,156,36,17,MUTED)
 	label(hud,"Lock current",36,659,156,36,17,MINT)
 	for i in 5:

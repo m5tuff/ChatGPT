@@ -3,7 +3,7 @@
 This independent Godot 4.8 project records the starting camera of each Beach Track tour shot. Open the hosted tool at https://m5tuff.github.io/ChatGPT/BeachCamera/ or run the assembled project in Godot.
 
 - Use **Snap to original** or Shift + 1–5 for an unmodified first frame.
-- Drag to look, use WASD to fly, Q to rise and E to descend. Hold Shift to speed up or Alt to slow down. Scroll to adjust the vertical field of view. Shift + scroll makes smaller adjustments.
+- Drag to look, use WASD to fly, E to rise and Q to descend. Hold Shift to speed up or Alt to slow down. Scroll to adjust the vertical field of view. Shift + scroll makes smaller adjustments.
 - Press **H** to hide or restore the controls.
 - Click a slot under **Lock current** to capture your camera. **View** or 1–5 recalls a slot. Undo the last lock with Ctrl/Cmd + Z. History lasts for this session. Slots use local Godot storage where available.
 - **Export shots** includes all five cameras. Save JSON or copy the text before leaving. The 12 transform numbers are the world origin followed by the three Godot basis columns. No camera motion is recorded.

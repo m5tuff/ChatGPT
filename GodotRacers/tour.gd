@@ -8,6 +8,39 @@ var time := 0.0
 var beach := false
 const BEACH_TITLES := ["Castaway Cove", "Palm Rapids", "Shipwreck Reef", "Octopus Alley", "Starting Grid"]
 
+# Shot Studio first frames, in world space. Keep the lens fixed during each move.
+const BEACH_FOV := [51.0, 31.200002670288086, 41.0, 51.0, 41.79999542236328]
+const BEACH_OPENINGS := [
+	Transform3D(
+		Vector3(0.9431865215301514, 0.0, 0.3322637975215912),
+		Vector3(0.07324828952550888, 0.9753977656364441, -0.20792755484580994),
+		Vector3(-0.324089378118515, 0.2204522043466568, 0.9199820160865784),
+		Vector3(-159.94564819335938, -7.177786827087402, 364.5482482910156)),
+	Transform3D(
+		Vector3(0.464678555727005, 0.0, -0.8854794502258301),
+		Vector3(-0.1255798041820526, 0.989892303943634, -0.06590129435062408),
+		Vector3(0.8765292763710022, 0.1418212503194809, 0.4599817395210266),
+		Vector3(-20.036287307739258, 17.004852294921875, 176.4006805419922)),
+	Transform3D(
+		Vector3(0.9883525371551514, 0.0, 0.1521816849708557),
+		Vector3(0.019844092428684235, 0.9914618134498596, -0.12887857854366302),
+		Vector3(-0.15088233351707458, 0.13039737939834595, 0.9799137711524963),
+		Vector3(-233.00860595703125, -20.84612464904785, 286.52435302734375)),
+	Transform3D(
+		Vector3(-0.26576924324035645, 0.0, 0.9640367031097412),
+		Vector3(-0.1544305682182312, 0.9870859384536743, -0.042573995888233185),
+		Vector3(-0.9515870809555054, -0.1601915806531906, -0.2623370885848999),
+		Vector3(-248.67623901367188, -26.401525497436523, 159.6095733642578)),
+	Transform3D(
+		Vector3(0.9694686532020569, 0.0, -0.24521532654762268),
+		Vector3(-0.0057495771907269955, 0.9997251033782959, -0.02273118495941162),
+		Vector3(0.2451479136943817, 0.023447055369615555, 0.9692021608352661),
+		Vector3(6.088560581207275, 4.550472259521484, -34.550777435302734)),
+]
+# Camera-local travel in metres and distance to the initial point of interest.
+const BEACH_TRAVEL := [Vector3(6, 2, -11), Vector3(-9, 0, -12), Vector3(4, -1, -8), Vector3(-3, 0, -3), Vector3(-3, -0.5, -3)]
+const BEACH_DEPTH := [85, 125, 65, 36, 24]
+
 func titles() -> Array:
 	return BEACH_TITLES if beach else TITLES
 
@@ -50,32 +83,14 @@ func shot(camera: Camera3D, track, ui):
 	var eye: Vector3
 	var focus: Vector3
 	if beach:
-		match index:
-			0:
-				# Follow the submerged bend past the coral beds and the wreck.
-				var height: float = track.sea_level + 6.0
-				eye = Vector3(-115,height,344).lerp(Vector3(-94,height,325),u)
-				focus = Vector3(-130,-12,239)
-			1:
-				eye = Vector3(-95,17,159).lerp(Vector3(-109,12,143),u)
-				focus = Vector3(-151,9,92)
-			2:
-				# Descend to the break in the hull above the racing line.
-				eye = Vector3(-209,-24,248).lerp(Vector3(-220,-28,236),u)
-				focus = Vector3(-232,-27,203)
-			3:
-				eye = Vector3(-217,-24,134).lerp(Vector3(-211,-22,141),u)
-				focus = Vector3(-211,-21.6,163)
-			_:
-				eye = Vector3(-4.7,3.55,-36.8).lerp(Vector3(-1.3,2.4,-40.4),u)
-				focus = Vector3(0.6,1.98,-54)
-		camera.fov = [51,42,41,51,31][index]
-		camera.position = eye
-		camera.look_at(focus)
-		if index == 0:
-			camera.position -= camera.basis.x * 6.0
-			camera.rotate_y(deg_to_rad(-5.0))
-			camera.rotate_object_local(Vector3.RIGHT,deg_to_rad(-10.0))
+		var start: Transform3D = BEACH_OPENINGS[index]
+		camera.transform = start
+		camera.fov = BEACH_FOV[index]
+		camera.near = 0.05
+		camera.far = 4000.0
+		if u > 0.0:
+			camera.position += start.basis * BEACH_TRAVEL[index] * u
+			camera.look_at(start.origin - start.basis.z * BEACH_DEPTH[index])
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]
 		return
 	match index:
