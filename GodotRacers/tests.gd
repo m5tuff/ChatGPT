@@ -27,7 +27,10 @@ func run():
 	await check_gravity(front)
 	for solo in [true,false]:
 		front.phone = solo
-		front.launch(solo)
+		front.buttons[1 if solo else 0].pressed.emit()
+		assert(front.page == "tracks" and front.game == null)
+		assert(front.buttons.size() == 2 and front.notice.text.begins_with("TIME TRIAL" if solo else "RACE"))
+		front.buttons[0].pressed.emit()
 		assert(front.page == "loading" and front.caption.text == "Loading")
 		var milestones: Array[float] = [front.progress.value]
 		front.progress.value_changed.connect(func(amount: float):

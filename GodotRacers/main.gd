@@ -15,6 +15,16 @@ var pilots := []
 var items := preload("res://items.gd").new()
 var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
+var beach := false
+var best_key := "sunset_best"
+
+func use_beach(course):
+	track.free()
+	track = course
+	beach = true
+	best_key = "beach_best"
+	tour.beach = true
+
 var ui = preload("res://ui.gd").new()
 var cam := Camera3D.new()
 var chase_rig := preload("res://gravity/chase.gd").new()
@@ -154,134 +164,7 @@ func setup(report := Callable()):
 		await report.call("Mapping the road", 32)
 		await track.build(report)
 	add_child(track)
-	# Pool light under alternating pairs of recessed ceiling fixtures.
-	for i in range(447,505,14) if not OS.has_feature("web") else []:
-		var lamp := OmniLight3D.new()
-		lamp.position = track.sample(float(i) / track.sample_count) + Vector3.UP * 6.5
-		lamp.light_color = Color("ffbf70")
-		lamp.omni_range = 11
-		lamp.omni_attenuation = 0.6
-		lamp.light_energy = 1.2
-		track.add_child(lamp)
-	var sections := {
-		"Planting trees": [preload("res://island.glb"), preload("res://landmarks.glb")],
-		"Building the mountain pass": [preload("res://mountain.glb"), preload("res://alpine.glb")],
-		"Planting roadside gardens": [preload("res://verge.glb"), preload("res://park.glb")],
-		"Building city streets": [preload("res://cars.glb"), preload("res://boulevard.glb")],
-		"Setting up the harbor": [preload("res://coast.glb")],
-	}
-	var amount := 40
-	for section in sections:
-		if report.is_valid(): await report.call(section, amount)
-		for model in sections[section]:
-			track.add_child(model.instantiate())
-		amount += 2
-	if report.is_valid(): await report.call("Applying surface materials", 50)
-	var foliage := ShaderMaterial.new()
-	foliage.shader = preload("res://canopy.gdshader")
-	foliage.set_shader_parameter("boughs", preload("res://island_boughs.png"))
-	var skyline := ShaderMaterial.new()
-	skyline.shader = preload("res://alpine.gdshader")
-	skyline.set_shader_parameter("summits", preload("res://alpine_Summits.png"))
-	var cliff := ShaderMaterial.new()
-	cliff.shader = preload("res://outcrop.gdshader")
-	cliff.set_shader_parameter("granite", preload("res://mountain_Granite.png"))
-	cliff.set_shader_parameter("grass", preload("res://mountain_Meadow.png"))
-	var campus := ShaderMaterial.new()
-	campus.shader = preload("res://campus.gdshader")
-	campus.set_shader_parameter("shops",preload("res://boulevard_bay_shops.png"))
-	var asphalt := ShaderMaterial.new()
-	asphalt.shader = preload("res://road/asphalt.gdshader")
-	asphalt.set_shader_parameter("aggregate", preload("res://road/circuit_TarmacBase Color.png"))
-	asphalt.set_shader_parameter("grain", preload("res://road/circuit_TarmacNormal.png"))
-	asphalt.set_shader_parameter("indirect", preload("res://road/indirect.png"))
-	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
-	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
-	var lawns := {}
-	var paint = preload("res://scenery_finish.gd").new() if OS.has_feature("web") else null
-	for mesh in track.find_children("*","MeshInstance3D",true,false):
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-		if mesh.name in ["signal", "diode"]:
-			grid_lights.append(mesh)
-		elif mesh.name in ["Grid bloom","Gallery bloom","Beacon bloom"]:
-			var halo := ShaderMaterial.new()
-			halo.shader = preload("res://road/grid_glow.gdshader")
-			mesh.material_override = halo
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name == "Tarmac":
-			mesh.material_override = asphalt
-		elif mesh.name == "Sunberry":
-			# The island also contains towers and glass. Only shade its terrain.
-			for i in mesh.mesh.get_surface_count():
-				var material = mesh.mesh.surface_get_material(i)
-				if material.resource_name == "Wild meadow":
-					mesh.set_surface_override_material(i, _grass(material, false))
-		elif mesh.name in ["Meadow","Shoulder","verge","Beacon meadow"]:
-			mesh.material_override = _grass(mesh.mesh.surface_get_material(0), false)
-		elif mesh.name.begins_with("Greenway ") or mesh.name.begins_with("Avenue gardens ") or mesh.name == "Gardens":
-			var source = mesh.mesh.surface_get_material(0)
-			if not lawns.has(source):
-				lawns[source] = _grass(source, true)
-			mesh.material_override = lawns[source]
-		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
-			mesh.material_override = campus
-		elif mesh.name in ["Midway arrows","Pier","Pier regatta","Midway crown","Gelato gardens","Midway booths","Sunset carousel","Pier roller coaster","Festival LEDs","Festival host","Promenade festival audience"]:
-			# Shared atlas supplies a little fill on the pier and beneath the canopy, including on WebGL.
-			var lit := mesh.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-			lit.emission_enabled = true
-			lit.emission_texture = lit.albedo_texture
-			lit.emission_energy_multiplier = 1.15 if mesh.name == "Festival LEDs" else 0.26
-			mesh.material_override = lit
-		elif mesh.name.begins_with("Alpine ridge "):
-			mesh.material_override = skyline
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name in ["Beacon reef","Beacon tide pools","Capri headlands","East breakers","Falls ledge","Beacon Island","Fox garden","Mill banks","Mill shallows"]:
-			# Retain the painted architecture and foliage on mixed coastal meshes.
-			for surface in mesh.mesh.get_surface_count():
-				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
-					mesh.set_surface_override_material(surface,cliff)
-		elif mesh.name.begins_with("Mill arrows ") or mesh.name in ["Midway lamps","Pier bulbs","Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
-			var lens := StandardMaterial3D.new()
-			lens.albedo_color = Color("ffac2d")
-			lens.emission_enabled = true
-			# Share the double-sided glow shader already used by the scenery.
-			if OS.has_feature("web"): lens.cull_mode = BaseMaterial3D.CULL_DISABLED
-			lens.emission = Color("ffae32")
-			lens.emission_energy_multiplier = 2.8
-			if mesh.name == "Guardian light":
-				lens.albedo_color = Color("57eeff")
-				lens.emission = Color("31ceff")
-				lens.emission_energy_multiplier = 1.65
-			mesh.material_override = lens
-		elif mesh.name in ["Beacon falls","Mill stream"]:
-			var falls := ShaderMaterial.new()
-			falls.shader = preload("res://waterfall.gdshader")
-			falls.set_shader_parameter("mill_race",mesh.name == "Mill stream")
-			falls.set_shader_parameter("ripples",preload("res://ripples.png"))
-			mesh.material_override = falls
-			if mesh.name == "Mill stream":
-				_add_mill_effects()
-		elif mesh.name == "Bay water":
-			var water := ShaderMaterial.new()
-			water.shader = preload("res://ocean.gdshader")
-			water.set_shader_parameter("ripples",preload("res://ripples.png"))
-			mesh.material_override = water
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name == "Granite":
-			mesh.material_override = cliff
-		elif mesh.name.begins_with("Canopy_") or mesh.name == "Garden foliage":
-			mesh.material_override = foliage
-		elif mesh.name == "Spruce":
-			var spruce := foliage.duplicate() as ShaderMaterial
-			spruce.set_shader_parameter("boughs", preload("res://mountain_Spruce.png"))
-			spruce.set_shader_parameter("has_bark", false)
-			mesh.material_override = spruce
-		if paint: paint.apply(mesh)
-	if report.is_valid(): await report.call("Setting view distances", 52)
-	scenery.configure(track)
+	if not beach: await build_sunberry(report)
 	add_child(engine)
 	add_child(score)
 	for i in 4:
@@ -297,7 +180,7 @@ func setup(report := Callable()):
 		tones[hz] = make_tone(hz)
 	add_child(ui)
 	add_child(items)
-	items.setup(self)
+	items.setup(self,track.pickups if beach else null)
 	blackout.color = Color(0,0,0,0)
 	blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.hud.add_child(blackout)
@@ -358,6 +241,137 @@ func shade_track(report: Callable):
 	for car in cars: car.show()
 	leaves.show()
 	tour.time = 0.0
+
+func build_sunberry(report: Callable):
+	var renderer := RenderingServer.get_current_rendering_method()
+	# Pool light under alternating pairs of recessed ceiling fixtures.
+	for i in range(447,505,14) if not OS.has_feature("web") else []:
+		var lamp := OmniLight3D.new()
+		lamp.position = track.sample(float(i) / track.sample_count) + Vector3.UP * 6.5
+		lamp.light_color = Color("ffbf70")
+		lamp.omni_range = 11
+		lamp.omni_attenuation = 0.6
+		lamp.light_energy = 1.2
+		track.add_child(lamp)
+	var sections := {
+		"Planting trees": [load("res://island.glb"), load("res://landmarks.glb")],
+		"Building the mountain pass": [load("res://mountain.glb"), load("res://alpine.glb")],
+		"Planting roadside gardens": [load("res://verge.glb"), load("res://park.glb")],
+		"Building city streets": [load("res://cars.glb"), load("res://boulevard.glb")],
+		"Setting up the harbor": [load("res://coast.glb")],
+	}
+	var amount := 40
+	for section in sections:
+		if report.is_valid(): await report.call(section, amount)
+		for model in sections[section]:
+			track.add_child(model.instantiate())
+		amount += 2
+	if report.is_valid(): await report.call("Applying surface materials", 50)
+	var foliage := ShaderMaterial.new()
+	foliage.shader = load("res://canopy.gdshader")
+	foliage.set_shader_parameter("boughs", load("res://island_boughs.png"))
+	var skyline := ShaderMaterial.new()
+	skyline.shader = load("res://alpine.gdshader")
+	skyline.set_shader_parameter("summits", load("res://alpine_Summits.png"))
+	var cliff := ShaderMaterial.new()
+	cliff.shader = load("res://outcrop.gdshader")
+	cliff.set_shader_parameter("granite", load("res://mountain_Granite.png"))
+	cliff.set_shader_parameter("grass", load("res://mountain_Meadow.png"))
+	var campus := ShaderMaterial.new()
+	campus.shader = load("res://campus.gdshader")
+	campus.set_shader_parameter("shops",load("res://boulevard_bay_shops.png"))
+	var asphalt := ShaderMaterial.new()
+	asphalt.shader = load("res://road/asphalt.gdshader")
+	asphalt.set_shader_parameter("aggregate", load("res://road/circuit_TarmacBase Color.png"))
+	asphalt.set_shader_parameter("grain", load("res://road/circuit_TarmacNormal.png"))
+	asphalt.set_shader_parameter("indirect", load("res://road/indirect.png"))
+	asphalt.set_shader_parameter("baked_bounce", renderer != "forward_plus")
+	asphalt.set_shader_parameter("baked_lamps",OS.has_feature("web"))
+	var lawns := {}
+	var paint = load("res://scenery_finish.gd").new() if OS.has_feature("web") else null
+	for mesh in track.find_children("*","MeshInstance3D",true,false):
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		if mesh.name in ["signal", "diode"]:
+			grid_lights.append(mesh)
+		elif mesh.name in ["Grid bloom","Gallery bloom","Beacon bloom"]:
+			var halo := ShaderMaterial.new()
+			halo.shader = load("res://road/grid_glow.gdshader")
+			mesh.material_override = halo
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name == "Tarmac":
+			mesh.material_override = asphalt
+		elif mesh.name == "Sunberry":
+			# The island also contains towers and glass. Only shade its terrain.
+			for i in mesh.mesh.get_surface_count():
+				var material = mesh.mesh.surface_get_material(i)
+				if material.resource_name == "Wild meadow":
+					mesh.set_surface_override_material(i, _grass(material, false))
+		elif mesh.name in ["Meadow","Shoulder","verge","Beacon meadow"]:
+			mesh.material_override = _grass(mesh.mesh.surface_get_material(0), false)
+		elif mesh.name.begins_with("Greenway ") or mesh.name.begins_with("Avenue gardens ") or mesh.name == "Gardens":
+			var source = mesh.mesh.surface_get_material(0)
+			if not lawns.has(source):
+				lawns[source] = _grass(source, true)
+			mesh.material_override = lawns[source]
+		elif mesh.mesh.get_surface_count() == 1 and mesh.mesh.surface_get_material(0) != null and mesh.mesh.surface_get_material(0).resource_name == "Shopfronts":
+			mesh.material_override = campus
+		elif mesh.name in ["Midway arrows","Pier","Pier regatta","Midway crown","Gelato gardens","Midway booths","Sunset carousel","Pier roller coaster","Festival LEDs","Festival host","Promenade festival audience"]:
+			# Shared atlas supplies a little fill on the pier and beneath the canopy, including on WebGL.
+			var lit := mesh.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+			lit.emission_enabled = true
+			lit.emission_texture = lit.albedo_texture
+			lit.emission_energy_multiplier = 1.15 if mesh.name == "Festival LEDs" else 0.26
+			mesh.material_override = lit
+		elif mesh.name.begins_with("Alpine ridge "):
+			mesh.material_override = skyline
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name in ["Beacon reef","Beacon tide pools","Capri headlands","East breakers","Falls ledge","Beacon Island","Fox garden","Mill banks","Mill shallows"]:
+			# Retain the painted architecture and foliage on mixed coastal meshes.
+			for surface in mesh.mesh.get_surface_count():
+				if mesh.mesh.surface_get_material(surface).resource_name in ["granite","stone","slate","chalk"]:
+					mesh.set_surface_override_material(surface,cliff)
+		elif mesh.name.begins_with("Mill arrows ") or mesh.name in ["Midway lamps","Pier bulbs","Beacon lens","Guardian light","Mill lanterns","Arcade lights","Terrace lights"]:
+			var lens := StandardMaterial3D.new()
+			lens.albedo_color = Color("ffac2d")
+			lens.emission_enabled = true
+			# Share the double-sided glow shader already used by the scenery.
+			if OS.has_feature("web"): lens.cull_mode = BaseMaterial3D.CULL_DISABLED
+			lens.emission = Color("ffae32")
+			lens.emission_energy_multiplier = 2.8
+			if mesh.name == "Guardian light":
+				lens.albedo_color = Color("57eeff")
+				lens.emission = Color("31ceff")
+				lens.emission_energy_multiplier = 1.65
+			mesh.material_override = lens
+		elif mesh.name in ["Beacon falls","Mill stream"]:
+			var falls := ShaderMaterial.new()
+			falls.shader = load("res://waterfall.gdshader")
+			falls.set_shader_parameter("mill_race",mesh.name == "Mill stream")
+			falls.set_shader_parameter("ripples",load("res://ripples.png"))
+			mesh.material_override = falls
+			if mesh.name == "Mill stream":
+				_add_mill_effects()
+		elif mesh.name == "Bay water":
+			var water := ShaderMaterial.new()
+			water.shader = load("res://ocean.gdshader")
+			water.set_shader_parameter("ripples",load("res://ripples.png"))
+			mesh.material_override = water
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif mesh.name == "Granite":
+			mesh.material_override = cliff
+		elif mesh.name.begins_with("Canopy_") or mesh.name == "Garden foliage":
+			mesh.material_override = foliage
+		elif mesh.name == "Spruce":
+			var spruce := foliage.duplicate() as ShaderMaterial
+			spruce.set_shader_parameter("boughs", load("res://mountain_Spruce.png"))
+			spruce.set_shader_parameter("has_bark", false)
+			mesh.material_override = spruce
+		if paint: paint.apply(mesh)
+	if report.is_valid(): await report.call("Setting view distances", 52)
+	scenery.configure(track)
 
 func _add_mill_effects():
 	var mist := ShaderMaterial.new()
@@ -436,7 +450,7 @@ func set_flythrough(enabled: bool):
 	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
 	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
 	scenery.set_flythrough(enabled)
-	tour.leaves.visible = enabled
+	tour.leaves.visible = enabled and not beach
 
 func end_tour():
 	set_flythrough(false)
@@ -467,7 +481,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	if DisplayServer.get_name() != "headless":
 		await warm_effects()
 		progress.value = 81
-		if OS.has_feature("web"):
+		if OS.has_feature("web") and not beach:
 			stage.text = "Shading the tunnel"
 			var samples := [407,442,480,506]
 			for i in samples.size():
@@ -483,10 +497,10 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	leaves.hide()
 	set_flythrough(true)
 	ui.tour_bar.show()
-	var count: int = tour.TITLES.size()
+	var count: int = tour.titles().size()
 	# Visit shots in reverse order so the final frame is the opening view.
 	for i in range(count-1,-1,-1):
-		stage.text = "Preparing " + tour.TITLES[i]
+		stage.text = "Preparing " + tour.titles()[i]
 		for fraction in [0.999,0.0]:
 			tour.time = (i+fraction)*tour.SECONDS
 			tour.shot(cam,track,ui)
@@ -623,16 +637,16 @@ func _input(event):
 func _process(delta):
 	if state != "loading": scenery.turn_mills(delta)
 	_update_view(delta)
-	if scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
+	if not beach and scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
 func _update_view(delta):
 	if state == "loading": return
 	var sample_index:float = fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0
-	tunnel_audio.update(sample_index if state == "race" and ui.sound else 0.0)
+	tunnel_audio.update(sample_index if not beach and state == "race" and ui.sound else 0.0)
 	tour.mix_region(delta, sample_index, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
-		if tour.time >= tour.SECONDS * tour.TITLES.size():
+		if tour.time >= tour.SECONDS * tour.titles().size():
 			tour.cue.stop()
 			ui.tour_bar.hide()
 			set_flythrough(false)
@@ -748,10 +762,10 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		state = "finish"
 		var result := "PLACE %d / 4" % rank
 		if trial:
-			var best:float = record.get_value("trial","sunset_best",INF)
+			var best:float = record.get_value("trial",best_key,INF)
 			result = "NEW BEST!" if elapsed<best else "BEST %.2f s" % best
 			if elapsed<best and persist_records:
-				record.set_value("trial","sunset_best",elapsed)
+				record.set_value("trial",best_key,elapsed)
 				record.save("user://sunberry_gp.cfg")
 		ui.finish("%s   •   %.2f s" % [result,elapsed])
 		beep(1300)

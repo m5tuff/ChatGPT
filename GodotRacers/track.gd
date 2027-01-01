@@ -31,25 +31,9 @@ func build(report := Callable()) -> void:
 		pads.append(float(index)/sample_count)
 	for v in data:
 		_points.append(Vector3(v[0], v[1], v[2]))
-	_points.append(_points[0])
-	# Index each segment in every cell within kart, projectile and wheel
-	# reach. Queries far beyond the pavement can still use the full loop.
-	for p in _points: _flat.append(Vector2(p.x,p.z))
-	for i in sample_count:
-		# The open beach and pier span far more cells than ordinary road.
-		if report.is_valid() and i >= 1380 and i <= 1665 and (i-1380)%40 == 0:
-			await report.call("Mapping the beach", 34.0+(i-1380)/60.0)
-		length += _points[i].distance_to(_points[i+1])
-		var reach := 120.0 if i >= 1380 and i <= 1665 else REACH
-		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
-		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*reach)/CELL).floor()
-		for x in range(int(low.x),int(high.x)+1):
-			for y in range(int(low.y),int(high.y)+1):
-				var key := Vector2i(x,y)
-				if not _cells.has(key): _cells[key] = []
-				_cells[key].append(i)
+	await index_route(report, true)
 	if report.is_valid(): await report.call("Mapping the boardwalk", 39)
-	add_child(preload("res://road/circuit.glb").instantiate())
+	add_child(load("res://road/circuit.glb").instantiate())
 	var route: Array = JSON.parse_string(FileAccess.get_file_as_string("res://road/bridge.json"))
 	for v in route:
 		bridge.append(Vector3(v[0],v[1],v[2]))
@@ -69,6 +53,25 @@ func build(report := Callable()) -> void:
 	for spec in ISLANDS:
 		var loc := _park_point(spec[0],spec[1])
 		_islands.append(Vector3(loc.x,spec[2],loc.z))
+
+func index_route(report: Callable, pier := false):
+	_points.append(_points[0])
+	# Index each segment in every cell within kart, projectile and wheel
+	# reach. Queries far beyond the pavement can still use the full loop.
+	for p in _points: _flat.append(Vector2(p.x,p.z))
+	for i in sample_count:
+		# The open beach and pier span far more cells than ordinary road.
+		if report.is_valid() and pier and i >= 1380 and i <= 1665 and (i-1380)%40 == 0:
+			await report.call("Mapping the beach", 34.0+(i-1380)/60.0)
+		length += _points[i].distance_to(_points[i+1])
+		var reach := 120.0 if pier and i >= 1380 and i <= 1665 else REACH
+		var low := ((_flat[i].min(_flat[i+1])-Vector2.ONE*reach)/CELL).floor()
+		var high := ((_flat[i].max(_flat[i+1])+Vector2.ONE*reach)/CELL).floor()
+		for x in range(int(low.x),int(high.x)+1):
+			for y in range(int(low.y),int(high.y)+1):
+				var key := Vector2i(x,y)
+				if not _cells.has(key): _cells[key] = []
+				_cells[key].append(i)
 
 func sample(t: float) -> Vector3:
 	var u := fposmod(t, 1.0) * (_points.size() - 1)

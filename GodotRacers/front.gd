@@ -19,6 +19,7 @@ var page := ""
 var phone := preload("res://touch_drive.gd").mobile()
 var fullscreen_label: Label
 var notice: Label
+var back_button: Button
 var lab_button: Button
 var import_button: Button
 var picker := preload("res://custom/picker.gd").new()
@@ -29,6 +30,8 @@ var hint: Label
 var pattern: Pattern
 var game
 var packed_track: PackedScene
+var loaded_parts := {}
+
 var progress: ProgressBar
 var caption: Label
 var loading_stage: Label
@@ -197,7 +200,7 @@ func _input(event):
 	if page == "splash" and event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		menu()
-	elif page in ["options","import_error"] and event.is_action_pressed("ui_cancel"):
+	elif page in ["options","import_error","tracks"] and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		menu()
 
@@ -206,7 +209,7 @@ func layout():
 	var area := get_viewport().get_visible_rect().size
 	var tall := area.y > area.x
 	var factor := minf(1.0,area.x/1280)
-	if tall and page in ["menu","options","splash"]: factor = minf(0.9,area.y/1200)
+	if tall and page in ["menu","options","splash","tracks"]: factor = minf(0.9,area.y/1200)
 	screen.scale = Vector2.ONE*factor
 	screen.position = (area-screen.size*factor)/2
 	pattern.scale = area/screen.size
@@ -214,6 +217,12 @@ func layout():
 		splash_button.size = area/factor
 		splash_button.position = -screen.position/factor
 		hint.position = splash_button.size/2+Vector2(0,190)-hint.size/2
+	if page == "tracks":
+		heading.position.y = (-75 if tall else 122)-heading.size.y/2
+		notice.position.y = (-152 if tall else 49)-notice.size.y/2
+		for i in buttons.size():
+			buttons[i].position = Vector2(388,31+i*391) if tall else Vector2(106+i*564,223)
+		back_button.position.y = 834 if tall else 620
 	if page in ["menu","options"]:
 		if page == "menu":
 			heading.position.y = -116 if tall else 150
@@ -369,7 +378,7 @@ func menu(show_options := false):
 		btn.add_child(badge)
 		label = text(btn,["Race","Time Trial","Options"][i],Vector2(160,205),58,Color.WHITE,13)
 		if i == 2: btn.pressed.connect(menu.bind(true))
-		else: btn.pressed.connect(launch.bind(i == 1))
+		else: btn.pressed.connect(choose_track.bind(i == 1))
 		label.pivot_offset = label.size/2
 		btn.focus_entered.connect(func():
 			spring(btn,1.085)
@@ -388,6 +397,78 @@ func menu(show_options := false):
 	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,610),24,INK)
 	import_button = pill_button("Import Custom Track",Vector2(18,648),288,picker.choose)
 	lab_button = pill_button("Gravity Lab",Vector2(1082,648),180,launch_lab)
+
+func beach_available() -> bool:
+	return ResourceLoader.exists("res://tracks/beach.glb") and FileAccess.file_exists("res://road/beach.json")
+
+func choose_track(trial: bool):
+	clear("tracks")
+	heading = text(screen,"Choose a track",Vector2(640,122),78,Color.WHITE,18)
+	notice = text(screen,"TIME TRIAL    /    3 LAPS" if trial else "RACE    /    3 LAPS",Vector2(640,49),28,INK)
+	var courses := [
+		["Sunberry Bay",preload("res://tracks/sunberry.svg"),Color("1465d8")],
+		["Beach Track",preload("res://tracks/beach.svg"),Color("009b88")],
+	]
+	for i in courses.size():
+		var card := Button.new()
+		screen.add_child(card)
+		buttons.append(card)
+		card.size = Vector2(504,336)
+		card.pivot_offset = card.size/2
+		card.position = Vector2(106+i*564,223)
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var frame := StyleBoxFlat.new()
+		frame.set_corner_radius_all(26)
+		frame.shadow_color = Color("ae690968")
+		frame.shadow_offset = Vector2(0,10)
+		frame.shadow_size = 3
+		frame.bg_color = courses[i][2]
+		frame.border_color = Color.WHITE
+		frame.set_border_width_all(7)
+		for state in ["normal","hover","pressed"]:
+			card.add_theme_stylebox_override(state,frame)
+		var focus := StyleBoxFlat.new()
+		focus.set_expand_margin_all(6)
+		focus.set_corner_radius_all(31)
+		focus.set_border_width_all(6)
+		focus.draw_center = false
+		focus.border_color = INK
+		card.add_theme_stylebox_override("focus",focus)
+		var mask := Panel.new()
+		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		mask.position = Vector2(10,10)
+		mask.size = Vector2(484,230)
+		var corners := StyleBoxFlat.new()
+		corners.set_corner_radius_all(16)
+		corners.bg_color = Color.WHITE
+		mask.add_theme_stylebox_override("panel",corners)
+		card.add_child(mask)
+		var picture := TextureRect.new()
+		picture.texture = courses[i][1]
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.size = mask.size
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.add_child(picture)
+		text(card,courses[i][0],Vector2(252,281),52,Color.WHITE,11)
+		card.focus_entered.connect(spring.bind(card,1.05))
+		card.focus_exited.connect(spring.bind(card,1.0))
+		card.mouse_entered.connect(card.grab_focus)
+		card.button_down.connect(spring.bind(card,0.96))
+		card.button_up.connect(spring.bind(card,1.05))
+		if i == 1 and not beach_available():
+			card.disabled = true
+			card.focus_mode = Control.FOCUS_NONE
+			card.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			card.add_theme_stylebox_override("disabled",frame)
+			card.modulate = Color(0.86,0.86,0.86)
+			text(card,"Awaiting track files",Vector2(252,202),27,Color.WHITE,10)
+		else:
+			card.pressed.connect(launch.bind(trial,i))
+		card.scale = Vector2.ONE*0.65
+		if i == 0: card.grab_focus()
+		spring(card,1.05 if i==0 else 1.0,i*0.065)
+	back_button = pill_button("Back",Vector2(537,620),206,menu)
 
 func pill_button(title: String,pos: Vector2,width: int,action: Callable) -> Button:
 	var button := Button.new()
@@ -585,8 +666,11 @@ func begin_loading(title: String) -> LoadingWheel:
 	progress.value = 5
 	return wheel
 
-func launch(trial: bool):
-	if page != "menu": return
+func launch(trial: bool, course := 0):
+	if page not in ["menu","tracks"]: return
+	if course == 1 and not beach_available():
+		load_failed()
+		return
 	var wheel := begin_loading("Preparing the race")
 	if sound and OS.has_feature("web"):
 		for i in 3:
@@ -595,18 +679,26 @@ func launch(trial: bool):
 	else:
 		await get_tree().create_timer(0.35).timeout
 	# The single-threaded web export needs a draw opportunity between imports.
-	# Hold the resources until the race script's preloads take ownership.
-	if not packed_track:
-		var assets := []
+	# Keep the GLBs across restarts. Only load models for the selected course.
+	var parts := TRACK_PARTS
+	if course == 1:
+		parts = {"tracks/beach": "Loading Beach Track"}
 		for part in TRACK_PARTS:
-			loading_stage.text = TRACK_PARTS[part]
-			await get_tree().process_frame
-			var asset := load("res://%s.glb" % part)
-			if not asset:
-				load_failed()
-				return
-			assets.append(asset)
-			progress.value = 5 + 23.0*assets.size()/TRACK_PARTS.size()
+			if part.begins_with("karts/"): parts[part] = TRACK_PARTS[part]
+	var pending := []
+	for part in parts:
+		if not loaded_parts.has(part): pending.append(part)
+	for i in pending.size():
+		var part: String = pending[i]
+		loading_stage.text = parts[part]
+		await get_tree().process_frame
+		var asset := load("res://%s.glb" % part)
+		if not asset:
+			load_failed()
+			return
+		loaded_parts[part] = asset
+		progress.value = 5 + 23.0*(i+1)/pending.size()
+	if not packed_track:
 		loading_stage.text = "Loading race systems"
 		await get_tree().process_frame
 		packed_track = load(TRACK)
@@ -615,6 +707,7 @@ func launch(trial: bool):
 			return
 	await loading_step("Preparing sky and lighting", 30)
 	game = packed_track.instantiate()
+	if course == 1: game.use_beach(load("res://tracks/beach.gd").new())
 	game.ui.phone = phone
 	game.ui.sound = sound
 	game.ui.experimental.set_pressed_no_signal(experimental_handling)

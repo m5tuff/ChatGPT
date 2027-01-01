@@ -80,9 +80,9 @@ func update_positions(game) -> void:
 
 func _draw() -> void:
 	if route.is_empty(): return
-	draw_polyline(branch,INK,9,true)
+	if branch.size() > 1: draw_polyline(branch,INK,9,true)
 	draw_mesh(ribbon,null)
-	draw_polyline(branch,Color.WHITE,5,true)
+	if branch.size() > 1: draw_polyline(branch,Color.WHITE,5,true)
 	for i in draw_order:
 		var at := icons[i]
 		var r := 19.0 if i==0 else 15.0
