@@ -43,6 +43,7 @@ func build(report := Callable()) -> void:
 		part.visibility_range_end = 145
 		part.visibility_range_end_margin = 8
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plant_reef(model)
 	for p in route.pads:
 		pads.append(float(p[0])/sample_count)
 		pad_offsets.append(p[1])
@@ -165,3 +166,42 @@ func water_view(cam: Camera3D,env: Environment,sun: DirectionalLight3D):
 	env.fog_sky_affect = lerpf(0.035,1,depth)
 	env.fog_light_color = Color("a6c8f2").lerp(Color("249bab"),depth)
 	sun.light_color = Color("ffdaa6").lerp(Color("9de8ff"),depth)
+
+# Group sea fans in one draw on the existing sponge beds flanking the bridge.
+func plant_reef(model: Node3D):
+	var fan := model.find_child("coral05*",true,false) as MeshInstance3D
+	var bounds := fan.mesh.get_aabb()
+	var base := bounds.get_center() - Vector3.UP*bounds.size.y*0.42
+	var beds := []
+	for sponge in model.find_children("coral_sponge*", "MeshInstance3D", true, false):
+		var center: Vector3 = model.transform * sponge.transform * sponge.mesh.get_aabb().get_center()
+		if center.z > 219 and center.z < 319 and center.x > -190 and center.x < -72:
+			beds.append(center)
+	var reef := MultiMeshInstance3D.new()
+	reef.name = "BridgeReef"
+	reef.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	reef.visibility_range_end = 210
+	var fans := MultiMesh.new()
+	fans.transform_format = MultiMesh.TRANSFORM_3D
+	fans.use_colors = true
+	fans.mesh = fan.mesh
+	fans.instance_count = beds.size()*2
+	var palette := [Color("ff566c"),Color("ff9c36"),Color("fb55ad"),Color("ff7350"),Color("ffdc77")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 783
+	for i in fans.instance_count:
+		var height := rng.randf_range(4.5,8.5) if i%2 == 0 else rng.randf_range(2.5,5)
+		var basis_fan := Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*height/bounds.size.y)
+		var anchor: Vector3 = beds[i/2] + Vector3(1.45 if i%2 else -1.45,0,rng.randf_range(-1,1))
+		fans.set_instance_transform(i,Transform3D(basis_fan,anchor-basis_fan*base))
+		fans.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
+	var tint := StandardMaterial3D.new()
+	tint.vertex_color_use_as_albedo = true
+	tint.vertex_color_is_srgb = true
+	tint.roughness = 0.8
+	tint.emission_enabled = true
+	tint.emission = Color("7c183e")
+	tint.emission_energy_multiplier = 0.3
+	reef.material_override = tint
+	reef.multimesh = fans
+	add_child(reef)

@@ -52,9 +52,9 @@ func shot(camera: Camera3D, track, ui):
 	if beach:
 		match index:
 			0:
-				# Track across the masts, revealing the hillside behind the wreck.
-				eye = Vector3(-294,22,295).lerp(Vector3(-270,15,305),u)
-				focus = Vector3(-225,4,201)
+				# Follow the submerged bend past the coral beds and the wreck.
+				eye = Vector3(-115,46,344).lerp(Vector3(-94,36,325),u)
+				focus = Vector3(-152,-12,248)
 			1:
 				eye = Vector3(-95,17,159).lerp(Vector3(-109,12,143),u)
 				focus = Vector3(-151,9,92)
@@ -68,7 +68,7 @@ func shot(camera: Camera3D, track, ui):
 			_:
 				eye = Vector3(-4.7,3.55,-36.8).lerp(Vector3(-1.3,2.4,-40.4),u)
 				focus = Vector3(0.6,1.98,-54)
-		camera.fov = [40,42,41,51,31][index]
+		camera.fov = [51,42,41,51,31][index]
 		camera.position = eye
 		camera.look_at(focus)
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]
