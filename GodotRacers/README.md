@@ -12,6 +12,21 @@ The white minimap follows the road width and circuit with a gold rim around your
 
 Both renderers use ACES tone mapping, ambient occlusion, filtered sun shadows and backlit foliage. Desktop Forward+ adds HDR rendering, SDFGI, screen-space indirect lighting and reflections, and thin volumetric fog. The WebGL build uses a cool ambient fill and approximates bounced light on asphalt with a texture baked from the track scenery. Display output is tone-mapped SDR. Regenerate the road lighting after changing the route or scenery, before reimporting in Godot.
 
+## Import Custom Track
+
+Choose **Import Custom Track** at the bottom left of the menu. Select a local `.blend` or self-contained `.glb` to start a solo test drive. The file stays on your device. Try [the editable example](../RacersArt/CustomTrackExample.blend) for a loop with a ramp, barriers and seven pickups.
+
+- Model at one Blender unit per metre, with **+Z up** and the road heading **+Y** from the world origin **(0, 0, 0)**. Leave room for the kart at the origin.
+- Include a visible road mesh. The game builds two-sided collision from visible mesh faces, including walls, ramps and scenery. No separate collision objects, start marker or waypoints are required.
+- Place optional Empties named `Item_01`, `Item_02` and so on at road height. Each creates one respawning item box. Number each Empty explicitly. Blender's automatic `.001` suffix does not count.
+- Use the race controls, **R** to return to the start, and **Esc** to exit. To refresh after an edit, save and import again. Custom tracks have no AI or lap counting.
+
+The desktop game can run Blender in the background with script auto-execution disabled to evaluate your track. Set `BLENDER_BIN` to the Blender executable if it is outside your PATH. Only open files you trust.
+
+The browser and desktops without Blender read static mesh data directly. Tested with Blender 4.3 and 5.3. Apply modifiers, convert curves to meshes, and realize instances before saving a copy. The direct reader uses the first viewport material colour per mesh. For textures or procedural geometry, export a single GLB with modifiers applied and Empties included. Keep the file and unpacked Blender data under 192 MiB and the scene at or below 500,000 triangles.
+
+Run `godot --headless --script custom/checks.gd` from the project directory to check the example. Append `-- --native` to exercise the desktop import path with Blender installed.
+
 ## Race items
 
 Drive through the blue question boxes before the tunnel, on the city approach, on the shopping straight or near the Ferris wheel. The wheel spins for 1.15 seconds. Each racer draws all four prizes in shuffled order before the set refreshes. The last prize cannot immediately repeat. Activating Turbo or starting a Grapple charge frees the slot immediately. Boxes return after 2.5 seconds. Time Trial has no items.

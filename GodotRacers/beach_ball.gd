@@ -124,7 +124,7 @@ func advance(s,dt:float,items) -> bool:
 		s.deflate = maxf(0,s.deflate-dt)
 		var k: float = maxf(0.01,s.deflate/DEFLATE)
 		s.node.basis = Basis.from_scale(Vector3(k,k*k,k))*roll
-		var floor_y: float = game.track.sample(game.track.closest_meters(p)/game.track.length).y
+		var floor_y: float = game.track.ground_y(p)
 		s.node.position.y = lerpf(floor_y+k*k,p.y,k)
 		for burst in bursts:
 			if burst.visible:
@@ -133,7 +133,7 @@ func advance(s,dt:float,items) -> bool:
 		return s.deflate <= 0
 	s.velocity.y -= 19*dt
 	var next: Vector3 = p+s.velocity*dt
-	for i in 4:
+	for i in game.racers.size():
 		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
 		var center: Vector3 = game.cars[i].position+Vector3.UP
 		var closest := Geometry3D.get_closest_point_to_segment(center,p,next)
@@ -145,15 +145,15 @@ func advance(s,dt:float,items) -> bool:
 		s.velocity.y = 6.8
 		next = p+s.velocity*dt
 		_impact(s,center+outward,outward)
-	var t: float = game.track.closest_meters(next)/game.track.length
-	var normal: Vector3 = game.track.wall_normal(next,t,1.0)
-	if not normal.is_zero_approx():
-		next = game.track.constrain(next,t,1.0)
+	var contact: Dictionary = game.track.ball_contact(p,next)
+	if not contact.is_empty():
+		var normal: Vector3 = contact.normal
+		next = contact.point
 		if s.velocity.dot(normal)>0:
 			s.velocity = s.velocity.bounce(normal)*0.96
 			s.strikes += 1
 			_impact(s,next+normal,-normal)
-	var ground: float = game.track.surface_y(next,t)
+	var ground: float = game.track.ground_y(next)
 	if next.y <= ground+1:
 		next.y = ground+1
 		s.velocity.y = clampf(absf(s.velocity.y)*0.88,5.5,8.0)

@@ -46,7 +46,7 @@ func release(game,r):
 	age = 0
 
 func strike(kit,i:int,a:Vector3,b:Vector3,radius:float):
-	for j in 4:
+	for j in kit.game.racers.size():
 		if i == j or struck & (1<<j): continue
 		var p:Vector3 = kit.game.cars[j].position+Vector3.UP
 		var closest := Geometry3D.get_closest_point_to_segment(p,a,b) if a != b else a
@@ -76,13 +76,12 @@ func advance(kit,i:int,dt:float):
 			var target := anchor
 			if target == Vector3.INF:
 				target = car+direction*reach
-				var t:float = game.track.closest_meters(target)/game.track.length
-				target.y = game.track.surface_y(target,t)+1.2
+				target.y = game.track.ground_y(target)+1.2
 			pos = (car+Vector3.UP*1.25).lerp(target,u)
 			var wall:Vector3 = game.track.obstruction(tip,pos)
 			if wall != Vector3.INF and anchor == Vector3.INF:
 				pos = wall
-				if charge>=0.15 and wall.y>game.track.surface_y(wall,game.track.closest_meters(wall)/game.track.length)+0.2:
+				if charge>=0.15 and wall.y>game.track.ground_y(wall)+0.2:
 					anchor = wall
 				u = 1
 			strike(kit,i,tip,pos,1.95)
@@ -107,7 +106,7 @@ func advance(kit,i:int,dt:float):
 			var base:Vector3 = car+direction*reach
 			var edge:Vector3 = game.track.obstruction(car+Vector3.UP*1.2,base+Vector3.UP*1.2)
 			if edge != Vector3.INF: base = edge
-			base.y = game.track.surface_y(base,game.track.closest_meters(base)/game.track.length)+0.87
+			base.y = game.track.ground_y(base)+0.87
 			pos = base+Vector3.UP*(sin(PI*u)*4.1)
 			pitch = sin(PI*u)*0.95
 			scale_factor = lerpf(0.44,1,u)

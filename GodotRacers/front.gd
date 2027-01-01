@@ -20,6 +20,8 @@ var phone := preload("res://touch_drive.gd").mobile()
 var fullscreen_label: Label
 var notice: Label
 var lab_button: Button
+var import_button: Button
+var picker := preload("res://custom/picker.gd").new()
 var heading: Control
 var buttons: Array[Button] = []
 var splash_button: Button
@@ -101,6 +103,9 @@ class Badge extends Control:
 				disc(Vector2.ZERO,18,gold)
 
 func _ready():
+	add_child(picker)
+	picker.picked.connect(import_track)
+	picker.failed.connect(import_error)
 	apply_graphics()
 	add_child(screen)
 	screen.size = Vector2(1280,720)
@@ -192,7 +197,7 @@ func _input(event):
 	if page == "splash" and event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		menu()
-	elif page == "options" and event.is_action_pressed("ui_cancel"):
+	elif page in ["options","import_error"] and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		menu()
 
@@ -221,8 +226,9 @@ func layout():
 			else:
 				btn.position = Vector2(455,-5+i*145) if tall else option_position(i)
 		if page == "menu":
-			notice.position.y = 854 if tall else 645
+			notice.position.y = 851 if tall else 596
 			lab_button.position = (area-screen.position)/factor-lab_button.size-Vector2(18,18)
+			import_button.position = Vector2(18-screen.position.x/factor, lab_button.position.y)
 
 func fullscreen() -> bool:
 	if OS.has_feature("web"): return JavaScriptBridge.eval("!!(document.fullscreenElement || document.webkitFullscreenElement)")
@@ -379,23 +385,73 @@ func menu(show_options := false):
 		btn.scale = Vector2.ONE*0.55
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
-	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(542 if not phone else 640,656),24,INK)
-	lab_button = Button.new()
-	lab_button.text = "Gravity Lab"
-	lab_button.add_theme_font_override("font",FONT)
-	lab_button.add_theme_font_size_override("font_size",26)
+	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,610),24,INK)
+	import_button = pill_button("Import Custom Track",Vector2(18,648),288,picker.choose)
+	lab_button = pill_button("Gravity Lab",Vector2(1082,648),180,launch_lab)
+
+func pill_button(title: String,pos: Vector2,width: int,action: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.add_theme_font_override("font",FONT)
+	button.add_theme_font_size_override("font_size",26)
 	for state in ["normal","hover","focus","pressed"]:
 		var pill := StyleBoxFlat.new()
 		pill.set_corner_radius_all(26)
 		pill.bg_color = INK if state=="normal" else Color("6244cd")
 		pill.set_border_width_all(3)
 		pill.border_color = Color.WHITE
-		lab_button.add_theme_stylebox_override(state,pill)
-	lab_button.position = Vector2(1082,648)
-	lab_button.size = Vector2(180,54)
-	lab_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	lab_button.pressed.connect(launch_lab)
-	screen.add_child(lab_button)
+		button.add_theme_stylebox_override(state,pill)
+	button.position = pos
+	button.size = Vector2(width,54)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.pressed.connect(action)
+	screen.add_child(button)
+	return button
+
+func import_error(reason: String):
+	clear("import_error")
+	logo(176,0.65)
+	text(screen,"Couldn’t load track",Vector2(640,337),48,INK)
+	var detail := text(screen,reason,Vector2.ZERO,28,INK)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.size = Vector2(800,112)
+	detail.position = Vector2(240,390)
+	pill_button("Back to menu",Vector2(520,536),240,menu).grab_focus()
+
+func import_track(path: String,bytes: PackedByteArray):
+	if page != "menu": return
+	var wheel := begin_loading("Reading custom track")
+	var converter := preload("res://custom/convert.gd").new()
+	await loading_step("Converting track geometry",22)
+	var model: Node3D
+	if OS.has_feature("web") or not bytes.is_empty():
+		model = converter.decode(path.get_extension().to_lower(),bytes)
+	else:
+		model = await converter.desktop(path,get_tree())
+	if not model:
+		import_error(converter.error)
+		return
+	await loading_step("Building collision meshes",55)
+	game = load("res://custom/drive.gd").new()
+	game.ui.phone = phone
+	game.ui.sound = sound
+	game.experimental = experimental_handling
+	add_child(game)
+	game.set_physics_process(false)
+	game.set_process_input(false)
+	var reason: String = await game.setup(model,loading_step)
+	if not reason.is_empty():
+		game.queue_free()
+		game = null
+		import_error(reason)
+		return
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+	await loading_step("Ready to drive!",100)
+	finish_loading(wheel)
+	game.return_requested.connect(return_home)
+	game.set_process_input(true)
+	game.set_physics_process(true)
+	game.engine.active(sound)
 
 func launch_lab():
 	if page != "menu": return

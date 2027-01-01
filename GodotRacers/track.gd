@@ -311,3 +311,12 @@ func grapple_point(origin:Vector3,dir:Vector3,reach:float) -> Vector3:
 		var t := closest_meters(wall)/length
 		if wall.y > surface_y(wall,t)+0.2: return wall
 	return Vector3.INF
+
+func ground_y(point: Vector3) -> float:
+	return surface_y(point,closest_meters(point)/length)
+
+func ball_contact(_from: Vector3,point: Vector3) -> Dictionary:
+	var t := closest_meters(point)/length
+	var normal := wall_normal(point,t,1.0)
+	if normal.is_zero_approx(): return {}
+	return {"normal": normal, "point": constrain(point,t,1.0)}

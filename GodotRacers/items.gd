@@ -11,7 +11,7 @@ const LOCK_SECONDS := 2.0
 const LOCK_RANGE := 55.0
 var bursts := []
 var game
-var hud := Hud.new()
+var hud: Hud
 var rows: Array[Node3D] = []
 var cooldowns := {}
 var shots := []
@@ -56,10 +56,26 @@ class Shot:
 	var deflate := 0.0
 	var physics: RefCounted
 
-func setup(parent):
+func setup(parent, locations = null):
 	game = parent
+	hud = Hud.new()
 	hud.phone = game.ui.phone
 	game.ui.hud.add_child(hud)
+	if locations == null:
+		_setup_rows()
+		locations = game.track.park_prizes()
+	for location in locations:
+		var prize := Art.pickup()
+		add_child(prize)
+		prize.position = location + Vector3.UP
+		hidden_boxes.append(prize)
+		prize.hide()
+	for car in game.cars:
+		var slot := Slot.new()
+		slot.arm = Arm.new(self)
+		slots.append(slot)
+
+func _setup_rows():
 	for index in ROWS:
 		var t: float = float(index)/game.track.sample_count
 		var row := Node3D.new()
@@ -73,16 +89,6 @@ func setup(parent):
 			row.add_child(box)
 			box.position = Vector3(i*spacing,1,0)
 		row.hide()
-	for location in game.track.park_prizes():
-		var prize := Art.pickup()
-		add_child(prize)
-		prize.position = location + Vector3.UP
-		hidden_boxes.append(prize)
-		prize.hide()
-	for car in game.cars:
-		var slot := Slot.new()
-		slot.arm = Arm.new(self)
-		slots.append(slot)
 
 func prewarm(batch):
 	preload("res://beach_ball.gd").prewarm(batch)
@@ -140,7 +146,7 @@ func collect(dt:float):
 	for box in hidden_boxes:
 		if not box.visible: continue
 		box.rotation.y += dt*1.65
-		for i in 4:
+		for i in slots.size():
 			var slot: Slot = slots[i]
 			if slot.kind or slot.pending or game.racers[i].damage or game.racers[i].lost: continue
 			if box.position.distance_squared_to(game.cars[i].position+Vector3.UP) < 3.24:
@@ -152,7 +158,7 @@ func collect(dt:float):
 			for box in row.get_children():
 				box.rotation.y += dt*1.65
 				box.position.y = 1.12+0.14*sin(game.elapsed*3+box.position.x)
-		for i in 4:
+		for i in slots.size():
 			var r = game.racers[i]
 			var slot: Slot = slots[i]
 			if slot.kind or slot.pending or r.damage or r.lost: continue
@@ -212,7 +218,7 @@ func track_target(i:int,slot:Slot,dt:float):
 		slot.tracking = 0
 		slot.target = -1
 		var best := INF
-		for j in 4:
+		for j in slots.size():
 			if not visible_target(i,j): continue
 			var distance:float = game.cars[i].position.distance_squared_to(game.cars[j].position)
 			if distance < best:
@@ -275,7 +281,7 @@ func burst(point:Vector3):
 
 func tick(dt:float):
 	collect(dt)
-	for i in 4:
+	for i in slots.size():
 		var r = game.racers[i]
 		var slot: Slot = slots[i]
 		if slot.pending:
@@ -332,7 +338,7 @@ func rival_use(i:int,slot:Slot,dt:float):
 				slot.kind = EMPTY
 				slot.arm.wind(0)
 		BALL:
-			for j in 4:
+			for j in slots.size():
 				if not visible_target(i,j): continue
 				var delta:Vector3 = game.cars[j].position-game.cars[i].position
 				if absf(delta.dot(game.racers[i].heading.cross(Vector3.UP))) < 1.8:
@@ -357,7 +363,7 @@ func advance(s:Shot,dt:float) -> bool:
 	var wall:Vector3 = game.track.obstruction(p,next)
 	var distance := p.distance_to(wall) if wall != Vector3.INF else INF
 	var victim := -1
-	for i in 4:
+	for i in slots.size():
 		if i == s.source or game.racers[i].damage or game.racers[i].lost: continue
 		var center: Vector3 = game.cars[i].position+Vector3.UP
 		var nearest := Geometry3D.get_closest_point_to_segment(center,p,next)

@@ -168,23 +168,7 @@ func drive(game, before: float, dt: float, turn: float, gas: bool, brake: bool, 
 		if original:
 			original.advance(self,game,dt,gas,brake,slide)
 		else:
-			update_slide(game, dt, slide)
-			var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
-			if dash_left > 0:
-				goal = DASH_SPEED
-			elif brake:
-				# Stop before engaging reverse. Cancel boost so releasing the
-				# brake cannot launch the kart forward again.
-				boost = 0.0
-				goal = 0.0 if speed>0 or gas else -7.0
-			speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
-			# Steering changes world heading. The spline measures progress and wall clearance only.
-			var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0 else signf(speed) * 1.85)
-			var steering := steer
-			if drift and steer * drift_side < 0:
-				# Countersteering opens the arc without switching drift sides.
-				steering = drift_side * 0.18
-			heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
+			drive_classic(game,dt,gas,brake,slide,lateral > -track.half_width(t)+1.0 and lateral < track.right_width(t)-1.0)
 		move(game,dt,t)
 		if original and lost <= 0: original.follow_ground(self,game,dt)
 		if dash_left > 0:
@@ -257,3 +241,23 @@ func glance(right: Vector3, side: float, dt: float):
 	var turn := minf(absf(angle),dt*4.8)
 	if absf(angle)-turn < deg_to_rad(5): turn = absf(angle)
 	heading = heading.rotated(Vector3.UP,signf(angle)*turn).normalized()
+
+
+func drive_classic(game,dt:float,gas:bool,brake:bool,slide:bool,away_from_edge := true):
+	update_slide(game, dt, slide)
+	var goal := BOOST_SPEED if boost>0 else (CRUISE if gas else 0.0)
+	if dash_left > 0:
+		goal = DASH_SPEED
+	elif brake:
+		# Stop before engaging reverse. Cancel boost so releasing the
+		# brake cannot launch the kart forward again.
+		boost = 0.0
+		goal = 0.0 if speed>0 or gas else -7.0
+	speed = move_toward(speed,goal,dt*(38 if brake or boost>0 else (14 if gas else 8)))
+	# Steering changes world heading. The spline measures progress and wall clearance only.
+	var turn_rate := (clampf(speed * 0.14, -1.85, 1.85) if away_from_edge else signf(speed) * 1.85)
+	var steering := steer
+	if drift and steer * drift_side < 0:
+		# Countersteering opens the arc without switching drift sides.
+		steering = drift_side * 0.18
+	heading = heading.rotated(Vector3.UP, -steering * turn_rate * dt).normalized()
