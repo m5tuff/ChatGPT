@@ -30,6 +30,15 @@ func build(report := Callable()) -> void:
 	for part in model.find_children("octopus*", "MeshInstance3D", true, false):
 		var shrink := Vector3(0.66,1.0,0.66)
 		part.transform = Transform3D(part.basis.scaled(shrink),reef+(part.position-reef)*shrink)
+	preload("res://tracks/octopus.gd").new().setup(self,model)
+	# Broad canvas stripes stay readable at the distance of the opening pan.
+	var ship := model.find_child("ship",true,false) as MeshInstance3D
+	for i in ship.mesh.get_surface_count():
+		var material := ship.mesh.surface_get_material(i)
+		if material and material.resource_name == "sail":
+			var sail := material.duplicate() as StandardMaterial3D
+			sail.albedo_texture = preload("res://tracks/regatta.svg")
+			ship.set_surface_override_material(i,sail)
 	for part in model.find_children("coral*", "MeshInstance3D", true, false):
 		part.visibility_range_end = 145
 		part.visibility_range_end_margin = 8

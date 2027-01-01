@@ -6,7 +6,7 @@ var cue := AudioStreamPlayer.new()
 var beds: Array[AudioStreamPlayer] = []
 var time := 0.0
 var beach := false
-const BEACH_TITLES := ["Palm Rapids", "Shipwreck Reef", "Starting Grid"]
+const BEACH_TITLES := ["Castaway Cove", "Palm Rapids", "Shipwreck Reef", "Octopus Alley", "Starting Grid"]
 
 func titles() -> Array:
 	return BEACH_TITLES if beach else TITLES
@@ -50,18 +50,25 @@ func shot(camera: Camera3D, track, ui):
 	var eye: Vector3
 	var focus: Vector3
 	if beach:
-		var t: float = [0.4,0.683,0.0][index]
-		var along: Vector3 = (track.sample(t+0.006)-track.sample(t-0.006)).normalized()
-		var right := along.cross(Vector3.UP).normalized()
-		var center: Vector3 = track.sample(t)
-		camera.fov = [56,52,47][index]
-		if index == 2:
-			eye = center+along*lerpf(18,9,u)+right*2+Vector3.UP*lerpf(5,2.4,u)
-			focus = center-along*5+Vector3.UP*1.35
-		else:
-			var height := 34.0 if index == 0 else 5.0
-			eye = center-along*lerpf(33,16,u)+right*(height if index==0 else -height)+Vector3.UP*height
-			focus = track.sample(t+0.024)+Vector3.UP*(2 if index == 0 else 5)
+		match index:
+			0:
+				# Track across the masts, revealing the hillside behind the wreck.
+				eye = Vector3(-294,22,295).lerp(Vector3(-270,15,305),u)
+				focus = Vector3(-225,4,201)
+			1:
+				eye = Vector3(-95,17,159).lerp(Vector3(-109,12,143),u)
+				focus = Vector3(-151,9,92)
+			2:
+				# Descend to the break in the hull above the racing line.
+				eye = Vector3(-209,-24,248).lerp(Vector3(-220,-28,236),u)
+				focus = Vector3(-232,-27,203)
+			3:
+				eye = Vector3(-217,-24,134).lerp(Vector3(-211,-22,141),u)
+				focus = Vector3(-211,-21.6,163)
+			_:
+				eye = Vector3(-4.7,3.55,-36.8).lerp(Vector3(-1.3,2.4,-40.4),u)
+				focus = Vector3(0.6,1.98,-54)
+		camera.fov = [40,42,41,51,31][index]
 		camera.position = eye
 		camera.look_at(focus)
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]

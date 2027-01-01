@@ -20,6 +20,15 @@ func go():
 		assert(game.state=="intro" and game.best_key=="beach_best")
 		assert(game.items.hidden_boxes.size()>0 and game.items.hidden_boxes[0].visible != trial)
 		assert(game.cars[1].visible != trial)
+		assert(game.tour.titles().size()==5 and game.tour.SECONDS==3.0)
+		game.tour.time = 0.0
+		for shot in 5:
+			var start: Vector3 = game.cam.position
+			game._process(1.5)
+			assert(game.ui.tour_title.text.ends_with(game.tour.titles()[shot]))
+			assert(game.cam.position.distance_to(start)>1.0)
+			game._process(1.5)
+		assert(game.state=="driver" and not game.ui.tour_bar.visible)
 		game.countdown()
 		game.set_physics_process(false)
 		game.set_process(false)
