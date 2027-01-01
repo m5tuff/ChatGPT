@@ -183,7 +183,7 @@ func move(game,dt:float,t:float):
 	if original: velocity += heading.cross(Vector3.UP)*original.sideways
 	var next: Vector3 = car.position + velocity * dt
 	var length_m:float = track.length
-	var offset:float = track.closest_meters(next)
+	var offset:float = track.progress_near(next,progress_m)
 	var fraction := offset / length_m
 	var safe: Vector3 = track.constrain(next,fraction,0.85)
 	var normal := next-safe
@@ -193,7 +193,7 @@ func move(game,dt:float,t:float):
 			glance(normal.normalized()*side,side,dt)
 			if original: original.sideways = 0
 		next = safe
-		offset = track.closest_meters(next)
+		offset = track.progress_near(next,progress_m)
 		fraction = offset/length_m
 	# Unwrap only after the actual contact point is known.
 	# The nearest shoreline can jump between bends across the bay.
@@ -219,9 +219,10 @@ func move(game,dt:float,t:float):
 		car.reset_bonk()
 		return
 	if damage > 0: return
-	for pad in track.pads:
+	for index in track.pads.size():
+		var pad: float = track.pads[index]
 		var center:float = (floor(t)+pad)*track.length
-		if t*track.length < center and progress_m>=center and absf(lateral) <= track.half_width(pad):
+		if t*track.length < center and progress_m>=center and track.pad_hit(index,lateral):
 			boost = maxf(boost,1.4)
 			if human: game.beep(1050)
 

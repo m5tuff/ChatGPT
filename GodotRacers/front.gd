@@ -223,6 +223,7 @@ func layout():
 		for i in buttons.size():
 			buttons[i].position = Vector2(388,31+i*391) if tall else Vector2(106+i*564,223)
 		back_button.position.y = 834 if tall else 620
+		import_button.position.y = back_button.position.y
 	if page in ["menu","options"]:
 		if page == "menu":
 			heading.position.y = -116 if tall else 150
@@ -237,7 +238,6 @@ func layout():
 		if page == "menu":
 			notice.position.y = 851 if tall else 596
 			lab_button.position = (area-screen.position)/factor-lab_button.size-Vector2(18,18)
-			import_button.position = Vector2(18-screen.position.x/factor, lab_button.position.y)
 
 func fullscreen() -> bool:
 	if OS.has_feature("web"): return JavaScriptBridge.eval("!!(document.fullscreenElement || document.webkitFullscreenElement)")
@@ -395,7 +395,6 @@ func menu(show_options := false):
 		if i == 0: btn.grab_focus()
 		spring(btn,1.085 if i==0 else 1.0,i*0.065)
 	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,610),24,INK)
-	import_button = pill_button("Import Custom Track",Vector2(18,648),288,picker.choose)
 	lab_button = pill_button("Gravity Lab",Vector2(1082,648),180,launch_lab)
 
 func beach_available() -> bool:
@@ -468,7 +467,9 @@ func choose_track(trial: bool):
 		card.scale = Vector2.ONE*0.65
 		if i == 0: card.grab_focus()
 		spring(card,1.05 if i==0 else 1.0,i*0.065)
-	back_button = pill_button("Back",Vector2(537,620),206,menu)
+	back_button = pill_button("Back",Vector2(394,620),164,menu)
+	import_button = pill_button("Import Custom Track",Vector2(580,620),306,picker.choose)
+	import_button.tooltip_text = "Solo test drive • Blender or GLB"
 
 func pill_button(title: String,pos: Vector2,width: int,action: Callable) -> Button:
 	var button := Button.new()
@@ -500,7 +501,7 @@ func import_error(reason: String):
 	pill_button("Back to menu",Vector2(520,536),240,menu).grab_focus()
 
 func import_track(path: String,bytes: PackedByteArray):
-	if page != "menu": return
+	if page != "tracks": return
 	var wheel := begin_loading("Reading custom track")
 	var converter := preload("res://custom/convert.gd").new()
 	await loading_step("Converting track geometry",22)

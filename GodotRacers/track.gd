@@ -323,3 +323,9 @@ func ball_contact(_from: Vector3,point: Vector3) -> Dictionary:
 	var normal := wall_normal(point,t,1.0)
 	if normal.is_zero_approx(): return {}
 	return {"normal": normal, "point": constrain(point,t,1.0)}
+
+func progress_near(point: Vector3,_meters: float) -> float:
+	return closest_meters(point)
+
+func pad_hit(index: int,lateral: float) -> bool:
+	return absf(lateral) <= half_width(pads[index])

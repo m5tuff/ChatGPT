@@ -1,30 +1,103 @@
 extends "res://track.gd"
 ## Beach Track has no out-of-bounds water trigger. The course file provides
 ## evenly spaced road samples and the actual playable margins at each one.
+var heights := PackedFloat32Array()
+var profile_step := 1.0
+var pad_offsets := PackedFloat32Array()
+var vents := PackedVector3Array()
+var sea_level := 0.0
+const PROFILE_SIZE := 25
 var pickups := PackedVector3Array()
 var right_edges := PackedFloat32Array()
 
 func build(report := Callable()) -> void:
 	var route = JSON.parse_string(FileAccess.get_file_as_string("res://road/beach.json"))
+	profile_step = route.scale * 0.5
+	sea_level = -5.12572 * route.scale
 	for p in route.path:
 		_points.append(Vector3(p[0],p[1],p[2]))
 		widths.append(p[3])
 		right_edges.append(p[4])
+		for j in PROFILE_SIZE: heights.append(p[5+j])
 	sample_count = _points.size()
 	await index_route(report)
 	if report.is_valid(): await report.call("Placing beach scenery",40)
-	add_child(load("res://tracks/beach.glb").instantiate())
+	var model: Node3D = load("res://tracks/beach.glb").instantiate()
+	model.scale = Vector3.ONE*route.scale
+	add_child(model)
+	# Retract the tentacles around the body to leave room for the chase camera.
+	var reef := Vector3(-209,0,185)/float(route.scale)
+	for part in model.find_children("octopus*", "MeshInstance3D", true, false):
+		var shrink := Vector3(0.66,1.0,0.66)
+		part.transform = Transform3D(part.basis.scaled(shrink),reef+(part.position-reef)*shrink)
+	for part in model.find_children("coral*", "MeshInstance3D", true, false):
+		part.visibility_range_end = 145
+		part.visibility_range_end_margin = 8
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for p in route.pads:
+		pads.append(float(p[0])/sample_count)
+		pad_offsets.append(p[1])
+	for p in route.vents: vents.append(Vector3(p[0],p[1],p[2]))
 	for p in route.pickups:
 		pickups.append(Vector3(p[0],p[1],p[2]))
 	for p in route.get("anchors",[]):
 		anchors.append(Vector3(p[0],p[1],p[2]))
 	if report.is_valid(): await report.call("Preparing shoreline",50)
+	setup_water(model)
 
 func is_water(_point: Vector3,_t: float) -> bool:
 	return false
 
-func surface_y(_point: Vector3,t: float) -> float:
-	return sample(t).y
+# The island has stacked roads and a jump. Karts stay on the local
+# ribbon when their XZ projection intersects another part of the course.
+func progress_near(point: Vector3,meters: float) -> float:
+	var index := roundi(meters / length * sample_count)
+	var best := INF
+	var progress := 0.0
+	var p := Vector2(point.x,point.z)
+	for k in range(index-6,index+7):
+		var i := posmod(k,sample_count)
+		var d := _flat[i+1]-_flat[i]
+		var a := p-_flat[i]
+		var u := clampf(a.dot(d)/d.length_squared(),0,1)
+		var error := (a-u*d).length_squared()
+		if error < best:
+			best = error
+			progress = (i+u)*length/sample_count
+	return progress
+
+func closest_meters(point: Vector3) -> float:
+	var key := Vector2i((Vector2(point.x,point.z)/CELL).floor())
+	if not _cells.has(key): return super.closest_meters(point)
+	var best := INF
+	var progress := 0.0
+	for i: int in _cells[key]:
+		var d := _points[i+1]-_points[i]
+		var a := point-_points[i]
+		var u := clampf(a.dot(d)/d.length_squared(),0,1)
+		var error := (a-u*d).length_squared()
+		if error < best:
+			best = error
+			progress = (i+u)*length/sample_count
+	return progress
+
+func surface_y(point: Vector3,t: float) -> float:
+	var u := fposmod(t,1.0)*sample_count
+	var i := floori(u)
+	var across := clampf(12+_lateral(point,t)/profile_step,0,24)
+	var j := mini(23,floori(across))
+	var a := i*PROFILE_SIZE+j
+	var b := ((i+1)%sample_count)*PROFILE_SIZE+j
+	return lerpf(lerpf(heights[a],heights[a+1],across-j),lerpf(heights[b],heights[b+1],across-j),u-i)
+
+func surface_up(point: Vector3,t: float) -> Vector3:
+	var side := (sample(t+0.001)-sample(t-0.001)).cross(Vector3.UP).normalized()
+	var slope := (surface_y(point+side,t)-surface_y(point-side,t))*0.5
+	return (Vector3.UP-side*slope).normalized()
+
+func pad_hit(index: int, lateral: float) -> bool:
+	return absf(lateral-pad_offsets[index]) <= 3.4
+
 
 func right_width(t: float) -> float:
 	var u := fposmod(t,1.0)*sample_count
@@ -39,3 +112,47 @@ func constrain(point: Vector3,t: float,radius: float) -> Vector3:
 
 func campus_lane(_t: float,lane: float) -> float:
 	return lane
+
+func setup_water(model: Node3D):
+	var water := model.find_child("water_surface",true,false) as MeshInstance3D
+	var ocean := ShaderMaterial.new()
+	ocean.shader = preload("res://tracks/lagoon.gdshader")
+	ocean.set_shader_parameter("ripples",preload("res://ripples.png"))
+	water.material_override = ocean
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for point in vents:
+		var spring := CPUParticles3D.new()
+		spring.amount = 36
+		spring.lifetime = 2.2
+		spring.preprocess = 2.2
+		spring.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		spring.emission_sphere_radius = 1.4
+		spring.direction = Vector3.UP
+		spring.gravity = Vector3(0,0.9,0)
+		spring.initial_velocity_min = 1.4
+		spring.initial_velocity_max = 2.6
+		spring.scale_amount_min = 0.35
+		spring.scale_amount_max = 1.6
+		spring.position = point
+		var bubble := SphereMesh.new()
+		bubble.radius = 0.11
+		bubble.height = 0.22
+		bubble.radial_segments = 8
+		bubble.rings = 4
+		var shine := StandardMaterial3D.new()
+		shine.albedo_color = Color("acffff")
+		shine.metallic = 0.65
+		shine.roughness = 0.12
+		bubble.material = shine
+		spring.mesh = bubble
+		spring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(spring)
+
+func water_view(cam: Camera3D,env: Environment,sun: DirectionalLight3D):
+	var depth := smoothstep(-0.45,2.4,sea_level-cam.position.y)
+	env.fog_depth_begin = lerpf(8,0.4,depth)
+	env.fog_depth_end = lerpf(550,85,pow(depth,0.35))
+	env.fog_density = lerpf(0.78,1.0,depth)
+	env.fog_sky_affect = lerpf(0.035,1,depth)
+	env.fog_light_color = Color("a6c8f2").lerp(Color("249bab"),depth)
+	sun.light_color = Color("ffdaa6").lerp(Color("9de8ff"),depth)

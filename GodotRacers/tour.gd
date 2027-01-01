@@ -6,7 +6,7 @@ var cue := AudioStreamPlayer.new()
 var beds: Array[AudioStreamPlayer] = []
 var time := 0.0
 var beach := false
-const BEACH_TITLES := ["Beach Track", "Shoreline", "Starting Grid"]
+const BEACH_TITLES := ["Palm Rapids", "Shipwreck Reef", "Starting Grid"]
 
 func titles() -> Array:
 	return BEACH_TITLES if beach else TITLES
@@ -50,7 +50,7 @@ func shot(camera: Camera3D, track, ui):
 	var eye: Vector3
 	var focus: Vector3
 	if beach:
-		var t: float = [0.19,0.64,0.0][index]
+		var t: float = [0.4,0.683,0.0][index]
 		var along: Vector3 = (track.sample(t+0.006)-track.sample(t-0.006)).normalized()
 		var right := along.cross(Vector3.UP).normalized()
 		var center: Vector3 = track.sample(t)
@@ -59,9 +59,9 @@ func shot(camera: Camera3D, track, ui):
 			eye = center+along*lerpf(18,9,u)+right*2+Vector3.UP*lerpf(5,2.4,u)
 			focus = center-along*5+Vector3.UP*1.35
 		else:
-			var height := 35.0 if index == 0 else 14.0
+			var height := 34.0 if index == 0 else 5.0
 			eye = center-along*lerpf(33,16,u)+right*(height if index==0 else -height)+Vector3.UP*height
-			focus = track.sample(t+0.026)
+			focus = track.sample(t+0.024)+Vector3.UP*(2 if index == 0 else 5)
 		camera.position = eye
 		camera.look_at(focus)
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]

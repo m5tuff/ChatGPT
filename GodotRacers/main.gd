@@ -16,6 +16,7 @@ var items := preload("res://items.gd").new()
 var tour = preload("res://tour.gd").new()
 var track = preload("res://track.gd").new()
 var beach := false
+var atmosphere: Environment
 var best_key := "sunset_best"
 
 func use_beach(course):
@@ -134,6 +135,7 @@ func setup(report := Callable()):
 		env.glow_intensity = 0.26
 		env.fog_density = 0.84
 	world.environment = env
+	atmosphere = env
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
 	# Keep the world sun aligned with RacersArt/road_light.py across all cameras.
@@ -418,6 +420,7 @@ func place(car:Node3D, meters:float, lane:float, angle:float):
 	var t:float = meters / track.length
 	var dir := forward(t)
 	car.position = track.sample(t) + dir.cross(Vector3.UP).normalized()*lane
+	if beach: car.position.y = track.surface_y(car.position,t)
 	car.look_at(car.position+dir.rotated(Vector3.UP,-angle))
 
 func warm_effects():
@@ -582,10 +585,13 @@ func paint_grid():
 		var along := forward(t).normalized()
 		var right := along.cross(Vector3.UP)
 		var centre: Vector3 = track.sample(t) + right * slot.y + along * 2.16 + Vector3.UP * 0.014
+		if beach: centre.y = track.ground_y(centre)+0.04
 		for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 			surface.set_uv(corner)
 			surface.set_normal(Vector3.UP)
-			surface.add_vertex(centre + right * (0.5 - corner.x) * 3.2 + along * (corner.y - 0.5) * 1.48)
+			var vertex: Vector3 = centre + right * (0.5 - corner.x) * 3.2 + along * (corner.y - 0.5) * 1.48
+			if beach: vertex.y = track.ground_y(vertex)+0.055
+			surface.add_vertex(vertex)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_texture = preload("res://road/grid_marks.svg")
 	# On WebGL use the same mipmapped sampler as the other cutouts.
@@ -637,6 +643,9 @@ func _input(event):
 func _process(delta):
 	if state != "loading": scenery.turn_mills(delta)
 	_update_view(delta)
+	if beach and state != "loading":
+		track.water_view(cam,atmosphere,sun)
+		leaves.visible = state == "race" and cam.position.y > track.sea_level + 0.5
 	if not beach and scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
 func _update_view(delta):
@@ -803,7 +812,8 @@ func grid(dt: float, _steer: float):
 		var r := racers[i]
 		if r.progress_m > player.progress_m: rank += 1
 		var dir := slope_heading(r)
-		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip))
+		var up: Vector3 = track.surface_up(r.car.position,r.progress_m/track.length) if beach else Vector3.UP
+		r.car.look_at(r.car.position+dir.rotated(Vector3.UP,-r.slip),up)
 		var rev := clampf((r.launch_start+elapsed)*1.5+0.2,0,1) if elapsed<0 and r.launch_start>0 else 0.0
 		r.car.motion(rev,elapsed,r.air/Racer.HOP,r.spin/r.spin_duration,Racer.Original.PEAK if r.original else 0.36)
 		if r.lost > 0:

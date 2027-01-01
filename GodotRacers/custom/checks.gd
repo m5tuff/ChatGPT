@@ -7,11 +7,13 @@ func run():
 	var front = load("res://front.tscn").instantiate()
 	root.add_child(front)
 	front.menu()
+	front.choose_track(true)
 	front.sound = false
 	assert(front.import_button.text == "Import Custom Track")
 	await front.import_track("bad.blend","invalid".to_utf8_buffer())
 	assert(front.page == "import_error" and front.game == null)
 	front.menu()
+	front.choose_track(false)
 	var path := ProjectSettings.globalize_path("res://").path_join("../RacersArt/CustomTrackExample.blend").simplify_path()
 	var bytes := FileAccess.get_file_as_bytes(path)
 	assert(not bytes.is_empty())
