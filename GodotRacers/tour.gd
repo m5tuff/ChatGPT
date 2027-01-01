@@ -53,9 +53,9 @@ func shot(camera: Camera3D, track, ui):
 		match index:
 			0:
 				# Follow the submerged bend past the coral beds and the wreck.
-				var height: float = track.sea_level + 3.0
+				var height: float = track.sea_level + 6.0
 				eye = Vector3(-115,height,344).lerp(Vector3(-94,height,325),u)
-				focus = Vector3(-130,-15,239)
+				focus = Vector3(-130,-12,239)
 			1:
 				eye = Vector3(-95,17,159).lerp(Vector3(-109,12,143),u)
 				focus = Vector3(-151,9,92)
@@ -72,6 +72,7 @@ func shot(camera: Camera3D, track, ui):
 		camera.fov = [51,42,41,51,31][index]
 		camera.position = eye
 		camera.look_at(focus)
+		if index == 0: camera.rotate_object_local(Vector3.RIGHT,deg_to_rad(-10.0))
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]
 		return
 	match index:
