@@ -171,6 +171,21 @@ func run():
 		assert(offset > 7 and offset < 18)
 	var arcade = game.track.find_child("Avenue ENGINEERING 773", true, false)
 	assert(arcade.material_override is ShaderMaterial and arcade.material_override.shader == preload("res://campus.gdshader"))
+	# Turn each rotor without moving the hub or the building under it.
+	var mills = game.scenery
+	assert(mills.rotors.size() == 5)
+	var before := {}
+	for rotor in mills.rotors:
+		before[rotor.name] = rotor.global_transform
+	var house: Node3D = game.track.find_child("Watermill",true,false)
+	var fixed := house.global_transform
+	mills.turn_mills(0.5)
+	for rotor in mills.rotors:
+		var old: Transform3D = before[rotor.name]
+		assert(rotor.global_position.is_equal_approx(old.origin))
+		assert(rotor.global_basis.z.is_equal_approx(old.basis.z))
+		assert(not rotor.global_basis.x.is_equal_approx(old.basis.x))
+	assert(house.global_transform.is_equal_approx(fixed))
 	var viaduct: AABB = game.track.find_child("Mill viaduct",true,false).get_aabb()
 	var high_pass: AABB = game.track.find_child("Pinecrest high pass",true,false).get_aabb()
 	assert(high_pass.end.z < viaduct.position.z and high_pass.end.y > viaduct.end.y)
@@ -203,6 +218,7 @@ func run():
 		assert(group.material_override is ShaderMaterial)
 		assert(group.material_override.shader == preload("res://canopy.gdshader"))
 		assert(group.material_override.get_shader_parameter("boughs") is Texture2D)
+		check_wind_cards(group.mesh)
 	assert(game.score.decks.size() == 3)
 	for deck in game.score.decks: assert(deck.stream.loop and deck.stream.get_length() > 180)
 	assert(game.scenery.blockers.size() > 40)
@@ -211,6 +227,7 @@ func run():
 	assert(not wall.blocked(AABB(Vector3(-2,-2,-4),Vector3.ONE*4),Transform3D.IDENTITY,Vector3(0,0,3)))
 	for far_tree in game.track.find_children("Distant_*","MeshInstance3D",true,false):
 		assert(far_tree.visibility_range_begin > 0 and far_tree.material_override != null)
+		check_wind_cards(far_tree.mesh)
 	for driver in 4:
 		assert(game.cars[driver].driver == driver)
 		assert(game.cars[driver].find_child("Pilot", true, false) != null)
@@ -234,10 +251,30 @@ func run():
 			assert(absf(game.cars[slot].position.distance_to(game.cars[slot-1].position) - grid_gap) < 0.04)
 	assert(root.mesh_lod_threshold < threshold and game.sun.directional_shadow_max_distance > distance)
 	assert(game.tour.TITLES.size()==5 and game.tour.SECONDS*5==15)
+	var inland := [Vector3.FORWARD, Vector3.LEFT, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD]
 	for shot in 5:
 		assert(game.state == "intro" and game.ui.tour_bar.visible and game.elapsed == -3)
 		assert(game.ui.tour_title.text.ends_with(game.tour.TITLES[shot]))
 		for frame in 16:
+			assert(game.tour.leaves.visible and game.tour.leaves.multimesh.mesh == game.leaves.mesh)
+			var visible_leaves := 0
+			var leaves: MultiMesh = game.tour.leaves.multimesh
+			for i in leaves.visible_instance_count:
+				# The headless rendering server returns identity for GPU instance reads.
+				var pos: Vector3 = game.tour.leaves.leaf_transform(
+					game.track, shot, frame*game.tour.SECONDS/16, i, leaves.visible_instance_count
+				).origin
+				var next_pos: Vector3 = game.tour.leaves.leaf_transform(
+					game.track, shot, (frame+1)*game.tour.SECONDS/16, i, leaves.visible_instance_count
+				).origin
+				assert((next_pos - pos).dot(inland[shot]) > 0.0)
+				if DisplayServer.get_name() != "headless":
+					assert(pos.is_equal_approx(leaves.get_instance_transform(i).origin))
+				var t: float = game.track.closest_meters(pos)/game.track.length
+				var height: float = pos.y - game.track.surface_y(pos,t)
+				assert(height > 0.1 and height < 2.1)
+				if game.cam.is_position_in_frustum(pos): visible_leaves += 1
+			assert(visible_leaves >= 6)
 			assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 			if shot==0:
 				assert(game.cam.is_position_in_frustum(Vector3(160,34,215)))
@@ -258,6 +295,7 @@ func run():
 				assert(view.dot(game.forward(1574.0/1800))>0.9)
 			game._process(game.tour.SECONDS/16)
 	assert(game.state == "driver" and game.cam.fov == 43.0)
+	assert(not game.tour.leaves.visible)
 	assert(game.sun.rotation_degrees.is_equal_approx(race_sun))
 	assert(root.mesh_lod_threshold == threshold and game.sun.directional_shadow_max_distance == distance)
 	game._process(2)
@@ -405,6 +443,19 @@ func run():
 		assert(game.state == "menu" and not game.ui.results.visible)
 	print("Race checks passed")
 	quit()
+
+func check_wind_cards(mesh: Mesh):
+	var arrays := mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	assert(colors.size() == mesh.surface_get_array_len(0))
+	var varied := false
+	for i in range(0, triangles.size(), 3):
+		# Adjacent triangles in a connected plane must agree at every vertex.
+		var phase := colors[triangles[i]]
+		assert(phase == colors[triangles[i+1]] and phase == colors[triangles[i+2]])
+		if phase != colors[0]: varied = true
+	assert(varied)
 
 func check_scenery_paint(track: Node3D):
 	var palette := preload("res://scenery_finish.gd").new()
@@ -673,8 +724,8 @@ func check_items(game):
 		kit.grant(0,kit.HAND)
 		for j in frames: kit.control(dt,true)
 		kit.control(dt,false)
-		assert(is_equal_approx(slot.arm.reach,20 if frames==30 else 40))
-		for j in 65: kit.tick(dt)
+		assert(is_equal_approx(slot.arm.reach,40 if frames==30 else 80))
+		for j in 75: kit.tick(dt)
 		assert(game.player.speed == 0 and slot.arm.phase == kit.Arm.IDLE)
 	var trunk := Vector3(162.485,13.865,9.067)
 	var from_road:Vector3 = game.track.sample(254.0/1800)+Vector3.UP*1.25
@@ -974,6 +1025,8 @@ func check_original(game):
 	print("Live switching, original acceleration, braking, reverse, hop momentum and drift checks passed")
 
 func check_gravity(front):
+	for tree in ["maple1", "maple5", "pine4"]:
+		check_wind_cards(load("res://gravity/"+tree+".obj"))
 	front.lab_button.pressed.emit()
 	assert(front.page == "loading" and front.caption.text == "Loading")
 	var stages := []

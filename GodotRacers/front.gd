@@ -532,7 +532,12 @@ func begin_loading(title: String) -> LoadingWheel:
 func launch(trial: bool):
 	if page != "menu": return
 	var wheel := begin_loading("Preparing the race")
-	await get_tree().create_timer(0.35).timeout
+	if sound and OS.has_feature("web"):
+		for i in 3:
+			await get_tree().process_frame
+			preload("res://race_score.gd").load_song(i, true)
+	else:
+		await get_tree().create_timer(0.35).timeout
 	# The single-threaded web export needs a draw opportunity between imports.
 	# Hold the resources until the race script's preloads take ownership.
 	if not packed_track:
@@ -561,8 +566,26 @@ func launch(trial: bool):
 	game.return_requested.connect(return_home)
 	game.state = "loading"
 	add_child(game)
+	# Keep every real draw pass, but use smaller render targets while the
+	# loading canvas covers the track. MSAA and the 2D canvas stay unchanged.
+	var viewport := get_viewport()
+	var race_scale := viewport.scaling_3d_scale
+	var web := OS.has_feature("web")
+	const SHADOW := "rendering/lights_and_shadows/directional_shadow/"
+	var shadow_bits: bool = ProjectSettings.get_setting_with_override(SHADOW + "16_bits")
+	if web:
+		viewport.scaling_3d_scale = 0.25
+		RenderingServer.directional_shadow_atlas_set_size(512, shadow_bits)
 	await game.setup(loading_step)
 	await game.prepare_tour(trial,progress,loading_stage)
+	if web:
+		viewport.scaling_3d_scale = race_scale
+		var shadow_size: int = ProjectSettings.get_setting_with_override(SHADOW + "size")
+		RenderingServer.directional_shadow_atlas_set_size(shadow_size, shadow_bits)
+		# Allocate the race targets and draw the opening view before revealing it.
+		await RenderingServer.frame_post_draw
+	if sound and OS.has_feature("web"):
+		await game.score.prepare(loading_step)
 	loading_stage.text = "Ready to race!"
 	progress.value = 100
 	await get_tree().process_frame

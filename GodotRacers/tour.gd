@@ -5,6 +5,8 @@ const SECONDS := 3.0
 var cue := AudioStreamPlayer.new()
 var beds: Array[AudioStreamPlayer] = []
 var time := 0.0
+const Breeze = preload("res://breeze.gd")
+var leaves: Breeze.Flyover
 
 func _ready():
 	cue.stream = preload("res://soundtrack/tour.ogg")
@@ -63,4 +65,5 @@ func shot(camera: Camera3D, track, ui):
 	camera.fov = [49,52,53,48,45][index]
 	camera.position = eye
 	camera.look_at(focus)
+	if leaves: leaves.sweep(track, index, u*SECONDS)
 	ui.tour_title.text = "0%d   /   %s" % [index+1, TITLES[index]]

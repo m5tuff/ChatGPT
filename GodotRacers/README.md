@@ -21,13 +21,21 @@ Press **F** to use an item. Space always hops or drifts during racing.
 - **Beach ball** — Throw forward. The ball bounces off the road, rails and other karts for ten seconds before it deflates. Look for the yellow stars at each impact.
 - **Rockets** — Three shots. Tap F to fire straight. Hold F to track a nearby rival ahead for two uninterrupted seconds, then release to home in. A wall breaks the lock. You keep steering throughout. Each rocket explodes on first contact with no splash damage.
 - **Turbo** — Press F for ten seconds of boost.
-- **Grapple** — Hold F to wind up, then release. Half a second reaches 20 m and one second reaches 40 m. The hand hits rivals on the way and pulls you forward if it catches a tree, post or wall. A tap or a miss ends with a ground slap that damages nearby rivals without accelerating you.
+- **Grapple** — Hold F to wind up, then release. Half a second reaches 40 m and one second reaches 80 m. The hand hits rivals on the way and pulls you forward if it catches a tree, post or wall. A tap or a miss ends with a ground slap that damages nearby rivals without accelerating you.
 
 Stay left for the short road to Sunset Pier or take the wide right fork along the 215 m timber mole past the lighthouse meadow and six angled sailboats. The boardwalk opens after the turn on the beach route. Follow the curve between the Ferris wheel and the concession stands, then merge back onto the street beyond the park. The Sunset Live stage faces the carousel across a fenced audience deck. The stage, lighthouse meadow, concession stalls and industrial harbor behind the hotels are all outside the driving boundaries. You can drive on the sand between routes. Landing in water returns you to the nearest point on the road after half a second. Race between the planters and rides or take the wide outer route. Two bonus boxes flank the wheel. The original street remains open.
 
 Weapon hits halve speed, bring the kart to rest over one second and release control after two seconds. The camera stays upright through the somersault.
 
-The web build prepares all three lap tracks as reusable Web Audio samples during loading. This costs about 222 MiB of browser memory. Tunnel reflections fade at both portals. Music receives 20% of the effects send. Native playback uses Godot reverb and the Godot 4.8 web export uses a shared Web Audio convolver on the sample buses. The web tunnel uses simulated lamp pools on the asphalt and pre-renders its approaches before the tour.
+The web build keeps the three original lap Ogg files in the game pack (Godot import mode Keep File). When sound is enabled, Web Audio decodes them while the course loads and registers the buffers with the Godot 4.8 sample driver. Before the tour, missing samples fall back to Godot decoding. Replays reuse the buffers. The three stereo buffers use about 222 MiB at 44.1 kHz or 241 MiB at 48 kHz. Tunnel reflections fade at both portals. Music receives 20% of the effects send. Native playback uses Godot reverb and the Godot 4.8 web export uses a shared Web Audio convolver on the sample buses. The web tunnel uses simulated lamp pools on the asphalt and pre-renders its approaches before the tour.
+
+## Web shader warm-up
+
+The Pages build runs `tools/web_shaders.py` after export. This optional step modifies only the exported copy of the exact Godot 4.8 stable single-threaded release module. It skips eager compilation of the four default scene variants per material. Godot still builds every requested specialization at first draw. Both the input and output module hashes are pinned. A different engine build retains its standard compilation behavior. To disable the change, export again and omit the Python step.
+
+During loading the browser draws the real materials, karts, effects, tunnel and both ends of all five flyovers at quarter linear 3D resolution with a 512-pixel sun shadow atlas. The flyovers use the race leaf mesh and material in an instanced batch that follows each stretch of pavement. The opening view renders at the selected graphics quality and normal shadow size before the loading canvas goes away.
+
+Run `python RacersArt/branch_wind.py` after regenerating the island, park, mountain or Gravity Lab trees. It stores two timing offsets in each branch plane’s vertex colors. The canopy shader bends the plane from its stem, independent of the loose leaf particles.
 
 ## Rebuild art
 
@@ -42,6 +50,7 @@ python RacersArt/island.py
 python RacersArt/landmarks.py
 python RacersArt/verge.py
 python RacersArt/park.py
+python RacersArt/branch_wind.py
 python RacersArt/cars.py
 python RacersArt/boulevard.py
 python RacersArt/coast.py
@@ -68,6 +77,7 @@ godot --headless --script tests.gd --quit-after 600
 godot --headless --quit-after 120
 mkdir -p build
 godot --headless --export-release Web build/index.html
+python3 tools/web_shaders.py build
 python3 -m http.server 3001 --directory build
 ```
 

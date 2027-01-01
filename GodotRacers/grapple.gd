@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Art := preload("res://item_art.gd")
-const RANGE := 40.0
+const RANGE := 80.0
 const SLAP_RADIUS := 4.5
 enum { IDLE, WIND, EXTEND, PULL, SLAP, RETURN }
 var phase := IDLE

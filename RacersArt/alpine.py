@@ -145,25 +145,40 @@ for i,j in np.argwhere((z<-318)&(z>-390)&(abs(bearing-.03)<.24)&(slope>.42)&(h>5
     paint=trees.integers(0,3)
     for rise,width in [(0,.203),(.32,.147)]:
         taper(base+up*rise*size,base+up*size*(.72+rise),width*size,.04,paint)
+hubs=[]
 for b,phase in [(.008,.44),(.104,1.81)]:
     patch=(abs(bearing-b)<.006)&(z<-360)&(z>-395)
     base=points.reshape(-1,3)[np.argmax(np.where(patch,(h-30)/distance,-1))]
     hub=base+up*14
     taper(base-up*3,hub,.78,.38,3,8)
     taper(hub,hub+up*1.1,1.15,.85,3,8)
-    for t in phase+np.arange(3)*2*np.pi/3:
-        ray=np.array([np.cos(t),np.sin(t),0.])
-        start=hub+np.array([0.,.55,1.3])
-        taper(start,start+ray*7.5,.62,.12,3)
-        taper(start+ray*7.5,start+ray*8.6,.15,.06,4)
-mesh=bpy.data.meshes.new('Pinecrest high pass')
-mesh.from_pydata((np.array(verts)[:,[0,2,1]]*[1,-1,1]).tolist(),[],faces)
+    hubs.append((hub+np.array([0.,.55,1.3]), phase))
+paints=[]
 for name,tint in [('Spruce blue',(.026,.11,.142)),('Pine shade',(.03,.105,.094)),
                   ('Larch',(.125,.235,.085)),('Porcelain',(.95,.97,1)),('Signal',(.87,.094,.035))]:
     material=bpy.data.materials.new(name)
     material.diffuse_color=(*tint,1)
     material.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=material.diffuse_color
-    mesh.materials.append(material)
-mesh.polygons.foreach_set('material_index',np.array(slots,dtype='i'))
-bpy.context.collection.objects.link(bpy.data.objects.new(mesh.name,mesh))
+    paints.append(material)
+
+def save_pass(name, pivot):
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata((np.array(verts)[:,[0,2,1]]*[1,-1,1]).tolist(),[],faces)
+    for material in paints:
+        mesh.materials.append(material)
+    mesh.polygons.foreach_set('material_index',np.array(slots,dtype='i'))
+    obj=bpy.data.objects.new(name,mesh)
+    x,y,z=pivot
+    obj.location=(x,-z,y)
+    bpy.context.collection.objects.link(obj)
+
+save_pass('Pinecrest high pass', (0,0,0))
+for i,(hub,phase) in enumerate(hubs):
+    verts,faces,slots=[],[],[]
+    for t in phase+np.arange(3)*2*np.pi/3:
+        ray=np.array([np.cos(t),np.sin(t),0.])
+        start=np.zeros(3)
+        taper(start,start+ray*7.5,.62,.12,3)
+        taper(start+ray*7.5,start+ray*8.6,.15,.06,4)
+    save_pass('Ridge turbine '+str(i), hub)
 bpy.ops.export_scene.gltf(filepath=str(out/'alpine.glb'),export_format='GLB',export_yup=True)

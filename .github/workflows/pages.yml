@@ -87,6 +87,8 @@ jobs:
           grep -q "Race checks passed" /tmp/racers.log
           racers --quit-after 120
           racers --export-release Web "$GITHUB_WORKSPACE/site/GodotRacers/index.html"
+          python3 tools/web_shaders.py "$GITHUB_WORKSPACE/site/GodotRacers"
+          node -e 'new WebAssembly.Module(require("fs").readFileSync(process.argv[1]))' "$GITHUB_WORKSPACE/site/GodotRacers/index.wasm"
           cd "$GITHUB_WORKSPACE"
           for ext in html wasm pck; do test -s "site/GodotRacers/index.$ext"; done
       - name: Check and export Prep Team Announcement

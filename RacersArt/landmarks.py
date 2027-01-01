@@ -30,9 +30,12 @@ def frame(point, yaw=0):
     rot = np.array([[cos(yaw),0,sin(yaw)],[0,1,0],[-sin(yaw),0,cos(yaw)]])
     vertices, faces, slots = [], [], []
 
-def save(name):
+def save(name, pivot=None):
     mesh = bpy.data.meshes.new(name)
     points = np.array(vertices) @ rot.T + origin
+    if pivot is not None:
+        # Keep the rotor in axle space. Its local +Z faces the viewer in Godot.
+        points = np.array(vertices) - pivot
     mesh.from_pydata((points[:,[0,2,1]]*[1,-1,1]).tolist(),[],faces)
     for color in dict.fromkeys(slots):
         mesh.materials.append(materials[color])
@@ -56,6 +59,10 @@ def save(name):
                     uv.data[idx].uv=pt
     assert not mesh.validate(), name
     obj = bpy.data.objects.new(name,mesh)
+    if pivot is not None:
+        x,y,z = rot @ pivot + origin
+        obj.location = (x,-z,y)
+        obj.rotation_euler.z = atan2(rot[0,2],rot[0,0])
     bpy.context.collection.objects.link(obj)
     print(name,len(vertices),len(faces))
 
@@ -185,17 +192,20 @@ for k,(x,z,yaw) in enumerate([(84,-85,.84),(144,-81,-1.85)]):
         beam((4.8*sin(a),7,4.8*cos(a)),(3.35*sin(a),17.6,3.35*cos(a)),.22,'wood')
         a += pi/10
         beam((4.5*sin(a),8,4.5*cos(a)),(4.2*sin(a),10,4.2*cos(a)),1.1,'glass')
+    save('Windmill '+str(k))
+    frame((x,14,z),yaw)
+    # The sails need to clear the gallery railing throughout the revolution.
     for a in np.arange(4)*pi/2+.38+k*.5:
         def sail(r,w):
-            return (r*sin(a)+w*cos(a),16+r*cos(a)-w*sin(a),5.6)
+            return (r*sin(a)+w*cos(a),16+r*cos(a)-w*sin(a),7.3)
         beam(sail(0,0),sail(12,0),.44,'beam')
         beam(sail(3,1.5),sail(12,1.5),2.75,'white',.12)
         beam(sail(3,2.85),sail(12,2.85),.19,'wood')
         for r in range(3,13):
             beam(sail(r,0),sail(r,2.9),.16,'wood',.36)
-    beam((0,16,2),(0,16,6.2),2,'wood',sides=12)
-    beam((0,16,6.2),(0,16,6.6),1.6,'sun',sides=12)
-    save('Windmill '+str(k))
+    beam((0,16,2),(0,16,7.9),2,'wood',sides=12)
+    beam((0,16,7.9),(0,16,8.3),1.6,'sun',sides=12)
+    save('Windmill sails '+str(k), (0,16,7.3))
 
 for i,(x,z,yaw,m) in enumerate([(25,232,.4,'mint'),(96,216,-.4,'red'),
                                  (224,170,1,'plum'),(233,95,-1.2,'sun'),

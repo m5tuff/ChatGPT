@@ -77,6 +77,8 @@ func build():
 			paint.shader = preload("res://canopy.gdshader")
 			paint.set_shader_parameter("boughs",preload("res://island_boughs.png") if key[0]=="t" else preload("res://verge_Meadow.png"))
 			paint.set_shader_parameter("has_bark",key[0]=="t")
+			# The meadow atlas also contains rigid props such as stumps.
+			if key[0] == "v": paint.set_shader_parameter("wind_strength", 0.0)
 			node.material_override = paint
 		add_child(node)
 	batches.clear()

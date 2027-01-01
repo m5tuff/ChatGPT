@@ -133,18 +133,6 @@ for j in range(8):
     box(-4,10.36+j*.4,1,1.53,.37,1.62,'stone' if j%2 else 'slate')
 box(-4,10,1,1.41,7,1.51,'stone')
 box(-4,13.5,1,1.85,.56,1.9,'beam')
-def wheel(i,r,z):
-    r*=.91
-    return (5+r*cos(i*pi/10),3.7+r*sin(i*pi/10),z)
-for i in range(20):
-    beam(wheel(i,4.7,8.35),wheel(i,4.7,8.6),.21,"sand",sides=6)
-    for z in (5.8,8.2):
-        beam(wheel(i,4.7,z),wheel(i+1,4.7,z),.46,'wood',.41)
-        if i%2==0:
-            beam(wheel(i,0,z),wheel(i,4.7,z),.34,'beam',.31)
-    beam(wheel(i,4.6,5.6),wheel(i,4.6,8.4),.84,'wood',.19)
-beam((5,3.7,4),(5,3.7,8.7),1.46,'beam',sides=12)
-beam((5,3.7,8.7),(5,3.7,9),.77,'sun',sides=10)
 # Flower boxes and projecting timber brackets below the mill windows.
 for x in (-4.8,-1.6,1.6):
     box(x,3.32,5.38,2.1,.42,.71,'wood')
@@ -154,9 +142,6 @@ for x in (-4.8,-1.6,1.6):
         u=x+(j-4)*.21
         oval(u,3.61,5.43,.24,.21,.23,'fern',6)
         bloom(u,3.8+.08*cos(j*4),5.58,.14,['rose','cream','sun'][j%3])
-for j in range(10):
-    beam(wheel(j*2,1.38,8.35),wheel(j*2+2,1.38,8.35),.24,'wood')
-    oval(*wheel(j*2,1.38,8.52),.105,.105,.08,'sand',6)
 # Timber fascia, slatted shutters, leaded attic and copper roof flashing.
 for s in (-1,1):
     beam((0,11.86,6.37),(s*7.54,6.3,6.37),.19,'sand',.18)
@@ -173,12 +158,6 @@ for y in (8.63,9.37):
         box(x,y,5.21,.55,.57,.07,'slate')
 for j in range(9):
     box(-6+j*1.5,6.75,5.67,.29,.45,1.04,'beam')
-for j in range(10):
-    beam(wheel(j*2,3.9,8.19),wheel(j*2+1,4.6,8.19),.19,'beam',.21)
-    beam(wheel(j*2,3.9,8.19),wheel(j*2-1,4.6,8.19),.19,'beam',.21)
-    beam(wheel(j*2,1.01,8.23),wheel(j*2,1.01,8.52),.28,'iron',sides=8)
-for k in range(20):
-    beam(wheel(k,4.93,8.39),wheel(k+1,4.93,8.39),.11,'sand',.11)
 # Recessed leaded windows with lamplight just inside the glazing.
 for x in (-4.8,-1.6,1.6,4.8):
     for s in (-1,1):
@@ -188,6 +167,31 @@ for y in (8.63,9.37):
     for x in (-.37,.37):
         box(x,y,5.26,.49,.5,.05,'sand' if y>9 else 'sun')
 save('Watermill')
+
+# Set the paddles clear of the window boxes and turn the entire rim as one.
+frame((96,18.35,-119),-.18)
+def wheel(i,r,z):
+    r*=.91
+    return (5+r*cos(i*pi/10),3.7+r*sin(i*pi/10),z+.75)
+for i in range(20):
+    beam(wheel(i,4.7,8.35),wheel(i,4.7,8.6),.21,"sand",sides=6)
+    for z in (5.8,8.2):
+        beam(wheel(i,4.7,z),wheel(i+1,4.7,z),.46,'wood',.41)
+        if i%2==0:
+            beam(wheel(i,0,z),wheel(i,4.7,z),.34,'beam',.31)
+    beam(wheel(i,4.6,5.6),wheel(i,4.6,8.4),.84,'wood',.19)
+beam((5,3.7,4),(5,3.7,9.45),1.46,'beam',sides=12)
+beam((5,3.7,9.45),(5,3.7,9.75),.77,'sun',sides=10)
+for j in range(10):
+    beam(wheel(j*2,1.38,8.35),wheel(j*2+2,1.38,8.35),.24,'wood')
+    oval(*wheel(j*2,1.38,8.52),.105,.105,.08,'sand',6)
+for j in range(10):
+    beam(wheel(j*2,3.9,8.19),wheel(j*2+1,4.6,8.19),.19,'beam',.21)
+    beam(wheel(j*2,3.9,8.19),wheel(j*2-1,4.6,8.19),.19,'beam',.21)
+    beam(wheel(j*2,1.01,8.23),wheel(j*2,1.01,8.52),.28,'iron',sides=8)
+for k in range(20):
+    beam(wheel(k,4.93,8.39),wheel(k+1,4.93,8.39),.11,'sand',.11)
+save('Watermill wheel', (5,3.7,7.75))
 
 # The waterfall feeds two open culverts at the road beyond the tunnel.
 from mill_channel import channel_x

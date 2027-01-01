@@ -303,6 +303,8 @@ func setup(report := Callable()):
 	ui.hud.add_child(blackout)
 	blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(tour)
+	tour.leaves = preload("res://breeze.gd").Flyover.new(leaves)
+	add_child(tour.leaves)
 	add_child(tunnel_audio)
 	tunnel_audio.setup(self)
 	ui.start.connect(begin_tour)
@@ -310,9 +312,6 @@ func setup(report := Callable()):
 	record.load("user://sunberry_gp.cfg")
 	# Attaching the camera triggers the first costly WebGL draw.
 	if report.is_valid():
-		if ui.sound and OS.has_feature("web"):
-			await report.call("Preparing race music", 59)
-			await score.prepare(report)
 		await shade_track(report)
 	else:
 		add_child(cam)
@@ -437,6 +436,7 @@ func set_flythrough(enabled: bool):
 	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
 	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
 	scenery.set_flythrough(enabled)
+	tour.leaves.visible = enabled
 
 func end_tour():
 	set_flythrough(false)
@@ -621,6 +621,7 @@ func _input(event):
 	if event.is_action_pressed("ui_cancel") and state not in ["menu","race"]: menu()
 
 func _process(delta):
+	if state != "loading": scenery.turn_mills(delta)
 	_update_view(delta)
 	if scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
@@ -649,7 +650,7 @@ func _update_view(delta):
 		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
-	leaves.position = cars[0].position + Vector3.UP*3.1 - cars[0].basis.z * 10.0 - Vector3.RIGHT*3.0
+	leaves.follow_kart(cars[0])
 	if state == "race" and player.lost == 0:
 		var portrait: bool = ui.phone and ui.hud.size.y > ui.hud.size.x
 		if player.original:

@@ -1,6 +1,15 @@
 extends RefCounted
 
 const TREE_SWITCH := 85.0
+# Signed revolutions per minute about the exported local Z axle.
+const MILL_RPM := {
+	"Windmill sails 0": -5.5, "Windmill sails 1": -6.0,
+	"Watermill wheel": 3.5,
+	"Ridge turbine 0": -8.0, "Ridge turbine 1": -9.0,
+}
+var rotors: Array[MeshInstance3D] = []
+var axle_frames: Array[Basis] = []
+var rotor_time := 0.0
 var distant: Array[MeshInstance3D] = []
 var verge: Array[MeshInstance3D] = []
 var street: Array[MeshInstance3D] = []
@@ -14,11 +23,25 @@ const BATCHES := 5
 
 var web := OS.has_feature("web")
 
+func turn_mills(delta: float):
+	rotor_time = fmod(rotor_time + delta, 120.0)
+	for i in rotors.size():
+		var rotor := rotors[i]
+		var angle: float = rotor_time * TAU / 60.0 * MILL_RPM[rotor.name]
+		rotor.basis = axle_frames[i] * Basis(Vector3.BACK, angle)
+
 func configure(track: Node3D):
 	var cells := {}
 	for mesh: MeshInstance3D in track.find_children("*","MeshInstance3D",true,false):
 		var id := String(mesh.name)
-		if id.begins_with("Canopy_"):
+		if MILL_RPM.has(id):
+			rotors.append(mesh)
+			axle_frames.append(mesh.basis)
+			mesh.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+			# The web culler caches static bounds and would clip a turning blade.
+			mesh.ignore_occlusion_culling = true
+		elif id.begins_with("Canopy_"):
 			cells[id.trim_prefix("Canopy_")] = mesh
 			mesh.visibility_range_end = TREE_SWITCH
 			mesh.visibility_range_end_margin = 5
