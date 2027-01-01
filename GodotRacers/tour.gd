@@ -53,8 +53,8 @@ func shot(camera: Camera3D, track, ui):
 		match index:
 			0:
 				# Follow the submerged bend past the coral beds and the wreck.
-				eye = Vector3(-115,46,344).lerp(Vector3(-94,36,325),u)
-				focus = Vector3(-152,-12,248)
+				eye = Vector3(-115,40,344).lerp(Vector3(-94,30,325),u)
+				focus = Vector3(-144,-10,244)
 			1:
 				eye = Vector3(-95,17,159).lerp(Vector3(-109,12,143),u)
 				focus = Vector3(-151,9,92)
