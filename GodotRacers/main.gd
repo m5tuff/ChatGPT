@@ -22,7 +22,10 @@ var beach := false
 
 func use_legacy(key: String):
 	track.free()
-	track = preload("res://tracks/canyon.gd").new(key) if key=="canyon" else preload("res://tracks/legacy.gd").new(key)
+	match key:
+		"canyon": track = preload("res://tracks/canyon.gd").new(key)
+		"purr": track = preload("res://tracks/purr.gd").new(key)
+		_: track = preload("res://tracks/legacy.gd").new(key)
 	legacy = key
 	wall_ride = true
 	sunberry = false
@@ -183,6 +186,18 @@ func setup(report := Callable()):
 		env.ambient_light_color = Color("d7e0ff")
 		env.ambient_light_energy = .71 if renderer=="gl_compatibility" else .93
 		env.tonemap_exposure = .90
+	if legacy == "purr":
+		sky.set_shader_parameter("sunset",true)
+		env.fog_depth_begin = 20.
+		env.fog_depth_end = 720.
+		env.fog_density = .82
+		env.fog_light_color = Color("ff9aaf")
+		env.ambient_light_color = Color("edd7ff")
+		env.ambient_light_sky_contribution = .08
+		env.tonemap_exposure=.94
+		env.adjustment_contrast=1.045
+		env.adjustment_saturation=1.105
+		env.ambient_light_energy = .66
 	world.environment = env
 	atmosphere = env
 	add_child(world)
@@ -213,6 +228,10 @@ func setup(report := Callable()):
 		sun.rotation_degrees = Vector3(-31,82,0)
 		sun.light_color = Color("ffe2b8")
 		sun.light_energy = 1.65 if env.sdfgi_enabled else .68
+	if legacy=="purr":
+		sun.rotation_degrees = Vector3(-33,135,0)
+		sun.light_color = Color("ffdbab")
+		sun.light_energy = 1.7 if env.sdfgi_enabled else .79
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -126, 0)
@@ -808,6 +827,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	var before := elapsed
 	elapsed += dt
 	if legacy=="canyon": track.update_press(elapsed)
+	if legacy=="purr": track.swing(elapsed)
 	if absf(elapsed) < 0.00001: elapsed = 0.0
 	if before < 0 and elapsed >= 0:
 		for lamp in grid_lights: lamp.hide()
@@ -836,6 +856,8 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		if elapsed >= 0: items.tick(dt)
 	if legacy=="canyon":
 		for i in (1 if trial else 4): track.check_press(racers[i])
+	if legacy=="purr" and elapsed>=0:
+		for i in (1 if trial else 4): track.check_yarn(racers[i])
 	grid(dt,steer)
 	# Keep signed distance for race progress, but never undo an earned lap.
 	lap = clampi(1+floori(player.progress_m/track.length),lap,3)

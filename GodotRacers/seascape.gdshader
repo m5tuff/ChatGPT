@@ -20,7 +20,7 @@ void sky() {
 		float h = max(EYEDIR.y,0.0);
 		vec3 sun = normalize(vec3(.669,.32,-.743));
 		float d = max(dot(EYEDIR,sun),0.0);
-		vec3 gradient = mix(vec3(1.,.51,.25),vec3(.17,.18,.54),smoothstep(.0,.75,h));
+		vec3 gradient = mix(vec3(1.,.51,.45),vec3(.35,.15,.55),smoothstep(.0,.61,h));
 		sky = gradient+vec3(.46,.29,.26)*smoothstep(.26,.86,sky.r)+vec3(1.,.52,.23)*pow(d,28.)+vec3(2.,1.62,.94)*smoothstep(.996,.9966,d);
 	}
 	COLOR=sky;

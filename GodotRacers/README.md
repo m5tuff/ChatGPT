@@ -129,3 +129,9 @@ python3 -m http.server 3001 --directory build
 ```
 
 Look for "Race checks passed" and check logs for errors. Open http://localhost:3001/ in a WebGL 2 browser.
+
+### Purrloom Heights
+
+The sixth track is a three-lap climb through a floating textile mill. Its Sunset Loom pendulums use the race clock and share their visible transforms with the impact checks. Stay near the centre through both gates or time an outside pass. The route and meshes are generated together with `python3 ../RacersArt/purr.py` from this folder using NumPy, SciPy, Pillow and embreex 4.4.0.post1. Run `godot --headless --import` afterwards. The checked-in files are sufficient to play.
+
+Run `godot --headless --script tracks/legacy_checks.gd --quit-after 1500` for the menu, flyover, race, time trials, yarn impacts and pacing tests. The full-throttle time window is 150–210 seconds over three laps with either handling setting.

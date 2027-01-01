@@ -42,7 +42,7 @@ func build(report := Callable()) -> void:
 	sample_count = _points.size()
 	await index_route(report)
 	if report.is_valid():
-		var labels := {"chess":"Planting the royal gardens","city":"Placing city buildings","canyon":"Building the canyon railway"}
+		var labels := {"purr":"Threading the Sunset Loom","chess":"Planting the royal gardens","city":"Placing city buildings","canyon":"Building the canyon railway"}
 		await report.call(labels[key],42)
 	var model = load("res://tracks/"+key+".glb").instantiate()
 	add_child(model)

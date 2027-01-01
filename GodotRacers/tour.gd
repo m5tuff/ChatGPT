@@ -46,6 +46,7 @@ const CITY := ["Orbital Gardens","Windward Ridge","Aquarium","Skyline Avenue","S
 const CHESS := ["Opening Move","The Chessboard","Wall Ride","Hedge Bend","Starting Grid"]
 
 func titles() -> Array:
+	if legacy == "purr": return ["Calico Crossing","Sunset Loom","Spindle Spiral","Cloud Parade","Starting Grid"]
 	if legacy == "canyon": return ["Copper Canyon","Needle Arch","The Gold Mine","River Run","Starting Grid"]
 	if legacy == "city": return CITY
 	if legacy == "chess": return CHESS
@@ -94,7 +95,29 @@ func shot(camera: Camera3D, track):
 		camera.near = .05
 		camera.far = 4000
 		camera.fov = 52
-		if legacy == "canyon":
+		if legacy == "purr":
+			track.swing(time)
+			match index:
+				0:
+					eye = track.contact((48.+11*u)/1280.,6.)+Vector3.UP*(10.+3*u)
+					focus = track.contact(.076,-11.)+Vector3.UP*11.
+				1:
+					eye = track.contact((294.+9*u)/1280.,-3.+5*u)+Vector3.UP*4.
+					focus = track.contact(.255,0.)+Vector3.UP*7.
+					camera.fov = 49
+				2:
+					eye = Vector3(505.-19*u,80.+7*u,-61.-16*u)
+					focus = Vector3(386,36,-118)
+					camera.fov = 48
+				3:
+					eye = track.contact((863.+9*u)/1280.,-3.)+Vector3.UP*(11.+3*u)
+					focus = track.contact(.714,9.)+Vector3.UP*9.
+					camera.fov = 49
+				4:
+					eye = track.contact((21.-3*u)/1280.,1.-u)+Vector3.UP*3.4
+					focus = track.contact(0.,0.)+Vector3.UP*4.6
+					camera.fov = 39
+		elif legacy == "canyon":
 			track.update_train(time)
 			match index:
 				0:

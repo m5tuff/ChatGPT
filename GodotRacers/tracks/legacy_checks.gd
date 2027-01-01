@@ -9,7 +9,7 @@ func go():
 	app.sound=false
 	app.menu()
 	for trial in [false,true]:
-		for id in [2,3,4]:
+		for id in [2,3,4,5]:
 			app.experimental_handling=not trial
 			app.buttons[int(trial)].pressed.emit()
 			assert(app.page=="tracks" and app.buttons.size()==app.COURSE_KEYS.size())
@@ -38,21 +38,22 @@ func go():
 			if id == 4:
 				check_canyon(track)
 				assert(track.outside_sign.text==("WIDE" if trial else "?"))
-			var pace_check: bool = id==4 and trial
+			var pace_check: bool = id in [4,5] and trial
 			if pace_check:
 				for experimental in [false,true]:
 					game.ui.experimental.set_pressed_no_signal(experimental)
 					game.start(true)
 					assert((game.player.original!=null)==experimental)
 					drive_laps(game,true)
-				check_crusher(game)
+				if id==4: check_crusher(game)
+				if id==5: check_loom(game)
 			else:
 				drive_laps(game,false)
 			game.menu()
 			await process_frame
 	app.queue_free()
 	await process_frame
-	print("City, Chess and Canyon checks passed")
+	print("City, Chess, Canyon and Purrloom checks passed")
 	quit()
 
 func drive_laps(game, pace_check: bool):
@@ -65,9 +66,9 @@ func drive_laps(game, pace_check: bool):
 		var up: Vector3 = track.surface_up(r.car.position,t)
 		var aim: Vector3 = track.sample(t+10./track.length)
 		if pace_check:
-			# Take the inner cut, hold gas from launch, and leave drift and items off.
+			# Hold gas from launch without drift or items. Use the clear centre through the loom.
 			var ahead: float = t+14./track.length
-			aim = track.contact(ahead,track.campus_lane(ahead,1.9))
+			aim = track.contact(ahead,track.campus_lane(ahead,1.9 if game.legacy=="canyon" else 0.))
 		elif game.legacy=="canyon":
 			var ahead: float = t+10./track.length
 			aim = track.contact(ahead,track.campus_lane(ahead,0.))
@@ -170,3 +171,22 @@ func check_crusher(game):
 	r.car.position = track.press_base.origin
 	track.check_press(r)
 	assert(r.damage>0.)
+
+func check_loom(game):
+	var track = game.track
+	for j in 2:
+		var t: float = float(track.LOOM[j])/track.sample_count
+		var lane := 5.45 if j==0 else -5.45
+		for i in 12:
+			track.swing(i*.27)
+			game.player.car.position=track.contact(t,0.)
+			track.check_yarn(game.player)
+			assert(game.player.damage==0.)
+		track.swing((PI*.5-j*1.2)/2.15)
+		game.player.car.position=track.contact(t,lane-1.76)
+		track.check_yarn(game.player)
+		assert(game.player.damage==0.)
+		game.player.car.position=track.contact(t,lane+1.76)
+		track.check_yarn(game.player)
+		assert(game.player.damage>0.)
+		game.player.damage=0.
