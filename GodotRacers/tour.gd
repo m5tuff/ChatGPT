@@ -72,7 +72,10 @@ func shot(camera: Camera3D, track, ui):
 		camera.fov = [51,42,41,51,31][index]
 		camera.position = eye
 		camera.look_at(focus)
-		if index == 0: camera.rotate_object_local(Vector3.RIGHT,deg_to_rad(-10.0))
+		if index == 0:
+			camera.position -= camera.basis.x * 6.0
+			camera.rotate_y(deg_to_rad(-5.0))
+			camera.rotate_object_local(Vector3.RIGHT,deg_to_rad(-10.0))
 		ui.tour_title.text = "0%d   /   %s" % [index+1, BEACH_TITLES[index]]
 		return
 	match index:
