@@ -42,10 +42,11 @@ const BEACH_TRAVEL := [Vector3(6, 2, -11), Vector3(-9, 0, -12), Vector3(4, -1, -
 const BEACH_DEPTH := [85, 125, 65, 36, 24]
 
 var legacy := ""
-const CITY := ["Central Avenue","Mountain Pass","The Underpass","Old Town","Starting Grid"]
+const CITY := ["Orbital Gardens","Windward Ridge","Aquarium","Skyline Avenue","Starting Grid"]
 const CHESS := ["Opening Move","The Chessboard","Wall Ride","Hedge Bend","Starting Grid"]
 
 func titles() -> Array:
+	if legacy == "canyon": return ["Copper Canyon","Needle Arch","The Gold Mine","River Run","Starting Grid"]
 	if legacy == "city": return CITY
 	if legacy == "chess": return CHESS
 	return BEACH_TITLES if beach else TITLES
@@ -81,7 +82,7 @@ func mix_region(delta: float, p: float, intro: bool, audible: bool):
 		var weight: float = weights[i]
 		if intro: weight = float(REGIONS[mini(REGIONS.size()-1,int(time/SECONDS))] == i)
 		if beach: weight = float(i == 0)
-		if legacy != "": weight = float(i == (1 if legacy=="chess" else 2))
+		if legacy != "": weight = float(i == (1 if legacy in ["chess","canyon"] else 2))
 		bed.volume_linear = lerpf(bed.volume_linear, 0.085*weight, 1-exp(-delta*3))
 
 func shot(camera: Camera3D, track):
@@ -90,30 +91,76 @@ func shot(camera: Camera3D, track):
 	var eye: Vector3
 	var focus: Vector3
 	if legacy!="":
-		var city := legacy=="city"
-		var targets := [52,247,371,663,0] if city else [72,202,450,879,0]
-		var t:float = float(targets[index])/track.sample_count
-		var point:Vector3 = track.sample(t)
-		var heading:Vector3 = (track.sample(t+.007)-track.sample(t-.007)).slide(Vector3.UP).normalized()
-		var right := heading.cross(Vector3.UP)
 		camera.near = .05
 		camera.far = 4000
 		camera.fov = 52
-		eye = point-heading*(42-13*u)+Vector3.UP*(19-4*u)+right*(8-11*u)
-		focus = point+heading*10
-		if index==2 and city:
-			eye = track.sample((355.+u*17)/track.sample_count)+Vector3.UP*3.2
-			focus = track.sample((378.+u*17)/track.sample_count)+Vector3.UP*1.7
-		if index==3 and not city:
-			eye = track.sample((815.+u*17)/track.sample_count)+Vector3.UP*12
-			focus = track.sample((849.+u*17)/track.sample_count)+Vector3.UP*2
-		if index==2 and not city:
-			eye = point+Vector3(-32+36*u,-17,-90)
-			focus = point-Vector3.UP*24
-		if index==4:
-			eye = point+heading*(12-3*u)+Vector3.UP*4+right*(3-5*u)
-			focus = point-heading*8+Vector3.UP
-		camera.position=eye
+		if legacy == "canyon":
+			track.update_train(time)
+			match index:
+				0:
+					eye = Vector3(-4+6*u,10+3*u,-14-9*u)
+					focus = Vector3(6+4*u,13,-78)
+					camera.fov = 53
+				1:
+					eye = Vector3(89+13*u,14+4*u,-119-5*u)
+					focus = Vector3(123,26,-157)
+					camera.fov = 53
+				2:
+					eye = track.sample((362.+17*u)/track.sample_count)+Vector3.UP*5
+					focus = track.sample((397.+12*u)/track.sample_count)+Vector3.UP*6.8
+					camera.fov = 51
+				3:
+					eye = Vector3(141-19*u,24+6*u,148-4*u)
+					focus = Vector3(89,4,91)
+					camera.fov = 55
+				4:
+					eye = Vector3(2-2*u,4.6-.9*u,-26+3*u)
+					focus = Vector3(0,4.1-.6*u,2)
+					camera.fov = 39
+		elif legacy == "city":
+			match index:
+				0:
+					eye = Vector3(3+13*u,18+3*u,47+6*u)
+					focus = Vector3(61,21,3)
+					camera.fov = 49
+				1:
+					eye = Vector3(183+15*u,44+5*u,-67-13*u)
+					focus = Vector3(238,36,-138)
+					camera.fov = 51
+				2:
+					eye = track.sample((351.+u*22)/track.sample_count)+Vector3.UP*3.1
+					focus = track.sample((374.+u*22)/track.sample_count)+Vector3.UP*5.8
+					camera.fov = 61
+				3:
+					eye = Vector3(-72+15*u,23-6*u,-148+27*u)
+					focus = Vector3(3,27,-93)
+					camera.fov = 52
+				4:
+					eye = Vector3(4.1-1.8*u,7.53-.48*u,42.6-2.85*u)
+					focus = Vector3(.22,9.97-.4*u,2.95)
+					camera.fov = 38
+		else:
+			match index:
+				0:
+					eye = Vector3(7+7*u,10.5-2*u,-42-14*u)
+					focus = Vector3(17+4*u,12.6,-109)
+					camera.fov = 46
+				1:
+					eye = Vector3(112+22*u,23-6*u,-104-8*u)
+					focus = Vector3(209,23,-120)
+					camera.fov = 44
+				2:
+					eye = Vector3(-52+49*u,151-23*u,-109-31*u)
+					focus = Vector3(218,88,43)
+					camera.fov = 46
+				3:
+					eye = Vector3(104+6*u,50+3*u,45+22*u)
+					focus = Vector3(56+8*u,32,175)
+				4:
+					eye = Vector3(3-4*u,5.6-2*u,-34+6*u)
+					focus = Vector3(.4,8.5,0)
+					camera.fov = 51
+		camera.position = eye
 		camera.look_at(focus)
 		return
 	if beach:

@@ -22,7 +22,7 @@ var beach := false
 
 func use_legacy(key: String):
 	track.free()
-	track = preload("res://tracks/legacy.gd").new(key)
+	track = preload("res://tracks/canyon.gd").new(key) if key=="canyon" else preload("res://tracks/legacy.gd").new(key)
 	legacy = key
 	wall_ride = true
 	sunberry = false
@@ -46,7 +46,8 @@ var chase_rig := preload("res://gravity/chase.gd").new()
 var sun := DirectionalLight3D.new()
 var race_lod := 1.0
 var cars: Array[Node3D] = []
-var leaves = preload("res://breeze.gd").new()
+const Breeze = preload("res://breeze.gd")
+var leaves: Breeze
 var marks = preload("res://skid_marks.gd").new()
 var trial := false
 var elapsed := 0.0
@@ -86,8 +87,12 @@ func _ready():
 func setup(report := Callable()):
 	set_process(false)
 	add_child(marks)
-	leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(leaves)
+	if sunberry:
+		leaves = Breeze.new()
+		leaves.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(leaves)
+		tour.leaves = Breeze.Flyover.new(leaves)
+		add_child(tour.leaves)
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -149,12 +154,42 @@ func setup(report := Callable()):
 		env.tonemap_exposure = 0.82
 		env.glow_intensity = 0.26
 		env.fog_density = 0.84
+	if legacy == "chess":
+		env.fog_depth_begin = 32
+		env.fog_depth_end = 1030
+		env.fog_density = .78
+		env.fog_light_color = Color("a5c9f1")
+		env.fog_depth_curve = .96
+	if legacy == "city":
+		env.fog_depth_begin = 20.
+		env.fog_depth_end = 665.
+		env.fog_light_color = Color("a6efff")
+		env.fog_depth_curve = 1.08
+		env.fog_density = .88
+		env.ambient_light_color = Color("cfecff")
+		env.ambient_light_energy = .56 if renderer=="gl_compatibility" else 1.0
+		env.adjustment_saturation = 1.09
+		env.tonemap_exposure = .90
+	if legacy == "canyon":
+		sky.set_shader_parameter("canyon",true)
+		env.fog_depth_begin = 28.
+		env.fog_depth_end = 835.
+		env.fog_depth_curve = .88
+		env.fog_density = .83
+		env.adjustment_saturation = .96
+		env.adjustment_contrast = 1.01
+		env.fog_light_color = Color("abc2ed")
+		env.ambient_light_sky_contribution = .08
+		env.ambient_light_color = Color("d7e0ff")
+		env.ambient_light_energy = .71 if renderer=="gl_compatibility" else .93
+		env.tonemap_exposure = .90
 	world.environment = env
 	atmosphere = env
 	add_child(world)
 	race_lod = get_viewport().mesh_lod_threshold
 	# Keep the world sun aligned with RacersArt/road_light.py across all cameras.
 	sun.rotation_degrees = Vector3(-33, -5 if beach else 10, 0)
+	if legacy == "chess": sun.rotation_degrees = Vector3(-43, -116, 0)
 	sun.shadow_enabled = true
 	# Keep detail around the kart and include the uphill shell of the
 	# tunnel in the nearest cascade even when its roof is behind the eye.
@@ -170,12 +205,24 @@ func setup(report := Callable()):
 	sun.light_angular_distance = 0.7 if renderer == "forward_plus" else 0.0
 	sun.light_color = Color("ffdaa6")
 	sun.light_energy = 1.55 if env.sdfgi_enabled else 0.71
+	if legacy == "city":
+		sun.rotation_degrees=Vector3(-53,-52,0)
+		sun.light_color=Color("fff9e0")
+		sun.light_energy=1.42 if env.sdfgi_enabled else .82
+	if legacy == "canyon":
+		sun.rotation_degrees = Vector3(-31,82,0)
+		sun.light_color = Color("ffe2b8")
+		sun.light_energy = 1.65 if env.sdfgi_enabled else .68
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -126, 0)
 	fill.light_color = Color("b0d7ff")
 	fill.light_energy = 0.38 if env.sdfgi_enabled else 0.09
 	fill.light_specular = 0.55
+	if legacy=="canyon":
+		fill.rotation_degrees = Vector3(-26,-55,0)
+		fill.light_color = Color("ffc5a0")
+		fill.light_energy = .41 if env.sdfgi_enabled else .145
 	add_child(fill)
 	if report.is_valid():
 		await report.call("Mapping the road", 32)
@@ -203,8 +250,6 @@ func setup(report := Callable()):
 	ui.hud.add_child(blackout)
 	blackout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(tour)
-	tour.leaves = preload("res://breeze.gd").Flyover.new(leaves)
-	add_child(tour.leaves)
 	add_child(tunnel_audio)
 	tunnel_audio.setup(self)
 	ui.start.connect(begin_tour)
@@ -229,16 +274,21 @@ func shade_track(report: Callable):
 		var shader := mat.shader if mat else null
 		if shader == preload("res://canopy.gdshader") or mesh.name.begins_with("Verge_"):
 			group = "Shading trees"
-		elif shader in [preload("res://ocean.gdshader"), preload("res://grass.gdshader"),
+		elif shader in [preload("res://tracks/garden.gdshader"), preload("res://ocean.gdshader"), preload("res://grass.gdshader"),
 				preload("res://outcrop.gdshader"), preload("res://alpine.gdshader"),
-				preload("res://waterfall.gdshader"), preload("res://mill_mist.gdshader")] or mesh.name == "Sunberry":
+				preload("res://waterfall.gdshader"), preload("res://mill_mist.gdshader")] or mesh.name in ["Sunberry","Lagoon","Meadow","Buttes","Sand","River"]:
 			group = "Shading landscape"
-		elif shader in [preload("res://road/asphalt.gdshader"), preload("res://road/grid_glow.gdshader")] or mesh.name == "Start brackets":
+		elif shader in [preload("res://tracks/promenade.gdshader"), preload("res://road/asphalt.gdshader"), preload("res://road/grid_glow.gdshader")] or mesh.name in ["Start brackets","Drive","Pavement"]:
 			group = "Shading the road"
 		groups[group].append(mesh)
 		mesh.hide()
+	if legacy in ["city","chess","canyon"]:
+		for batch: MultiMeshInstance3D in track.find_children("*","MultiMeshInstance3D",true,false):
+			if not batch.visible: continue
+			groups["Shading trees" if batch.is_in_group("garden_plants") else "Shading buildings"].append(batch)
+			batch.hide()
 	for car in cars: car.hide()
-	leaves.hide()
+	if leaves: leaves.hide()
 	# Present each caption before submitting its geometry. A first WebGL draw
 	# can block the main thread until the browser has linked the programs.
 	var shots := [0,1,2,4]
@@ -256,7 +306,7 @@ func shade_track(report: Callable):
 	for group in groups.values():
 		for mesh in group: mesh.show()
 	for car in cars: car.show()
-	leaves.show()
+	if leaves: leaves.show()
 	tour.time = 0.0
 
 func build_sunberry(report: Callable):
@@ -446,11 +496,14 @@ func warm_effects():
 	items.prewarm(batch)
 	batch.position = Vector3(-0.49, 0, -1)
 	batch.scale = Vector3.ONE * 0.035
-	for effect in [cars[0]._jets, cars[0]._sparks]:
-		var copy := MeshInstance3D.new()
-		copy.mesh = effect.mesh
-		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		batch.add_child(copy)
+	var jet: CPUParticles3D = Kart.BOOST.instantiate()
+	jet.preprocess = jet.lifetime
+	jet.emitting = true
+	batch.add_child(jet)
+	var sparks := MeshInstance3D.new()
+	sparks.mesh = cars[0]._sparks.mesh
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.add_child(sparks)
 	var strip := MultiMeshInstance3D.new()
 	strip.multimesh = MultiMesh.new()
 	strip.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -468,13 +521,13 @@ func set_flythrough(enabled: bool):
 	sun.directional_shadow_max_distance = 360.0 if enabled else 180.0
 	get_viewport().mesh_lod_threshold = race_lod * (0.55 if enabled else 1.0)
 	scenery.set_flythrough(enabled)
-	tour.leaves.visible = enabled and sunberry
+	if tour.leaves: tour.leaves.visible = enabled
 
 func end_tour():
 	set_flythrough(false)
 	tour.cue.stop()
 	ui.tour_bar.hide()
-	leaves.visible = true
+	if leaves: leaves.show()
 
 # Draw the starting grid and both ends of each pan behind the loading
 # canvas. Loading a PackedScene alone does not compile WebGL shaders.
@@ -488,14 +541,14 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 	# their parents preserves trial-specific visibility on boxes and racers.
 	track.hide()
 	items.hide()
-	leaves.hide()
+	if leaves: leaves.hide()
 	await get_tree().process_frame
 	stage.text = "Shading effects"
 	progress.value = 78
 	await get_tree().process_frame
 	track.show()
 	items.show()
-	leaves.show()
+	if leaves: leaves.show()
 	if DisplayServer.get_name() != "headless":
 		await warm_effects()
 		progress.value = 81
@@ -512,7 +565,7 @@ func prepare_tour(is_trial: bool, progress: ProgressBar, stage: Label):
 		driver_view(0.0)
 		await RenderingServer.frame_post_draw
 	progress.value = 85
-	leaves.hide()
+	if leaves: leaves.hide()
 	set_flythrough(true)
 	ui.tour_bar.show()
 	var count: int = tour.titles().size()
@@ -534,7 +587,7 @@ func begin_tour(is_trial: bool):
 	ui.results.hide()
 	ui.hud.hide()
 	ui.tour_bar.show()
-	leaves.visible = false
+	if leaves: leaves.hide()
 	if ui.sound: tour.cue.play()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	tour.shot(cam,track)
@@ -583,6 +636,7 @@ func menu():
 	score.reset()
 	end_tour()
 	state = "menu"
+	for car in cars: car.set_boosting(false)
 	ui.results.hide()
 	ui.hud.hide()
 	return_requested.emit()
@@ -626,6 +680,7 @@ func start(is_trial:bool, touring := false):
 	score.reset()
 	for lamp in grid_lights: lamp.show()
 	trial = is_trial
+	if legacy == "canyon": track.set_trial(trial)
 	lap = 1
 	state = "race"
 	elapsed = -3.0
@@ -660,13 +715,16 @@ func _process(delta):
 	_update_view(delta)
 	if beach and state != "loading":
 		track.water_view(cam,atmosphere,sun)
-		leaves.visible = state == "race" and cam.position.y > track.sea_level + 0.5
 	if sunberry and scenery.web and state != "loading": scenery.cull(cam.get_global_transform_interpolated().origin)
 
 func _update_view(delta):
 	if state == "loading": return
 	var sample_index:float = fposmod(player.progress_m/track.length,1.0)*track.sample_count if player else 0.0
-	tunnel_audio.update(sample_index if sunberry and state == "race" and ui.sound else 0.0)
+	var audible: bool = state == "race" and ui.sound
+	if legacy == "canyon":
+		tunnel_audio.update(sample_index if audible else 0.0,397.,448.)
+	else:
+		tunnel_audio.update(sample_index if sunberry and audible else 0.0)
 	tour.mix_region(delta, sample_index, state == "intro", ui.sound and state in ["intro","race"])
 	if state == "intro":
 		tour.time += delta
@@ -688,7 +746,7 @@ func _update_view(delta):
 		return
 	engine.active(ui.sound and state == "race")
 	clock += delta
-	leaves.follow_kart(cars[0])
+	if leaves: leaves.follow_kart(cars[0])
 	if state == "race" and player.lost == 0:
 		var portrait: bool = ui.phone and ui.hud.size.y > ui.hud.size.x
 		if player.original:
@@ -749,6 +807,7 @@ func _physics_process(delta):
 func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=false):
 	var before := elapsed
 	elapsed += dt
+	if legacy=="canyon": track.update_press(elapsed)
 	if absf(elapsed) < 0.00001: elapsed = 0.0
 	if before < 0 and elapsed >= 0:
 		for lamp in grid_lights: lamp.hide()
@@ -775,6 +834,8 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 		for i in 3: pilots[i].drive(self,i,before,dt)
 		separate_karts()
 		if elapsed >= 0: items.tick(dt)
+	if legacy=="canyon":
+		for i in (1 if trial else 4): track.check_press(racers[i])
 	grid(dt,steer)
 	# Keep signed distance for race progress, but never undo an earned lap.
 	lap = clampi(1+floori(player.progress_m/track.length),lap,3)
@@ -788,6 +849,7 @@ func step(dt:float, steer:float, gas:bool, brake:bool, slide:bool, use_item:=fal
 	ui.update_hud(lap,rank,player.speed*3.6,maxf(0,elapsed),player.charge,minf(1,player.boost/1.7),msg)
 	if player.progress_m>=3*track.length:
 		state = "finish"
+		for car in cars: car.set_boosting(false)
 		var result := "PLACE %d / 4" % rank
 		if trial:
 			var best:float = record.get_value("trial",best_key,INF)
@@ -818,7 +880,7 @@ func separate_karts():
 			for r in [a,b]:
 				var t: float = r.progress_m/track.length
 				if wall_ride:
-					r.lateral = clampf(r.lateral,.88-track.half_width(t),track.right_width(t)-.88)
+					r.lateral = track.safe_lane(t,r.lateral,.88)
 					r.car.position = track.contact(t,r.lateral)
 					continue
 				var right := forward(t).cross(Vector3.UP).normalized()

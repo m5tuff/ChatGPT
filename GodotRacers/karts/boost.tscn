@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://karts/50pct.jpg" id="1_glow"]
+
+[sub_resource type="Gradient" id="Gradient_fire"]
+offsets = PackedFloat32Array(0, 0.32381)
+colors = PackedColorArray(1, 0.823529, 0.380392, 1, 1, 0.2, 0, 0)
+
+[sub_resource type="Curve" id="Curve_size"]
+_data = [Vector2(0, 1), 0.0, -0.0985233, 0, 0, Vector2(0.42577, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="StandardMaterial3D" id="Material_flare"]
+shading_mode = 0
+transparency = 1
+blend_mode = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 0.24)
+albedo_texture = ExtResource("1_glow")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="Quad_flare"]
+material = SubResource("Material_flare")
+size = Vector2(0.3, 0.3)
+
+[node name="Boost" type="CPUParticles3D"]
+cast_shadow = 0
+emitting = false
+amount = 600
+lifetime = 0.2
+randomness = 1.0
+lifetime_randomness = 0.74
+local_coords = true
+mesh = SubResource("Quad_flare")
+emission_shape = 1
+emission_sphere_radius = 0.09
+direction = Vector3(0.13, 0.3, 1)
+spread = 10.0
+gravity = Vector3(0, -29.4, 0)
+initial_velocity_min = 3.0
+initial_velocity_max = 30.0
+damping_min = 30.0
+damping_max = 30.0
+scale_amount_min = 0.36
+scale_amount_max = 1.0
+scale_amount_curve = SubResource("Curve_size")
+color_ramp = SubResource("Gradient_fire")
+hue_variation_min = 0.0
+hue_variation_max = 0.02

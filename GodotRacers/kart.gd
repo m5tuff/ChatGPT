@@ -19,7 +19,10 @@ var _rig: Skeleton3D
 var _neck: int
 var _look_back := 0.0
 var _wheels: Array[MeshInstance3D] = []
-var _jets: MeshInstance3D
+# GodotKart b3785038, Racer.tscn boostL/boostR. Scale distances and
+# velocities 3x for these karts, reverse Z, and share the glow across racers.
+const BOOST := preload("res://karts/boost.tscn")
+var _jets: Array[CPUParticles3D] = []
 var _sparks: MeshInstance3D
 const BONK_TIME := 0.44
 var _bonk_age := BONK_TIME
@@ -30,7 +33,7 @@ var _clock := 0.0
 var _roll := [0.0, 0.0, 0.0, 0.0]
 var _lean := 0.0
 
-# Batch the boost jets and drift sparks separately.
+# Batch the drift sparks.
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -57,20 +60,15 @@ func _ready() -> void:
 	for i in 4:
 		_wheels.append(model.find_child("Tire%d" % i, true, false))
 	for s in [-1.0, 1.0]:
-		var origin := Vector3(s * 0.29, 0, 0)
-		var axis := Vector3.BACK
+		var jet: CPUParticles3D = BOOST.instantiate()
+		jet.direction = Vector3(s * 0.13, 0.3, 1)
+		jet.position = Vector3(s * 0.29, 0.395, 1.21)
 		if driver == 0:
-			# Match the angled exhausts in gear_art.build_kart.
-			axis = Vector3(s * 0.16, 0.35, 0.952).normalized()
-			origin = Vector3(s * 0.511, 0.917, 0.646) + axis * 0.22
-		_rod(origin, origin + axis * 0.80, 0.105, AQUA, 0.002)
-		_rod(origin + axis * 0.15, origin + axis * 1.10, 0.061, WHITE, 0.002)
-	_jets = _finish(true)
-	if driver == 0:
-		_jets.reparent(model, false)
-	else:
-		_jets.position = Vector3(0, 0.395, 1.21)
-	_jets.hide()
+			# Put the emitter just inside the angled nozzle in gear_art.build_kart.
+			jet.direction = Vector3(s * 0.16, 0.35, 0.952).normalized()
+			jet.position = Vector3(s * 0.511, 0.917, 0.646) + jet.direction * 0.22
+		model.add_child(jet)
+		_jets.append(jet)
 	for s in [-1.0, 1.0]:
 		for i in 6:
 			var start := Vector3(s * (0.63 + i * 0.035), 0.03, i * 0.107)
@@ -169,6 +167,12 @@ func _update_bonk(delta: float) -> void:
 		_glitter.multimesh.set_instance_transform(i, Transform3D(axes,pos))
 
 
+func set_boosting(active: bool) -> void:
+	for jet in _jets:
+		if jet.emitting != active:
+			jet.emitting = active
+
+
 func animate(speed: float, steer: float, drifting: bool, boosting: bool, delta: float) -> void:
 	if _bonk_age < BONK_TIME: _update_bonk(delta)
 	_clock += delta
@@ -185,8 +189,7 @@ func animate(speed: float, steer: float, drifting: bool, boosting: bool, delta: 
 	else:
 		_head.rotation = Vector3(0.055 if boosting else 0.0, -0.24 * _lean, -0.13 * _lean)
 		_head.position.y = 1.51 + sin(_clock * 4.0) * 0.012
-	_jets.visible = boosting
-	if driver != 0: _jets.scale.z = 0.90 + sin(_clock * 40.0) * 0.20
+	set_boosting(boosting)
 	_sparks.visible = drifting and absf(speed) > 2.0
 	_sparks.scale = Vector3(1, 0.85 + sin(_clock * 35.0) * 0.40, 0.9 + cos(_clock * 31.0) * 0.28)
 
@@ -254,7 +257,6 @@ func motion(rev: float, time: float, hop: float, spin: float, peak := 0.36):
 	model.position = Vector3(rev * sin(time * 16.0) * 0.068, height + absf(shake) * 0.024, 0)
 	model.rotation = Vector3(shake * 0.019 + sin(-TAU * hop) * 0.10,
 		-TAU * smoothstep(0, 1, spin), shake * 0.015)
-	if driver != 0: _jets.position.y = 0.395 + height
 
 func finish_paint(body: MeshInstance3D, finishes: Dictionary):
 	for i in body.mesh.get_surface_count():

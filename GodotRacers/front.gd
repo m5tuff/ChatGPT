@@ -209,7 +209,7 @@ func layout():
 	var area := get_viewport().get_visible_rect().size
 	var tall := area.y > area.x
 	var factor := minf(1.0,area.x/1280)
-	if tall and page in ["menu","options","splash","tracks"]: factor = minf(0.9,area.y/1200)
+	if tall and page in ["menu","options","splash","tracks"]: factor = minf(0.9,area.y/(1390 if page=="tracks" else 1200))
 	screen.scale = Vector2.ONE*factor
 	screen.position = (area-screen.size*factor)/2
 	pattern.scale = area/screen.size
@@ -218,11 +218,11 @@ func layout():
 		splash_button.position = -screen.position/factor
 		hint.position = splash_button.size/2+Vector2(0,190)-hint.size/2
 	if page == "tracks":
-		heading.position.y = (-75 if tall else 122)-heading.size.y/2
-		notice.position.y = (-152 if tall else 49)-notice.size.y/2
+		heading.position.y = (-185 if tall else 122)-heading.size.y/2
+		notice.position.y = (-262 if tall else 49)-notice.size.y/2
 		for i in buttons.size():
 			buttons[i].position = card_position(i,tall)
-		back_button.position.y = 865 if tall else 620
+		back_button.position.y = 969 if tall else 620
 		import_button.position.y = back_button.position.y
 	if page in ["menu","options"]:
 		if page == "menu":
@@ -397,11 +397,12 @@ func menu(show_options := false):
 	notice = text(screen,"Stick   Drive     Space   Hop / drift     F   Item" if phone else "W / S    Drive & brake       A / D    Steer       Space    Hop & drift      F    Item      Esc    Pause",Vector2(640,610),24,INK)
 	lab_button = pill_button("Gravity Lab",Vector2(1082,648),180,launch_lab)
 
-const COURSE_KEYS := ["sunberry","beach","city","chess"]
+const COURSE_KEYS := ["sunberry","beach","city","chess","canyon"]
 
 func card_position(i: int,tall: bool) -> Vector2:
-	if tall: return Vector2(448,-15+i*215)
-	return Vector2(239+(i%2)*418,172+floori(i/2.)*217)
+	if tall: return Vector2(448,-125+i*215)
+	if i < 3: return Vector2(30+i*418,172)
+	return Vector2(239+(i-3)*418,389)
 
 func beach_available() -> bool:
 	return ResourceLoader.exists("res://tracks/beach.glb") and FileAccess.file_exists("res://road/beach.json")
@@ -413,8 +414,9 @@ func choose_track(trial: bool):
 	var courses := [
 		["Sunberry Bay",preload("res://tracks/sunberry.svg"),Color("1465d8")],
 		["Castaway Cove",preload("res://tracks/beach.svg"),Color("009b88")],
-		["Skyline Circuit",preload("res://tracks/city.svg"),Color("6441bf")],
+		["Skyline Circuit",preload("res://tracks/city.svg"),Color("007acb")],
 		["Checkmate Gardens",preload("res://tracks/chess.svg"),Color("b8492a")],
+		["Copper Canyon",preload("res://tracks/canyon.svg"),Color("aa2351")],
 	]
 	for i in courses.size():
 		var card := Button.new()

@@ -2,7 +2,7 @@
 
 Open project.godot in Godot 4.8 stable and press F5. The Pages build lives at [Godot Racers](https://m5tuff.github.io/ChatGPT/GodotRacers/).
 
-Press Enter or click to open the 2D menu. Choose Race or Time Trial, then select Sunberry Bay, Castaway Cove, Skyline Circuit or Checkmate Gardens. Each track stores a separate best time. The menu uses Lilita One under the SIL Open Font License (type/OFL.txt).
+Press Enter or click to open the 2D menu. Choose Race or Time Trial, then select Sunberry Bay, Castaway Cove, Skyline Circuit, Checkmate Gardens or Copper Canyon. Each track stores a separate best time. The menu uses Lilita One under the SIL Open Font License (type/OFL.txt).
 
 Race three rivals or set a solo three-lap record. Use W/S or up/down for throttle and brake (hold S or Down after stopping to reverse), A/D or left/right to steer. Release steering to hold your current heading. Steer through each bend yourself. Start holding throttle while the countdown shows 2 for a launch boost. Holding from 3 spins the kart in place for half a second at GO. Rivals use the same controls and launch rules, with independent throttle timing. Press Space to skip the opening track tour. Tap Space while driving to hop. Turn and hold Space through landing to drift. Steer into the slide to swing wider or countersteer to narrow it. Release at drift stage I, II or III for 0.9, 1.3 or 1.7 seconds of acceleration. Wall hits retain 92% of speed and turn slightly inward. Kart contact leaves speed and heading unchanged. A wrong-way warning appears if you turn around. Reversing over the line keeps your displayed lap and crossing it again earns no extra credit. Esc pauses the race. Choose Resume or Exit Race.
 
@@ -22,9 +22,27 @@ The converted assets are included. To rebuild with NumPy, SciPy and Pillow, run 
 
 ## Skyline Circuit and Checkmate Gardens
 
-Skyline Circuit follows the main route through the city and its underpass. Checkmate Gardens takes the kart across a chessboard and up a banked wall. Both have five camera shots, three rivals in Race and a solo Time Trial.
+Skyline Circuit follows the original City racing line through the waterfront gardens, wind farm and glass aquarium. Checkmate Gardens takes the kart across a chessboard and up a banked wall. Both have five camera shots, three rivals in Race and a solo Time Trial.
 
 To regenerate either course from the same GodotKart revision, run `python ../RacersArt/legacy_tracks.py /path/to/GodotKart city` or replace `city` with `chess`. Reimport and run `godot --headless --script tracks/legacy_checks.gd` to test both tracks.
+
+To rebuild just the city scenery, run `python ../RacersArt/skyline.py` from the game directory and reimport in Godot. This generates `tracks/city.glb` and the matching instance transforms in `road/skyline.json` from `road/city.json`.
+
+To rebuild just the garden scenery, run `python ../RacersArt/checkmate.py` from the game directory and reimport in Godot. This writes `tracks/chess.glb` and `road/garden.json` using the existing race line in `road/chess.json`.
+
+## Copper Canyon
+
+This 1.59 km railway circuit climbs 27 m from its lowest point to the ridge. After the mine, the east rim leads through a second climb, a wind farm and a downhill run past the reservoir. Race has five rows of five pickups per lap. After the first train crossing, take the blue left lane for five item boxes in Race or follow the red CUT sign on the right. The two example lines through the bend measure 73 m and 59 m. The left lane stays open in Time Trial and its sign changes to WIDE.
+
+Watch for gold wagons on the climb and rockfalls on the descent. Follow the striped barrels and yellow arrows around the blocked lanes. The ore crusher inside Gold Mine cycles every 3.8 seconds. Time a pass underneath it or stay right for a clear run.
+
+Three ideas from the supplied video transcripts shaped the lap.
+
+- **Landmarks and sight lines.** “How Mario Kart tracks are created” describes drawing the eye toward recognisable scenery. The railway frames the first decision. Seeing it again from the river bridge shows how far you have come.
+- **A setting that changes the drive.** “How the Best Mario Kart Tracks Design Themselves” connects theme and layout. The climb bends through a sandstone arch, the road narrows through a mine, and the final turn crosses a timber trestle.
+- **Room for different skill levels.** “Kart Racers - Designing Fun for Everyone” informed the fork. The forgiving line offers more space and items. A tighter inside drift saves distance. Rivals use both lines.
+
+Run `python ../RacersArt/canyon.py` with NumPy and SciPy to regenerate `tracks/canyon.glb` and `road/canyon.json` together. The generator samples the main loop and the obstacles together so the guardrails, lane limits and lap coordinates match. Reimport in Godot and run `godot --headless --script tracks/legacy_checks.gd --quit-after 1500` to check both modes, lap progress, the fork and pickup clearance. The pacing check runs three laps in Time Trial with both handling modes. It takes the inside cut at the first fork and holds full throttle from launch. It checks for a three-lap time of 2:30–3:30 from GO to the finish. Drift boosts and item use can shorten the time.
 
 ## Import Custom Track
 

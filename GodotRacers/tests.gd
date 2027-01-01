@@ -29,7 +29,7 @@ func run():
 		front.phone = solo
 		front.buttons[1 if solo else 0].pressed.emit()
 		assert(front.page == "tracks" and front.game == null)
-		assert(front.buttons.size() == 4 and front.notice.text.begins_with("TIME TRIAL" if solo else "RACE"))
+		assert(front.buttons.size() == front.COURSE_KEYS.size() and front.notice.text.begins_with("TIME TRIAL" if solo else "RACE"))
 		front.buttons[0].pressed.emit()
 		assert(front.page == "loading" and front.caption.text == "Loading")
 		var milestones: Array[float] = [front.progress.value]
@@ -348,6 +348,10 @@ func run():
 	assert(game.racers[1].boost == game.player.boost and game.player.boost > 0)
 	assert(game.racers[2].boost == 0 and game.racers[2].spin == 0)
 	assert(game.racers[3].spin > 0 and game.racers[3].boost == 0)
+	for racer in game.racers:
+		assert(racer.car._jets.size() == 2)
+		for jet in racer.car._jets:
+			assert(jet.emitting == (racer.boost > 0) and jet.get_parent() == racer.car.model)
 	assert(game.engine.spin_sound.playing)
 	var origin: Vector3 = game.cars[3].position
 	for frame in 29: game.step(1.0/60,0,true,false,false)
@@ -362,6 +366,9 @@ func run():
 		assert(is_equal_approx(game.score.decks[next-1].volume_linear,game.score.decks[next-2].volume_linear))
 		game.score._process(0.25)
 		assert(not game.score.decks[next-2].playing)
+	assert(game.leaves.is_visible_in_tree())
+	for frame in 120: game.step(1.0/60,0,true,false,false)
+	for jet in game.player.car._jets: assert(not jet.emitting)
 	print("Tour, score and rival launch checks passed")
 	for solo in [true,false]:
 		game.start(solo)

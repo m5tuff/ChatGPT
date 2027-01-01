@@ -242,9 +242,11 @@ func move_on_ribbon(track,dt:float,t:float):
 	heading = (Quaternion(up,normal)*heading).slide(normal).normalized()
 	var right: Vector3 = track.right_at(fraction)
 	var lane: float = (next-track.sample(fraction)).dot(right)
-	lateral = clampf(lane,.85-track.half_width(fraction),track.right_width(fraction)-.85)
+	lateral = track.safe_lane(fraction,lane,.85)
 	if absf(lateral-lane)>.001 and damage<=0:
-		glance(right,signf(lane),dt,normal)
+		if track.key=="canyon":
+			right = track.barrier_right(fraction,signf(lane-lateral))
+		glance(right,signf(lane-lateral),dt,normal)
 		if original: original.sideways = 0
 	progress_m += wrapf(offset-progress_m,-track.length*.5,track.length*.5)
 	car.position = track.contact(fraction,lateral)

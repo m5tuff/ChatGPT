@@ -1,9 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 480 230"><defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6c57de"/><stop offset="1" stop-color="#ff9c6a"/></linearGradient>
-<pattern id="win" width="17" height="19" patternUnits="userSpaceOnUse"><rect width="17" height="19" fill="#343a90"/><rect width="12" height="13" fill="#819ffb"/><rect width="12" height="3" fill="#ffe584"/></pattern>
-<g id="tree"><path d="M0 0v-44" stroke="#43286a" stroke-width="8"/><circle cy="-44" r="26" fill="#119495"/><circle cx="6" cy="-52" r="18" fill="#71da8e"/></g></defs>
-<rect width="480" height="230" fill="url(#sky)"/><circle cx="286" cy="85" r="54" fill="#fff5a2"/>
-<path fill="#845aba" d="M0 165V88H165v-25h42v40h50V77h29v37h54V81h50v40h90v44"/>
-<path fill="url(#win)" d="M0 170V0h70v115h16V45h15V21h22v24h19v80h19V82h30v88M303 170V97h42V22h62v103h18V0h55v170"/>
-<path fill="#ffeaa6" d="M0 152h480v78H0z"/><path d="M216 148Q337 163 454 230H23Q279 164 203 148" fill="#312e65"/><path d="M210 149Q282 170 229 230" fill="none" stroke="#ffe269" stroke-width="6" stroke-dasharray="14 12"/>
-<use href="#tree" x="48" y="188"/><use href="#tree" x="102" y="168"/><use href="#tree" x="410" y="180"/><use href="#tree" x="455" y="199"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="460" viewBox="0 0 480 230">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0062ee"/><stop offset=".48" stop-color="#50d8ff"/><stop offset="1" stop-color="#edffff"/></linearGradient>
+  <linearGradient id="glass"><stop stop-color="#167ccc"/><stop offset=".25" stop-color="#57d8ff"/><stop offset=".39" stop-color="#158bef"/><stop offset="1" stop-color="#003a95"/></linearGradient>
+  <linearGradient id="gloss" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></linearGradient>
+  <radialGradient id="blue" cx=".35" cy=".2" r=".79"><stop stop-color="#76faff"/><stop offset=".57" stop-color="#047dff"/><stop offset="1" stop-color="#1415af"/></radialGradient>
+  <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#f8ff65"/><stop offset=".38" stop-color="#a1f511"/><stop offset="1" stop-color="#20b628"/></linearGradient>
+  <linearGradient id="pave" x2="0" y2="1"><stop stop-color="#bffbff"/><stop offset="1" stop-color="#15509b"/></linearGradient>
+  <g id="spire" stroke="white" fill="none">
+    <path d="M22 0V22M0 160V34Q0 21 9 20L33 13Q44 10 44 24V160" stroke-width="3" fill="url(#glass)"/>
+    <path d="M10 19V157M21 16V157M33 15V157" opacity=".55"/>
+    <path d="M0 44L44 34M0 69L44 61M0 94L44 88M0 120L44 116" stroke-width="2"/>
+  </g>
+  <g id="bubble"><circle r="14" fill="#58eaff" fill-opacity=".29" stroke="white" stroke-width="1.5"/><path d="M-10 5Q-4 16 7 9" fill="none" stroke="#ffb5fd" stroke-width="2"/><ellipse cx="-5" cy="-7" rx="5" ry="3" transform="rotate(-16)" fill="white"/></g>
+  <g id="tree"><path d="M0 21V-9" stroke="#126384" stroke-width="4"/><circle r="16" fill="url(#leaf)"/><ellipse cx="-4" cy="-9" rx="8" ry="4" fill="url(#gloss)"/></g>
+</defs>
+<rect width="480" height="230" fill="url(#sky)"/>
+<path d="M0 107Q30 62 68 89Q92 20 165 80Q201 64 230 104Q242 75 277 87Q302 36 340 78Q393 24 478 76V130H0" fill="#f3ffff"/>
+<g opacity=".6"><use xlink:href="#spire" transform="translate(40 65) scale(.66)"/><use xlink:href="#spire" transform="translate(199 63) scale(.7)"/><use xlink:href="#spire" transform="translate(236 87) scale(.45)"/><use xlink:href="#spire" transform="translate(351 55) scale(.78)"/></g>
+<use xlink:href="#spire" transform="translate(-14 7) scale(1.2)"/><use xlink:href="#spire" transform="translate(301 19)"/><use xlink:href="#spire" transform="translate(266 68) scale(.67)"/>
+<use xlink:href="#spire" transform="translate(429 -10) scale(1.36)"/><use xlink:href="#spire" transform="translate(381 43) scale(.98)"/>
+<path d="M-10 158Q130 113 259 137Q380 107 490 151V240H-10" fill="url(#leaf)"/>
+<path d="M-10 182Q78 153 212 181T500 153V240H-10" fill="#04cceb" stroke="white" stroke-width="5"/>
+<path d="M254 130C394 151 208 164 464 234H117C148 182 344 162 254 130Z" fill="url(#pave)" stroke="white" stroke-width="6"/>
+<path d="M263 134Q307 151 275 167T271 234" stroke="white" stroke-width="4" stroke-dasharray="14 9" fill="none"/>
+<use xlink:href="#tree" x="371" y="142"/><use xlink:href="#tree" transform="translate(416 141) scale(1.55)"/><use xlink:href="#tree" transform="translate(473 159) scale(2.2)"/>
+<use xlink:href="#tree" transform="translate(228 141) scale(.74)"/><use xlink:href="#tree" transform="translate(22 156) scale(2)"/>
+<g transform="translate(132 109)">
+  <path d="M-36 37Q-8 61 -21 96H21Q8 61 36 37" fill="white"/>
+  <ellipse rx="101" ry="23" transform="rotate(-25)" fill="none" stroke="white" stroke-width="6"/>
+  <circle r="63" fill="url(#blue)" stroke="white" stroke-width="2"/>
+  <path d="M-50 -35L-25 -53L19 -46L10 -31L-11 -28L-20 -17L2 -12L-11 13L-23 27L-37 16L-41 -2L-58 -9ZM16 -22L35 -34L57 -18L50 9L35 2L22 7L13 -3Z" fill="url(#leaf)"/>
+  <ellipse cy="-28" rx="44" ry="28" fill="url(#gloss)"/>
+  <path d="M-101 0A101 23 0 0 0 101 0" transform="rotate(-25)" fill="none" stroke="white" stroke-width="7"/>
+  <circle cx="77" cy="-22" r="13" fill="url(#leaf)" stroke="white" stroke-width="2"/>
+</g>
+<use xlink:href="#bubble" x="246" y="57"/><use xlink:href="#bubble" transform="translate(224 43) scale(.48)"/><use xlink:href="#bubble" transform="translate(361 91) scale(.66)"/>
+<use xlink:href="#tree" transform="translate(63 188) scale(1.75)"/><use xlink:href="#tree" transform="translate(110 193) scale(1.1)"/>
+</svg>

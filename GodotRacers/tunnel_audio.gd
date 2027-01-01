@@ -42,8 +42,8 @@ func make_bus(label_text:String) -> int:
 		AudioServer.set_bus_effect_enabled(index,0,false)
 	return index
 
-func update(sample_index:float):
-	var depth := minf(sample_index-ENTRY, EXIT-sample_index)
+func update(sample_index:float, entry := ENTRY, exit := EXIT):
+	var depth := minf(sample_index-entry, exit-sample_index)
 	var amount := smoothstep(-1.0,6.0,depth)
 	if amount == mix: return
 	mix = amount

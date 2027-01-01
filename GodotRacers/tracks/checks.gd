@@ -16,6 +16,7 @@ func go():
 		while app.page=="loading": await process_frame
 		var game = app.game
 		game.persist_records=false
+		assert(game.leaves == null and game.tour.leaves == null)
 		assert(game.beach and game.trial==trial)
 		assert(game.state=="intro" and game.best_key=="beach_best")
 		assert(game.items.hidden_boxes.size()>0 and game.items.hidden_boxes[0].visible != trial)
