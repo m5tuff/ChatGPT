@@ -15,7 +15,7 @@ void fragment() {
     vec3 base = texture(aggregate,UV).rgb;
     float fleck = texture(grain,UV*3.1).r - 0.5;
     float rubber = 1.0-smoothstep(0.038,0.12,abs(abs(UV.x-0.5)-0.25));
-    ALBEDO = base * vec3(1.085,1.027,0.99) * (1.0 + 0.29*fleck);
+    ALBEDO = base * vec3(1.08,1.047,1.07) * (1.0 + 0.21*fleck);
     NORMAL_MAP = texture(grain,UV).rgb;
     NORMAL_MAP_DEPTH = 0.56;
     ROUGHNESS = clamp(0.72 - rubber*0.17 + fleck*0.5, 0.44, 0.91);
@@ -25,7 +25,7 @@ void fragment() {
     // Soft reflected skylight on shaded asphalt, excluding the enclosed vault.
     float daylight = smoothstep(25.,34.,abs(sample_uv.y*1800.-474.));
     float grazing = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
-    EMISSION = base*vec3(.13,.096,.088)*daylight*(1.+grazing);
+    EMISSION = base*vec3(.17,.18,.24)*daylight*(1.+grazing*1.6);
     // Web uses the same five pools along the strip as the desktop omnis.
     // Avoid a light loop over every mesh whose bounds touch the tunnel.
     if (baked_lamps) {

@@ -28,7 +28,7 @@ void fragment() {
 	float flecks = smoothstep(.677,.74,crest)*(.85+sun_path*1.6);
 	glitter *= 1.-smoothstep(100.,310.,length(VERTEX));
 	float haze = smoothstep(110.,610.,length(VERTEX));
-	vec3 sea = mix(vec3(.092,.405,.68),vec3(.03,.76,.80),shallows);
+	vec3 sea = mix(vec3(.087,.366,.652),vec3(.02,.756,.84),shallows);
 	sea += wave*vec3(.043,.085,.077)*(1.-smoothstep(80.,290.,length(VERTEX)));
 	// Project the tower onto the choppy surface without a second camera.
 	float along = -dot(delta,look);
@@ -39,9 +39,11 @@ void fragment() {
 	sea = mix(sea,stripe,tower*.38);
 	// A broad band of aerated teal water breaks up the shoreline.
 	sea = mix(sea,vec3(.28,.84,.89),.37*(1.-smoothstep(.5,11.,abs(edge+wave*8.))));
-	sea = mix(sea, vec3(.91,.99,1.), clamp(foam*1.48+glitter,0.,1.));
-	sea += vec3(1.,.98,.83)*flecks*(1.-smoothstep(78.,200.,length(VERTEX)));
-	sea = mix(sea,vec3(.42,.64,.82),haze);
+	sea = mix(sea, vec3(.91,.99,1.), clamp(foam*1.37+glitter*.73,0.,1.));
+	sea += vec3(1.,.98,.83)*flecks*.62*(1.-smoothstep(78.,200.,length(VERTEX)));
+	float horizon = smoothstep(45.,265.,length(VERTEX));
+	sea = mix(sea,vec3(.245,.532,.805)+wave*.04,horizon*.58);
+	sea = mix(sea,vec3(.48,.68,.866),haze);
 	if (!OUTPUT_IS_SRGB) { sea = pow(max(sea,vec3(0.)),vec3(2.2)); }
 	ALBEDO = sea*.52;
 	EMISSION = sea*.66;

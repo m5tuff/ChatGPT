@@ -41,6 +41,7 @@ const TRACK_PARTS := {
 	"road/circuit": "Loading the racetrack",
 	"island": "Loading trees and coastline",
 	"landmarks": "Loading landmarks",
+	"bay": "Building the waterfront",
 	"mountain": "Loading the mountain tunnel",
 	"alpine": "Loading distant peaks",
 	"verge": "Loading roadside plants",

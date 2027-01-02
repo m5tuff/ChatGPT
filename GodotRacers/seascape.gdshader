@@ -1,6 +1,7 @@
 shader_type sky;
 uniform sampler2D horizon : source_color, filter_linear_mipmap, repeat_enable;
 
+uniform bool bay = false;
 uniform bool tropical = false;
 uniform bool canyon = false;
 uniform bool sunset = false;
@@ -12,6 +13,10 @@ void sky() {
 		uv.x = uv.x + .66;
 	}
 	vec3 sky = texture(horizon,uv).rgb;
+	if (bay) {
+		float blue=smoothstep(.03,.44,sky.b-sky.r);
+		sky=mix(sky*vec3(1.06,1.035,1.035),sky*vec3(1.22,1.085,1.12),blue);
+	}
 	if (tropical) {
 		float blue = smoothstep(.08,.51,sky.b-sky.r);
 		sky=mix(sky*vec3(1.03,1.01,1.08),sky*vec3(.95,.97,1.1),blue);

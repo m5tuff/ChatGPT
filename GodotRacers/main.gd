@@ -104,6 +104,7 @@ func setup(report := Callable()):
 	sky.shader = preload("res://seascape.gdshader")
 	sky.set_shader_parameter("horizon",preload("res://summer.jpg"))
 	sky.set_shader_parameter("tropical",beach)
+	sky.set_shader_parameter("bay",sunberry)
 	env.sky.sky_material = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -232,6 +233,18 @@ func setup(report := Callable()):
 		sun.rotation_degrees = Vector3(-33,135,0)
 		sun.light_color = Color("ffdbab")
 		sun.light_energy = 1.7 if env.sdfgi_enabled else .79
+	if sunberry:
+		env.ambient_light_color = Color("cedcff")
+		env.ambient_light_energy = .41 if renderer == "gl_compatibility" else .89
+		env.fog_depth_begin = 20.
+		env.fog_depth_end = 690.
+		env.fog_depth_curve = 1.21
+		env.fog_light_color = Color("afcdf4")
+		env.fog_density = .79
+		env.adjustment_saturation = 1.005
+		env.adjustment_contrast = .995
+		sun.light_energy *= 1.08
+		sun.shadow_blur = 1.85
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-20, -126, 0)
@@ -242,6 +255,9 @@ func setup(report := Callable()):
 		fill.rotation_degrees = Vector3(-26,-55,0)
 		fill.light_color = Color("ffc5a0")
 		fill.light_energy = .41 if env.sdfgi_enabled else .145
+	if sunberry:
+		fill.light_color = Color("a3c7ff")
+		fill.light_energy *= 1.5
 	add_child(fill)
 	if report.is_valid():
 		await report.call("Mapping the road", 32)
@@ -352,9 +368,11 @@ func build_sunberry(report: Callable):
 		for model in sections[section]:
 			track.add_child(model.instantiate())
 		amount += 2
+	preload("res://bay.gd").dress(track)
 	if report.is_valid(): await report.call("Applying surface materials", 50)
 	var foliage := ShaderMaterial.new()
 	foliage.shader = load("res://canopy.gdshader")
+	foliage.set_shader_parameter("bay", true)
 	foliage.set_shader_parameter("boughs", load("res://island_boughs.png"))
 	var skyline := ShaderMaterial.new()
 	skyline.shader = load("res://alpine.gdshader")
@@ -366,6 +384,7 @@ func build_sunberry(report: Callable):
 	var campus := ShaderMaterial.new()
 	campus.shader = load("res://campus.gdshader")
 	campus.set_shader_parameter("shops",load("res://boulevard_bay_shops.png"))
+	campus.set_shader_parameter("panorama",load("res://summer.jpg"))
 	var asphalt := ShaderMaterial.new()
 	asphalt.shader = load("res://road/asphalt.gdshader")
 	asphalt.set_shader_parameter("aggregate", load("res://road/circuit_TarmacBase Color.png"))
@@ -446,9 +465,9 @@ func build_sunberry(report: Callable):
 			mesh.material_override = water
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		elif mesh.name == "Granite":
+		elif mesh.name in ["Granite","PinecrestOutcrops"]:
 			mesh.material_override = cliff
-		elif mesh.name.begins_with("Canopy_") or mesh.name == "Garden foliage":
+		elif mesh.name.begins_with("Canopy_") or mesh.name in ["Garden foliage","MillPines"]:
 			mesh.material_override = foliage
 		elif mesh.name == "Spruce":
 			var spruce := foliage.duplicate() as ShaderMaterial
